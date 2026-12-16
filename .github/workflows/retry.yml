@@ -1,0 +1,25 @@
+# GitHub sometimes has no computer free for a job, mostly for macOS, and then gives up on it. This starts such jobs
+# again, up to three times. A build that failed for a real reason is left alone.
+name: Retry
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs")
+          count() { jq "[.jobs[] | select($1)] | length" <<< "$jobs"; }
+          if [ "$(count '.conclusion == "failure"')" != 0 ]; then echo "A job really failed."; exit 0; fi
+          if [ "$(count '.conclusion == "cancelled" and (.steps | length) == 0')" = 0 ]; then echo "No job was left waiting."; exit 0; fi
+          sleep 300
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/rerun-failed-jobs"
