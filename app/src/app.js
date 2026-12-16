@@ -383,6 +383,7 @@ function keyView(key, size, live, at, part) {
     const longest = Math.max(...live.split('\n').map((x) => x.length));
     t.style.color = key.title_color;
     t.style.fontSize = Math.min(size * 0.38, (size * 1.5) / longest) + 'px';
+    if (key.live === 'clock') { const now = new Date(); t.innerHTML = clockFace(now.getHours(), now.getMinutes(), size); }
     d.append(t);
   }
   return d;

@@ -20,6 +20,12 @@ const DRAWN = ['clock', 'meeting', 'song', 'cover', 'level', 'lufs', 'cpu', 'gpu
 // Keys the app draws as a whole. The last picture from the deck shows in the editor.
 const drawnAs = (key) => (['focus', 'stopwatch'].includes(key.action.type) ? key.action.type : DRAWN.includes(key.live) ? `${key.live} ${key.live_opt || ''}` : '');
 const LIVE_SAMPLE = { clock: '12:30', meeting: 'Next\nmeeting', song: 'Song', cover: 'Cover', level: '-12 dB', lufs: '-14\nLUFS', cpu: 'CPU\n12%', gpu: 'GPU\n30%', ram: 'RAM\n45%', disk: 'Disk', down: 'Down', up: 'Up', ping: '14 ms', weather: '21°', value: 'Value' };
+// The clock with hands as the deck draws it, see clock() in live.rs.
+function clockFace(h, m, size) {
+  const line = (d, deg, color, width, more) => `<path d="${d}" transform="rotate(${deg} 50 50)" stroke="${color}" stroke-width="${width}" stroke-linecap="round"${more || ''}/>`;
+  const ticks = Array.from({ length: 12 }, (_, i) => line(`M50 8v${i % 3 ? 5 : 9}`, i * 30, '#fff', 3, ` stroke-opacity="${i % 3 ? 0.45 : 0.9}"`)).join('');
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}">${ticks}${line('M50 50V28', (h % 12) * 30 + m / 2, '#fff', 7)}${line('M50 50V15', m * 6, '#5aa9ff', 4)}<circle cx="50" cy="50" r="5" fill="#fff"/></svg>`;
+}
 const option = (v, t) => Object.assign(el('option', '', t), { value: v });
 
 function liveEditor(key, changedNow) {

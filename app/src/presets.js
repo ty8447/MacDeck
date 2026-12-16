@@ -165,10 +165,11 @@ async function choosePreset(i) {
   Object.assign(find, { type: 'search', placeholder: 'Search, for example record, weather, mute, youtube', spellcheck: false });
   const tile = (p) => {
     const b = el('button', 'offer'), t = p.t;
-    if (p.key) b.append(keyView(p.key, 72));
+    if (p.key) b.append(keyView(p.key, 72, liveSample(p.key)));
     else {
       const k = el('div', 'pk'), f = t && t.icon && icons.find((n) => n[0] === t.icon);
       if (f) k.innerHTML = iconSvg(f[2], t.color || '#ffffff', 34);   // our own bundled file
+      else if (t && t.live === 'clock') k.innerHTML = clockFace(10, 10, 66);
       else if (t) k.append(el('span', 'sample', LIVE_SAMPLE[t.live] || { time24: '17:32', time12: '5:32 PM', date: 'Wed\n16', volume: '62%', dial1: '◎', dial2: '◎' }[t.live] || { focus: '25:00', stopwatch: '0:00', timer: t.title || clockLength((t.action || {}).seconds || 0) }[(t.action || {}).type] || t.title || ''));
       if (f && t.title) k.append(el('em', '', t.title));
       b.append(k);
