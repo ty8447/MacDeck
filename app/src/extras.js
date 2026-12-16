@@ -28,6 +28,85 @@ function clockFace(h, m, size) {
 }
 const option = (v, t) => Object.assign(el('option', '', t), { value: v });
 
+// The weather's "unit|place|latitude,longitude|time zone". Older ones have no more than the first two.
+function placeOf(opt) {
+  const p = (opt || '').includes('|') ? opt.split('|') : ['C', opt || ''];
+  return { unit: p[0] || 'C', place: p[1] || '', at: p[2] || '', zone: p[3] || '' };
+}
+/** "UTC-8" or "UTC+5:30", as it is there at the moment. */
+function utcOffset(zone, now = new Date()) {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(now).map((x) => [x.type, +x.value]));
+    const m = Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(now / 60000) * 60000) / 60000), a = Math.abs(m);
+    return 'UTC' + (m < 0 ? '-' : '+') + Math.floor(a / 60) + (a % 60 ? ':' + String(a % 60).padStart(2, '0') : '');
+  } catch { return ''; }
+}
+
+// A field that suggests places while a name is typed.
+function placeField(box, o, set) {
+  const i = el('input'), list = el('div', 'places'), about = own(el('p', 'hint'));
+  let found = [], at = 0, asked = 0, timer = 0;
+  Object.assign(i, { value: o.place, placeholder: 'For example Chicago', spellcheck: false, autocomplete: 'off' });
+  i.setAttribute('role', 'combobox');
+  const tell = () => {
+    const now = o.zone && utcOffset(o.zone);
+    about.textContent = now ? `${now} · ${new Date().toLocaleTimeString(lang.code, { timeZone: o.zone, hour: 'numeric', minute: '2-digit' })}` : '';
+    about.hidden = !now;
+  };
+  const hide = () => { clearTimeout(timer); asked++; found = []; list.replaceChildren(); list.hidden = true; };
+  const pick = (p) => { hide(); Object.assign(o, { place: [p.name, p.area].filter(Boolean).join(', '), at: p.at, zone: p.zone }); i.value = o.place; tell(); set(); };
+  const draw = () => {
+    list.replaceChildren(...found.map((p, n) => {
+      const b = el('button', n === at ? 'on' : ''), t = own(el('span'));
+      t.append(el('b', '', p.name), el('small', '', p.area));
+      b.type = 'button';
+      b.tabIndex = -1;
+      b.append(t, own(el('em', '', utcOffset(p.zone))));
+      b.onmousedown = (e) => e.preventDefault();   // the field keeps the cursor
+      b.onclick = () => pick(p);
+      return b;
+    }));
+  };
+  const look = async (name) => {
+    const mine = ++asked;
+    const l = await invoke('find_places', { name, language: lang.code }).catch(() => null);
+    if (mine !== asked || !list.isConnected) return;
+    found = l || [];
+    at = 0;
+    draw();
+    if (!found.length) list.append(el('p', 'hint', l ? 'No place with this name' : 'The place search cannot be reached'));
+    list.hidden = false;
+  };
+  i.oninput = () => {
+    i.stillNeeds = () => !i.value.trim();
+    markNeeds();
+    hide();
+    const name = i.value.trim();
+    if (name.length > 1) timer = setTimeout(() => look(name), 250);
+  };
+  i.onkeydown = (e) => {
+    if (!found.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length; draw(); }
+    if (e.key === 'Enter') { e.preventDefault(); pick(found[at]); }
+    if (e.key === 'Escape') { e.stopPropagation(); hide(); }
+  };
+  // left without choosing: the first one, which is what the weather would be for
+  i.onblur = () => {
+    const name = i.value.trim(), first = found[0];
+    hide();
+    if (name === o.place) return;
+    if (name && first) return pick(first);
+    Object.assign(o, { place: name.replace(/\|/g, ' '), at: '', zone: '' });
+    tell();
+    set();
+  };
+  field(box, 'Place', i);
+  list.hidden = true;
+  box.append(list, about);
+  tell();
+  return i;
+}
+
 function liveEditor(key, changedNow) {
   const box = el('div');
   const draw = () => {
@@ -70,10 +149,9 @@ function liveEditor(key, changedNow) {
     if (kind === 'host') { text('Computer to ping', '1.1.1.1', key.live_opt || '', put); hint('A game server, your router (often 192.168.1.1) or a website. Empty pings 1.1.1.1.'); }
     if (kind === 'disk') text('Drive', IS_WIN ? 'C:' : '/', key.live_opt || '', put);
     if (kind === 'place') {
-      let [unit, place] = (key.live_opt || '').includes('|') ? key.live_opt.split('|') : ['C', key.live_opt || ''];
-      const set = () => put(place ? unit + '|' + place : '');
-      needs(text('Place', 'For example Chicago', place, (v) => { place = v; set(); }), () => !place);
-      box.append(el('label', '', 'Unit'), seg([['C', 'Celsius'], ['F', 'Fahrenheit']], unit, (v) => { unit = v; set(); }));
+      const o = placeOf(key.live_opt), set = () => put(o.place ? [o.unit, o.place, ...(o.at ? [o.at, o.zone] : [])].join('|') : '');
+      needs(placeField(box, o, set), () => !o.place);
+      box.append(el('label', '', 'Unit'), seg([['C', 'Celsius'], ['F', 'Fahrenheit']], o.unit, (v) => { o.unit = v; set(); }));
       hint('Weather data by Open-Meteo.com. Only the place you type here is sent there.');
     }
     if (kind === 'value') {

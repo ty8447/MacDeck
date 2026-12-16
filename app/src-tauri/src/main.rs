@@ -419,6 +419,12 @@ async fn import_pages(eng: State<'_, Engine>, path: String) -> Result<Config, St
     add_bundle(&eng, config::Bundle::read(std::path::Path::new(&path))?)
 }
 
+/// Suggestions for the place of the weather.
+#[tauri::command]
+async fn find_places(name: String, language: String) -> Result<Vec<live::Place>, String> {
+    live::find_places(&name, &language)
+}
+
 /// What is in a file with pages or buttons, to show before it is imported.
 #[tauri::command]
 async fn look_at_file(path: String) -> Result<config::Contents, String> {
@@ -589,6 +595,7 @@ fn main() {
             export_pages,
             import_pages,
             look_at_file,
+            find_places,
             export_buttons,
             import_buttons,
             get_autostart,

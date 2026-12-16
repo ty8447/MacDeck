@@ -310,22 +310,58 @@ impl Loudness {
 }
 
 // ---------------- weather, from open-meteo.com ----------------
-/// `opt` is a place, with "F|" before it for Fahrenheit.
+fn open_meteo(url: &str) -> Result<serde_json::Value, String> {
+    serde_json::from_slice(&system::fetch(&format!("https://{url}"))?).map_err(|e| e.to_string())
+}
+
+fn places(name: &str, count: u32, language: &str) -> Result<Vec<serde_json::Value>, String> {
+    let name: String = name.trim().bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let language: String = language.chars().filter(char::is_ascii_alphabetic).collect();
+    let found = open_meteo(&format!("geocoding-api.open-meteo.com/v1/search?count={count}&language={language}&name={name}"))?;
+    Ok(found["results"].as_array().cloned().unwrap_or_default())
+}
+
+/// A place the weather can be shown for. `at` is "latitude,longitude", `zone` the name of its time zone.
+#[derive(serde::Serialize)]
+pub struct Place {
+    name: String,
+    area: String,
+    at: String,
+    zone: String,
+}
+
+/// Places whose names begin like this, the largest first.
+pub fn find_places(name: &str, language: &str) -> Result<Vec<Place>, String> {
+    let text = |v: &serde_json::Value| v.as_str().unwrap_or("").replace('|', " ");
+    let one = |p: &serde_json::Value| {
+        let (name, mut area) = (text(&p["name"]), vec![text(&p["admin1"]), text(&p["country"])]);
+        area.retain(|a| !a.is_empty() && *a != name);
+        Some(Place { at: format!("{:.2},{:.2}", p["latitude"].as_f64()?, p["longitude"].as_f64()?), zone: text(&p["timezone"]), area: area.join(", "), name })
+    };
+    Ok(places(name, 8, language)?.iter().filter_map(one).collect())
+}
+
+/// `opt` is "unit|place|latitude,longitude|time zone". Only the place has to be there: without the numbers it is looked up.
 fn weather(opt: &str) -> Result<Reading, String> {
-    let (unit, place) = opt.split_once('|').unwrap_or(("C", opt));
+    let mut parts = opt.split('|');
+    let (unit, place) = if opt.contains('|') { (parts.next().unwrap_or("C"), parts.next().unwrap_or("")) } else { ("C", opt) };
+    let at = parts.next().and_then(|a| a.split_once(',')).and_then(|(a, b)| Some((a.parse::<f64>().ok()?, b.parse::<f64>().ok()?)));
     if place.trim().is_empty() {
         return Err("no place set".into());
     }
-    let json = |url: String| -> Result<serde_json::Value, String> { serde_json::from_slice(&system::fetch(&url)?).map_err(|e| e.to_string()) };
-    let name: String = place.trim().bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
-    let found = json(format!("https://geocoding-api.open-meteo.com/v1/search?count=1&name={name}"))?;
-    let at = found["results"].get(0).ok_or("place not found")?;
-    let (lat, lon) = (at["latitude"].as_f64().ok_or("place not found")?, at["longitude"].as_f64().ok_or("place not found")?);
-    let now = json(format!("https://api.open-meteo.com/v1/forecast?latitude={lat:.2}&longitude={lon:.2}&current=temperature_2m,weather_code,is_day&temperature_unit={}", if unit == "F" { "fahrenheit" } else { "celsius" }))?;
+    let (name, lat, lon) = match at.filter(|_| opt.contains('|')) {
+        Some((lat, lon)) => (place.split(',').next().unwrap_or(place).trim().to_string(), lat, lon),
+        None => {
+            let found = places(place, 1, "en")?;
+            let p = found.first().ok_or("place not found")?;
+            (p["name"].as_str().unwrap_or(place).into(), p["latitude"].as_f64().ok_or("place not found")?, p["longitude"].as_f64().ok_or("place not found")?)
+        }
+    };
+    let now = open_meteo(&format!("api.open-meteo.com/v1/forecast?latitude={lat:.2}&longitude={lon:.2}&current=temperature_2m,weather_code,is_day&temperature_unit={}", if unit == "F" { "fahrenheit" } else { "celsius" }))?;
     let c = &now["current"];
     let t = c["temperature_2m"].as_f64().ok_or("no answer")?;
     let (word, art) = sky(c["weather_code"].as_i64().unwrap_or(-1), c["is_day"].as_i64() == Some(0));
-    Ok(Reading { label: at["name"].as_str().unwrap_or(place).into(), text: format!("{t:.0}°"), below: word.into(), art, ..Default::default() })
+    Ok(Reading { label: name, text: format!("{t:.0}°"), below: word.into(), art, ..Default::default() })
 }
 
 /// The WMO weather codes.
@@ -626,7 +662,7 @@ mod tests {
         let tx = std::sync::Mutex::new(tx);
         let mut h = Hub::new(move |w, r| drop(tx.lock().unwrap().send((w, r))));
         let w = |a: &str, b: &str| (a.to_string(), b.to_string());
-        h.want(&[w("cpu", ""), w("ram", ""), w("gpu", ""), w("down", ""), w("disk", ""), w("ping", ""), w("ping", "localhost"), w("level", ""), w("lufs", ""), w("weather", "F|London"), w("weather", "")].into());
+        h.want(&[w("cpu", ""), w("ram", ""), w("gpu", ""), w("down", ""), w("disk", ""), w("ping", ""), w("ping", "localhost"), w("level", ""), w("lufs", ""), w("weather", "F|London"), w("weather", "C|Portland, Maine, United States|43.66,-70.26|America/New_York"), w("weather", "")].into());
         let end = Instant::now() + Duration::from_secs(9);
         let mut last = HashMap::new();
         while let Ok((w, r)) = rx.recv_timeout(end.saturating_duration_since(Instant::now())) {

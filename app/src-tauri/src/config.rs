@@ -765,8 +765,8 @@ impl Bundle {
                 Action::Hotkey { mods, keys } if !keys.is_empty() && *mods & 0x88 != 0 => add("keys", ""),
                 _ => {}
             });
-            for k in p.keys.iter().filter(|k| k.live == "web" && !k.live_opt.trim().is_empty()) {
-                add("reads", &k.live_opt);
+            for k in p.keys.iter().filter(|k| k.live == "value" && !k.live_opt.trim().is_empty()) {
+                add("reads", k.live_opt.rsplit('\n').next().unwrap_or(""));
             }
         }
         // the most powerful first
@@ -1003,7 +1003,7 @@ mod tests {
         std::fs::write(from.asset("ab12.png"), b"picture").unwrap();
         std::fs::write(to.asset("ab12.png"), b"other").unwrap();
         let run = Action::Command { command: "del \u{202E}x\ny".into(), show: false };
-        let key = Key { image: Some("ab12.png".into()), locked: true, action: Action::Multi { steps: vec![Step { action: run, delay_ms: 0 }] }, live: "web".into(), live_opt: "a.example".into(), ..Default::default() };
+        let key = Key { image: Some("ab12.png".into()), locked: true, action: Action::Multi { steps: vec![Step { action: run, delay_ms: 0 }] }, live: "value".into(), live_opt: "data.0\na.example".into(), ..Default::default() };
         let list = vec![Button { name: "One".into(), key }, Button { name: "Two".into(), key: Key::default() }];
         let file = dir.join("x.macbuttons");
         std::fs::write(&file, serde_json::to_vec(&Bundle::of_buttons(&list, &from).unwrap()).unwrap()).unwrap();

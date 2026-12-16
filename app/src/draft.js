@@ -134,7 +134,7 @@ function wants(a) {
   }
 }
 function missing(key) {
-  const live = key.live === 'weather' ? (blankText((key.live_opt || '').split('|').pop()) ? ['place for the weather'] : [])
+  const live = key.live === 'weather' ? (blankText(placeOf(key.live_opt).place) ? ['place for the weather'] : [])
     : key.live === 'value' ? (blankText(key.live_opt) ? ['web address'] : []) : key.live === 'meeting' && !config.calendar ? ['calendar address (Deck settings)'] : [];
   return [...new Set([...live, ...wants(key.action), ...wants(key.hold), ...wants(key.double)])];
 }
