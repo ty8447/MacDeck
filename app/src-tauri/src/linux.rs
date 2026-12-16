@@ -105,6 +105,12 @@ mod x11 {
     }
 }
 
+/// Is the lock screen up? As the desktop tells the system, which GNOME and KDE do.
+pub fn locked() -> bool {
+    let session = std::env::var("XDG_SESSION_ID").unwrap_or("auto".into());
+    ask("loginctl", &["show-session", &session, "--property", "LockedHint"]).is_ok_and(|t| t.trim() == "LockedHint=yes")
+}
+
 pub fn idle() -> Option<Duration> {
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         // GNOME can say it. Elsewhere only touching the deck counts.

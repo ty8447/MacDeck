@@ -441,6 +441,22 @@ mod win {
         }
     }
 
+    /// Is the lock screen up? If Windows does not say, it counts as locked.
+    pub fn locked() -> bool {
+        use windows::Win32::System::RemoteDesktop::{WTSFreeMemory, WTSQuerySessionInformationW, WTSSessionInfoEx, WTSINFOEXW, WTS_CURRENT_SESSION};
+        let (mut p, mut n) = (windows_core::PWSTR::null(), 0u32);
+        unsafe {
+            if WTSQuerySessionInformationW(None, WTS_CURRENT_SESSION, WTSSessionInfoEx, &mut p, &mut n).is_err() || p.is_null() {
+                return true;
+            }
+            let i = &*(p.0 as *const WTSINFOEXW);
+            // 0 locked, 1 unlocked
+            let locked = (n as usize) < std::mem::size_of::<WTSINFOEXW>() || i.Level != 1 || i.Data.WTSInfoExLevel1.SessionFlags != 1;
+            WTSFreeMemory(p.0 as *mut _);
+            locked
+        }
+    }
+
     /// How long nobody has touched the mouse or keyboard.
     pub fn idle() -> Option<std::time::Duration> {
         let mut i = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
@@ -1236,7 +1252,7 @@ mod win {
 #[cfg(all(test, windows))]
 use win::{app_level, nudge_audio, strokes, Stroke};
 #[cfg(windows)]
-pub use win::{gpu_load, listen, peak_meter, ping, close_app, power, program_icon, running, Group, is_removable, type_keys, watch_media, idle, click, play, sound_devices, use_device, window, app_muted, app_volume, audio_apps, beep, scroll, toggle_mic, watch_audio, watch_foreground};
+pub use win::{gpu_load, listen, peak_meter, ping, close_app, power, program_icon, running, Group, is_removable, type_keys, watch_media, idle, locked, click, play, sound_devices, use_device, window, app_muted, app_volume, audio_apps, beep, scroll, toggle_mic, watch_audio, watch_foreground};
 
 #[cfg(target_os = "macos")]
 mod other {
@@ -1267,6 +1283,7 @@ mod other {
     }
 
     mod mac {
+        use std::ffi::c_void;
         use objc2_app_kit::{NSRunningApplication, NSWorkspace};
         /// The name in the Dock.
         fn name(a: &NSRunningApplication) -> String {
@@ -1288,13 +1305,40 @@ mod other {
         #[link(name = "CoreGraphics", kind = "framework")]
         extern "C" {
             fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64;
+            fn CGSessionCopyCurrentDictionary() -> *const c_void;
+        }
+        #[link(name = "CoreFoundation", kind = "framework")]
+        extern "C" {
+            fn CFStringCreateWithCString(alloc: *const c_void, s: *const std::ffi::c_char, encoding: u32) -> *const c_void;
+            fn CFDictionaryGetValue(dict: *const c_void, key: *const c_void) -> *const c_void;
+            fn CFGetTypeID(o: *const c_void) -> usize;
+            fn CFBooleanGetTypeID() -> usize;
+            fn CFBooleanGetValue(o: *const c_void) -> u8;
+            fn CFRelease(o: *const c_void);
+        }
+        /// Is the lock screen up? macOS only mentions it while it is.
+        pub fn locked() -> bool {
+            unsafe {
+                let d = CGSessionCopyCurrentDictionary();
+                if d.is_null() {
+                    return true;
+                }
+                let k = CFStringCreateWithCString(std::ptr::null(), c"CGSSessionScreenIsLocked".as_ptr(), 0x0800_0100);
+                let v = if k.is_null() { std::ptr::null() } else { CFDictionaryGetValue(d, k) };
+                let locked = !v.is_null() && (CFGetTypeID(v) != CFBooleanGetTypeID() || CFBooleanGetValue(v) != 0);
+                if !k.is_null() {
+                    CFRelease(k);
+                }
+                CFRelease(d);
+                locked
+            }
         }
         pub fn idle() -> Option<std::time::Duration> {
             // any input, of the whole session
             std::time::Duration::try_from_secs_f64(unsafe { CGEventSourceSecondsSinceLastEventType(0, u32::MAX) }).ok()
         }
     }
-    pub use mac::idle;
+    pub use mac::{idle, locked};
 
     /// "Safari", "Safari.app" and a full path all mean the same program.
     fn app_name(a: &str) -> &str {
@@ -1488,6 +1532,7 @@ mod other {
         #[ignore]
         fn asks_this_mac() {
             println!("in front: {:?}, idle: {:?}, Finder runs: {}", super::mac::front(), super::idle(), super::running("Finder"));
+            println!("locked: {}", super::locked());
             println!("volumes: {:?}", super::script("get volume settings"));
             println!("ping: {:?}", super::ping("127.0.0.1"));
             assert!(super::ping("127.0.0.1").is_some());
@@ -1516,7 +1561,7 @@ fn unescape(p: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 #[cfg(not(windows))]
-pub use other::{gpu_load, listen, peak_meter, ping, close_app, power, program_icon, running, Group, type_keys, watch_media, idle, click, play, sound_devices, use_device, window, app_muted, app_volume, audio_apps, beep, scroll, toggle_mic, watch_audio, watch_foreground};
+pub use other::{gpu_load, listen, peak_meter, ping, close_app, power, program_icon, running, Group, type_keys, watch_media, idle, locked, click, play, sound_devices, use_device, window, app_muted, app_volume, audio_apps, beep, scroll, toggle_mic, watch_audio, watch_foreground};
 
 #[cfg(all(test, windows))]
 mod tests {
@@ -1595,6 +1640,12 @@ mod tests {
         let a = rx.recv_timeout(wait).unwrap();
         super::nudge_audio();
         println!("{a:?}, then {:?}, then {:?}", rx.recv_timeout(wait).unwrap(), rx.recv_timeout(wait).unwrap());
+    }
+
+    #[test]
+    #[ignore] // only true while somebody is using this computer
+    fn is_not_locked() {
+        assert!(!super::locked());
     }
 
     #[test]

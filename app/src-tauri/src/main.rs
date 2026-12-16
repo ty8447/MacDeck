@@ -121,7 +121,7 @@ async fn pick_file(app: AppHandle, images: bool, pages: Option<bool>, sounds: Op
         d = d.add_filter("Sounds", &config::SOUNDS);
     }
     if pages == Some(true) {
-        d = d.add_filter("Mac Deck pages", &["macdeck"]);
+        d = d.add_filter("Mac Deck pages", &["macdeck", "macbuttons"]);
     }
     d.blocking_pick_file().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned())
 }
@@ -383,7 +383,7 @@ fn set_layout(eng: State<Engine>, layout: [i16; 6]) {
 /// A ready-made page for people who do not want to start from nothing.
 #[tauri::command]
 async fn add_starter(eng: State<'_, Engine>) -> Result<Config, String> {
-    add_bundle(&eng, include_bytes!("../../demo/Starter.macdeck"))
+    add_bundle(&eng, serde_json::from_slice(include_bytes!("../../demo/Starter.macdeck")).map_err(|e| e.to_string())?)
 }
 
 /// Scenes and audio sources, for the pickers. Also how the settings panel checks the connection.
@@ -403,7 +403,7 @@ async fn export_pages(app: AppHandle, eng: State<'_, Engine>, page: Option<usize
         None => cfg.pages,
     };
     let name = if page.is_some() { &pages[0].name } else { "Mac Deck backup" };
-    let safe: String = name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '_' }).collect();
+    let safe = file_name(name);
     let Some(path) = app.dialog().file().add_filter("Mac Deck pages", &["macdeck"]).set_file_name(format!("{safe}.macdeck")).blocking_save_file() else {
         return Ok(false);
     };
@@ -416,16 +416,66 @@ async fn export_pages(app: AppHandle, eng: State<'_, Engine>, page: Option<usize
 /// Adds the pages of a file to the setup. Returns the new setup.
 #[tauri::command]
 async fn import_pages(eng: State<'_, Engine>, path: String) -> Result<Config, String> {
-    add_bundle(&eng, &std::fs::read(path).map_err(|e| e.to_string())?)
+    add_bundle(&eng, config::Bundle::read(std::path::Path::new(&path))?)
 }
 
-fn add_bundle(eng: &Engine, data: &[u8]) -> Result<Config, String> {
-    let bundle: config::Bundle = serde_json::from_slice(data).map_err(|_| "this is not a Mac Deck pages file")?;
+/// What is in a file with pages or buttons, to show before it is imported.
+#[tauri::command]
+async fn look_at_file(path: String) -> Result<config::Contents, String> {
+    config::Bundle::read(std::path::Path::new(&path)).map(|b| b.contents())
+}
+
+/// Saves own buttons with their pictures to a file the user picks.
+#[tauri::command]
+async fn export_buttons(app: AppHandle, eng: State<'_, Engine>, names: Vec<String>) -> Result<bool, String> {
+    let list: Vec<config::Button> = eng.shared.lock().unwrap().config.buttons.iter().filter(|b| names.contains(&b.name)).cloned().collect();
+    let Some(first) = list.first() else { return Err("no such button".into()) };
+    let name = file_name(if list.len() == 1 { &first.name } else { "Mac Deck buttons" });
+    let Some(path) = app.dialog().file().add_filter("Mac Deck buttons", &["macbuttons"]).set_file_name(format!("{name}.macbuttons")).blocking_save_file() else {
+        return Ok(false);
+    };
+    let bundle = config::Bundle::of_buttons(&list, &eng.paths).map_err(|e| e.to_string())?;
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(path, serde_json::to_vec(&bundle).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// Adds the buttons of a file to the own ones. Returns the new setup.
+#[tauri::command]
+async fn import_buttons(eng: State<'_, Engine>, path: String) -> Result<Config, String> {
+    let bundle = config::Bundle::read(std::path::Path::new(&path))?;
+    if bundle.format != config::BUTTONS_FORMAT {
+        return Err("there are no buttons in that file".into());
+    }
+    let mut cfg = eng.shared.lock().unwrap().config.clone();
+    if cfg.buttons.len() + bundle.names.len() > config::MAX_BUTTONS {
+        return Err("that would be too many buttons".into());
+    }
+    let new = bundle.unpack_buttons(&eng.paths, &cfg.buttons)?;
+    cfg.buttons.extend(new);
+    keep(&eng, cfg)
+}
+
+fn file_name(name: &str) -> String {
+    name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '_' }).collect()
+}
+
+fn add_bundle(eng: &Engine, bundle: config::Bundle) -> Result<Config, String> {
+    if bundle.format != config::BUNDLE_FORMAT {
+        return Err("there are no pages in that file".into());
+    }
     let mut cfg = eng.shared.lock().unwrap().config.clone();
     if cfg.pages.len() + bundle.pages.len() > config::MAX_PAGES {
         return Err(format!("the deck holds up to {} pages", config::MAX_PAGES));
     }
-    cfg.pages.extend(bundle.unpack(&eng.paths)?);
+    let mut pages = bundle.unpack(&eng.paths)?;
+    // allowing that is up to the owner of this computer
+    pages.iter_mut().flat_map(|p| &mut p.keys).for_each(|k| k.locked = false);
+    cfg.pages.extend(pages);
+    keep(eng, cfg)
+}
+
+fn keep(eng: &Engine, mut cfg: Config) -> Result<Config, String> {
     cfg.normalize();
     config::save(&eng.paths, &cfg).map_err(|e| e.to_string())?;
     eng.shared.lock().unwrap().config = cfg.clone();
@@ -538,6 +588,9 @@ fn main() {
             obs_lists,
             export_pages,
             import_pages,
+            look_at_file,
+            export_buttons,
+            import_buttons,
             get_autostart,
             set_autostart
         ])

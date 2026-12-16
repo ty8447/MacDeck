@@ -447,7 +447,7 @@ function keyMenu(e, i) {
   item('Copy', () => { clip = clone(page().keys[i]); toast('Key copied'); });
   if (clip) item('Paste', () => pasteKey(i));
   item('Premade button…', () => { editOn = false; sel = { kind: 'key', index: i }; renderAll(); choosePreset(i); });
-  if (!isEmpty(page().keys[i])) item('Keep as my own button', () => keepButton(i));
+  if (!isEmpty(page().keys[i])) item('Save as my own button', () => keepButton(i));
   if (!isEmpty(page().keys[i])) item('Use its style on this page', () => spreadStyle(i));
   item('Make a folder here', () => makeFolder(i));
   if (page().keys[i].pinned) item('Only on this page', () => unpin(i)); else item('Show on every page', () => pin(i));
@@ -663,6 +663,7 @@ function renderKey(box, i) {
   };
   drawMore();
   box.append(more);
+  if (config.locked !== 'all') box.append(check('Also works while the computer is locked', !!whole.locked, (v) => { if (v) whole.locked = true; else delete whole.locked; changed({ grid: false }); }));
   const tools = el('div', 'row');
   const test = el('button', 'ghost', 'Test');
   test.title = 'Runs the action now';
@@ -676,7 +677,7 @@ function renderKey(box, i) {
   const pb = el('button', 'ghost', whole.pinned ? 'Only on this page' : 'Show on every page');
   pb.title = 'Keeps this key in the same place on every page of the profile';
   pb.onclick = () => guarded(() => (whole.pinned ? unpin(i) : pin(i)));
-  const mine = el('button', 'ghost', 'Keep as my own button');
+  const mine = el('button', 'ghost', 'Save as my own button');
   mine.title = 'Puts it in the list of premade buttons';
   mine.onclick = () => guarded(() => keepButton(i));
   if (!isEmpty(whole)) tools.append(mine);
@@ -905,6 +906,16 @@ async function renderSettings(box) {
   // loading the window again is simpler than putting every text back
   lg.onchange = async () => { config.language = lg.value; await save(); location.reload(); };
   box.append(lg);
+  section(box, 'While the computer is locked');
+  box.append(seg([['', 'Harmless only'], ['all', 'Everything'], ['none', 'Nothing']], config.locked || '', (v) => { config.locked = v; changed({ grid: false }); drawLock(); }));
+  const lock = el('p', 'hint');
+  const drawLock = () => {
+    lock.textContent = config.locked === 'all' ? 'Every key and dial works. Anyone at the deck can then open programs, type and run commands without your password.'
+      : config.locked === 'none' ? 'No key or dial works, except keys where you allow it.'
+        : 'Music, volume, microphone, timers, MIDI and changing pages work. Programs, shortcuts, text, commands and messages wait until you unlock it, except for keys where you allow it.';
+  };
+  drawLock();
+  box.append(lock);
   section(box, 'Screen');
   field(box, 'Brightness', range(5, 255, config.brightness, (v) => {
     config.brightness = v;
@@ -971,13 +982,13 @@ async function renderSettings(box) {
   section(box, 'Backup and sharing');
   const br = el('div', 'row');
   const bk = (t, f) => { const b = el('button', 'ghost', t); b.onclick = () => f().catch((e) => toast(String(e), true)); br.append(b); };
-  bk('Import pages…', async () => {
+  bk('Import pages or buttons…', async () => {
     const path = await invoke('pick_file', { images: false, pages: true });
-    if (path) await importPages(path);
+    if (path) await importFile(path);
   });
   bk('Export this page…', async () => { await save(); if (await invoke('export_pages', { page: pageIdx })) toast('Page exported'); });
   bk('Export everything…', async () => { await save(); if (await invoke('export_pages', { page: null })) toast('Backup saved'); });
-  box.append(br, el('p', 'hint', 'Importing adds pages and never replaces yours. Files hold your pages, pictures and sounds, not your OBS password. Look over the keys of a file from someone else before you press them: a key can open programs, run commands and type text.'));
+  box.append(br, el('p', 'hint', 'Importing adds pages and never replaces yours. Files hold your pages, pictures and sounds, not your OBS password. Before a file is imported, you see what its keys can do.'));
   const backs = await invoke('list_backups').catch(() => []);
   if (sel.kind !== 'settings') return;
   if (backs.length) {
@@ -1571,7 +1582,7 @@ async function init() {
     const k = t && t.closest('#grid .key');
     if (/\.streamDeckPlugin$/i.test(e.payload.paths[0] || '')) return installPlugin('look_at_plugin', { path: e.payload.paths[0] });
     if (!k || !e.payload.paths.length) return;
-    if (/\.macdeck$/i.test(e.payload.paths[0])) return importPages(e.payload.paths[0]).catch((x) => toast(String(x), true));
+    if (/\.(macdeck|macbuttons)$/i.test(e.payload.paths[0])) return importFile(e.payload.paths[0]).catch((x) => toast(String(x), true));
     const i = +k.dataset.key;
     if ((sel.kind !== 'key' || sel.index !== i) && !(await ask())) return;
     if (sel.index !== i) editOn = false;

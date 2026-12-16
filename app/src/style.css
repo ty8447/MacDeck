@@ -197,3 +197,6 @@ button.preset { margin-bottom: 10px; } button.ghost.preset.first { background: v
 .pills { display: flex; flex-wrap: wrap; gap: 6px; } .pills:empty { display: none; }
 .pills button { border-radius: 99px; padding: 4px 11px; font-size: 12px; border: 1px solid var(--line); } .pills small { margin-left: 6px; color: var(--dim); }
 .pills .on { background: var(--accent2); border-color: var(--accent); color: #fff; } .pills .on small { color: #fffc; } .pills .clear { background: transparent; border-color: transparent; color: var(--accent); } .pills .clear:hover { text-decoration: underline; }
+
+#picker .buttons .share { right: auto; left: 2px; font-size: 15px; line-height: 1; } #picker .buttons .share:hover { color: var(--accent); }
+.cando { max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; } .cando div { padding: 5px 0; } .cando b { display: block; font-size: 12px; } .cando span { font-family: Consolas, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; color: var(--dim); } .cando .bad b { color: var(--danger); }

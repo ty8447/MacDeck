@@ -97,7 +97,9 @@ At power-on the deck shows the logo (`Boot.cpp`). `firmware/MacDeck_Firmware/too
 - What is behind a page (colors, picture, watermark) is drawn by `src/background.js` and cut into a part for each key by `render::split`, using the deck's own layout so it runs on behind the frame.
   `Page::dress` hands each key its part. A key with its own background color hides it.
 - `rest_page` is the screen saver; `Dial::more` holds further functions of a dial.
-- Exported files carry sounds up to 20 MB each.
+- Exported files carry sounds up to 20 MB each. Own buttons go into `.macbuttons` files, which are the same with one page.
+- `Config.locked` and `Key.locked` decide what runs while the computer is locked (`Engine::may`, `Action::harmless`). Set
+  `MACDECK_SIM_LOCKED` to the path of a file to pretend, in a `sim` build: it counts as locked while that file exists.
 
 ## Several decks, live values, templates (1.0)
 

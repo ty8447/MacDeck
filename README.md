@@ -12,7 +12,8 @@ Windows, macOS and Linux decides what they do. One app and one firmware run ever
   weather, your next meeting with one press to join it, clocks, timers, a focus timer, or a value from any web address.
 - **Music, light and Adobe:** the deck is a MIDI device for FL Studio, Ableton Live and others, and sends OSC to lighting consoles and
   show control. There are buttons for Photoshop, Premiere and more ([how](docs/MUSIC_AND_LIGHT.md)).
-- **More than 250 premade buttons**, with live ones among them. What a button still needs is outlined in red, and your own buttons go in the same list.
+- **More than 250 premade buttons**, with live ones among them. Save your own buttons in the same list, and share them as files.
+- **Works with the lock screen**: choose which keys work while the computer is locked.
 - **Templates** for whole pages: streaming, music, meetings, video editing and more, and you can make your own.
 - **Moving icons:** about 90 ready ones, and an icon editor with layers, several movements on top of each other, and key frames.
   Open an icon again later and change it.
@@ -33,18 +34,6 @@ The firmware describes the deck to the app, so the app needs no change for a new
 | [V4](hardware/README.md#v4) | 5 x 3 real keys, 2 push dials, battery, one slim board | Being designed |
 | [Touch edition](hardware/README.md#touch-edition) | A ready-made touch screen in a printed case, up to 4 plug-in dials | Planned. No firmware yet |
 | [Your own size](docs/CUSTOM.md) | up to 10 x 6 or 8 x 8 keys, 0 to 4 dials | Firmware and app ready, with a 5 x 5 example. You design the board and case |
-
-## How it was tested
-
-| What | How |
-|---|---|
-| Keys, dials, screen, pictures, animations | On a V3 deck with Windows 11. Animations reach 108 frames per second in total with all 15 keys moving |
-| Firmware updates | On a V3 deck: normal updates, a version that freezes and one that crashes at start-up. The deck went back to the working version by itself both times |
-| Storage | On a V3 deck: 60 writes in a row with restarts, then everything read back |
-| Windows, macOS and Linux apps | Every change is built and tested on all three by [GitHub Actions](https://github.com/ty8447/MacDeck/actions), which also starts the app and has it fill a simulated deck |
-| Other sizes, several decks, the Wi-Fi link | With simulated decks: 10 x 6, 8 x 8 with four dials, 5 x 5, 8 x 3 with three dials and 3 x 2 without dials |
-
-You can run the same simulator without any hardware: see [app/README.md](app/README.md).
 
 ## What each system supports
 

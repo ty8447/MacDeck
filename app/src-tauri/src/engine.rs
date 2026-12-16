@@ -266,6 +266,7 @@ pub fn start(app: AppHandle, paths: Paths) -> Engine {
         osc_tx: None,
         osc_held: HashMap::new(),
         midi_held: HashMap::new(),
+        lock_seen: None,
         touched: Instant::now(),
     };
     std::thread::Builder::new().name("deck-engine".into()).spawn(move || state.run()).expect("thread");
@@ -534,6 +535,8 @@ struct State {
     osc_held: HashMap<u32, Action>,
     midi_held: HashMap<u32, Action>,
 
+    /// Whether the computer was locked, and when that was asked.
+    lock_seen: Option<(Instant, bool)>,
     /// When a key or dial was last used.
     touched: Instant,
 }
@@ -2138,8 +2141,20 @@ impl State {
         if down && self.wake() {
             return;
         }
-        let Some(k) = self.page_now().keys.get(key as usize).cloned() else { return };
+        let Some(mut k) = self.page_now().keys.get(key as usize).cloned() else { return };
         let at = self.at(key);
+        if down && !self.d.testing {
+            let before = k.action.is_none();
+            for a in [&mut k.action, &mut k.hold, &mut k.double] {
+                if !self.may(a, k.locked) {
+                    *a = Action::None;
+                }
+            }
+            if k.action.is_none() && !before {
+                self.flash(&Some(at.clone()), RED, 300);
+                return;
+            }
+        }
         if !down {
             self.d.live_sent.remove(&key); // the deck's highlight was drawn over it
             self.d.repeats.remove(&key);
@@ -2168,6 +2183,26 @@ impl State {
             self.press_key(&k, at);
         } else {
             self.d.gestures.insert(key, Gesture { key: k, page: at.0, up: false, since: Instant::now() });
+        }
+    }
+
+    /// Nobody should get into a locked computer through the deck.
+    fn may(&mut self, a: &Action, always: bool) -> bool {
+        let rule = self.shared.lock().unwrap().config.locked.clone();
+        if a.is_none() || always || rule == "all" || (rule != "none" && a.harmless()) {
+            return true;
+        }
+        // a turned dial asks many times
+        match self.lock_seen {
+            Some((t, locked)) if t.elapsed() < Duration::from_millis(300) => !locked,
+            _ => {
+                #[cfg(feature = "sim")]
+                let locked = std::env::var("MACDECK_SIM_LOCKED").map_or_else(|_| system::locked(), |f| std::path::Path::new(&f).exists());
+                #[cfg(not(feature = "sim"))]
+                let locked = system::locked();
+                self.lock_seen = Some((Instant::now(), locked));
+                !locked
+            }
         }
     }
 
@@ -2240,10 +2275,20 @@ impl State {
         if down && self.wake() {
             return;
         }
-        let Some(d) = self.dial_now(dial) else { return };
+        let Some(mut d) = self.dial_now(dial) else { return };
         let at = Some((self.d.page_id.clone(), DIAL + dial));
         if self.d.testing {
             return;
+        }
+        if down {
+            if !self.may(&d.plugin, false) {
+                return;
+            }
+            if !self.may(&d.press, false) {
+                d.press = Action::None;
+            }
+        } else if matches!(self.d.pushed[dial as usize], Some(false)) && !self.may(&d.press, false) {
+            d.press = Action::None;
         }
         if !down || !d.plugin.is_none() {
             self.host.press(self.hand(DIAL + dial), down, at.as_ref());
@@ -2352,6 +2397,9 @@ impl State {
             None => false,
         };
         if !d.plugin.is_none() {
+            if !self.may(&d.plugin, false) {
+                return;
+            }
             return self.host.turn(&(self.d.page_id.clone(), DIAL + dial), clicks as i32, pushed);
         }
         let a = match (pushed, clicks > 0) {
@@ -2361,6 +2409,9 @@ impl State {
             (true, true) => d.push_right.clone(),
         };
         let at = Some((self.d.page_id.clone(), DIAL + 10 + dial * 4 + pushed as u8 * 2 + (clicks > 0) as u8));
+        if !self.may(&a, false) {
+            return;
+        }
         let n = clicks.unsigned_abs() as i32;
         match a {
             // one larger step instead of several small ones

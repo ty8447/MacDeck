@@ -234,6 +234,17 @@ pub enum Action {
 }
 
 impl Action {
+    /// May run while the computer is locked: it neither opens, types nor sends anything.
+    pub fn harmless(&self) -> bool {
+        match self {
+            Action::None | Action::Media { .. } | Action::MicMute | Action::AppVolume { .. } | Action::SoundDevice { .. } | Action::Deck { .. } | Action::DialNext { .. } => true,
+            Action::Page { .. } | Action::Timer { .. } | Action::Focus { .. } | Action::Stopwatch | Action::Reset | Action::Midi { .. } => true,
+            Action::Multi { steps } => steps.iter().all(|s| s.action.harmless()),
+            Action::Cycle { steps } | Action::Random { steps } => steps.iter().all(Action::harmless),
+            _ => false,
+        }
+    }
+
     pub fn is_none(&self) -> bool {
         matches!(self, Action::None)
     }
@@ -345,6 +356,9 @@ pub struct Key {
     /// The editor keeps this key the same on every page of the profile. Its state is shared too.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    /// Works while the computer is locked, whatever `Config::locked` says.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
 }
 
 impl Default for Key {
@@ -371,6 +385,7 @@ impl Default for Key {
             double: Action::None,
             repeat: false,
             pinned: false,
+            locked: false,
             title_font: String::new(),
             title_style: String::new(),
             back: None,
@@ -572,6 +587,8 @@ pub struct Config {
     /// The secret ICS address of a calendar. Never exported.
     pub calendar: String,
     pub obs: Obs,
+    /// What keys and dials do while the computer is locked: "" only what `harmless` allows, "all" or "none".
+    pub locked: String,
     /// Language of the app. Empty: that of the computer.
     pub language: String,
     pub decks: std::collections::BTreeMap<String, Deck>,
@@ -595,7 +612,7 @@ impl Default for Config {
     fn default() -> Self {
         let mut home = Page::default();
         home.name = "Home".into();
-        Config { version: 1, pages: vec![home], brightness: 255, dial_invert: 0, highlight: true, dim_after: 0, off_after: 0, rest_after: 0, rest_page: String::new(), album_colors: false, templates: Vec::new(), buttons: Vec::new(), calendar: String::new(), obs: Obs::default(), language: String::new(), decks: Default::default() }
+        Config { version: 1, pages: vec![home], brightness: 255, dial_invert: 0, highlight: true, dim_after: 0, off_after: 0, rest_after: 0, rest_page: String::new(), album_colors: false, templates: Vec::new(), buttons: Vec::new(), calendar: String::new(), obs: Obs::default(), locked: String::new(), language: String::new(), decks: Default::default() }
     }
 }
 
@@ -653,6 +670,9 @@ pub struct Bundle {
     pub format: String,
     pub version: u32,
     pub pages: Vec<Page>,
+    /// The names of buttons, which are the keys of the only page then.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<String>,
     /// asset id -> base64
     pub assets: std::collections::BTreeMap<String, String>,
 }
@@ -663,15 +683,109 @@ pub const SOUNDS: [&str; 4] = ["mp3", "wav", "wma", "m4a"];
 const IN_FILE: &str = "in-file:";
 
 pub const BUNDLE_FORMAT: &str = "macdeck-pages";
+pub const BUTTONS_FORMAT: &str = "macdeck-buttons";
+const PICTURES: [&str; 7] = ["png", "apng", "jpg", "jpeg", "gif", "webp", "bmp"];
+const MAX_FILE: u64 = 300_000_000;
+pub const MAX_BUTTONS: usize = 1000;
+
+/// What somebody should know about a file before it is imported.
+#[derive(Serialize, Default, Debug, PartialEq)]
+pub struct Contents {
+    pub buttons: bool,
+    pub count: usize,
+    pub names: Vec<String>,
+    /// What its keys can do to this computer, as (kind, detail). Each one once.
+    pub can: Vec<(String, String)>,
+}
 
 impl Bundle {
+    pub fn read(file: &Path) -> Result<Bundle, String> {
+        if std::fs::metadata(file).map_err(|e| e.to_string())?.len() > MAX_FILE {
+            return Err("that file is too large".into());
+        }
+        let b: Bundle = serde_json::from_slice(&std::fs::read(file).map_err(|e| e.to_string())?).map_err(|_| "this is not a Mac Deck file")?;
+        let fine = match b.format.as_str() {
+            BUNDLE_FORMAT => !b.pages.is_empty(),
+            BUTTONS_FORMAT => b.pages.len() == 1 && !b.names.is_empty() && b.names.len() == b.pages[0].keys.len() && b.names.len() <= MAX_BUTTONS,
+            _ => false,
+        };
+        if fine && b.version == 1 { Ok(b) } else { Err("this is not a Mac Deck file".into()) }
+    }
+
+    pub fn of_buttons(list: &[Button], paths: &Paths) -> std::io::Result<Bundle> {
+        let keys = list.iter().map(|b| b.key.clone()).collect();
+        let mut b = Bundle::of(&[Page { name: "Buttons".into(), keys, dials: vec![], ..Default::default() }], paths)?;
+        b.format = BUTTONS_FORMAT.into();
+        b.names = list.iter().map(|b| b.name.clone()).collect();
+        Ok(b)
+    }
+
+    /// The buttons, with names that are not in use yet.
+    pub fn unpack_buttons(mut self, paths: &Paths, have: &[Button]) -> Result<Vec<Button>, String> {
+        let names = std::mem::take(&mut self.names);
+        let keys = self.unpack(paths)?.remove(0).keys;
+        let mut used: Vec<String> = have.iter().map(|b| b.name.clone()).collect();
+        Ok(names
+            .iter()
+            .zip(keys)
+            .map(|(n, mut key)| {
+                // allowing that is up to the owner of this computer
+                key.locked = false;
+                key.pinned = false;
+                let n = short(n, 40);
+                let n = if n.is_empty() { "Button".to_string() } else { n };
+                let name = (1..).map(|i| if i == 1 { n.clone() } else { format!("{n} ({i})") }).find(|x| !used.contains(x)).unwrap();
+                used.push(name.clone());
+                Button { name, key }
+            })
+            .collect())
+    }
+
+    pub fn contents(&self) -> Contents {
+        let buttons = self.format == BUTTONS_FORMAT;
+        let mut c = Contents { buttons, count: if buttons { self.names.len() } else { self.pages.len() }, ..Default::default() };
+        c.names = if buttons { self.names.iter().map(|n| short(n, 40)).collect() } else { self.pages.iter().map(|p| short(&p.name, 40)).collect() };
+        let mut add = |kind: &str, what: &str| {
+            let x = (kind.to_string(), short(what, 300));
+            if !c.can.contains(&x) {
+                c.can.push(x);
+            }
+        };
+        for p in &self.pages {
+            p.clone().each_action(&mut |a| match a {
+                Action::Command { command, .. } => add("command", command),
+                Action::Open { target, .. } => add("open", target),
+                Action::Web { url, .. } => add("web", url),
+                Action::Osc { host, address, .. } => add("osc", &format!("{host} {address}")),
+                Action::Text { text, .. } => add("text", text),
+                Action::CloseApp { app, .. } => add("close", app),
+                Action::Sound { path, .. } if !path.trim().is_empty() && !path.starts_with(IN_FILE) => add("sound", path),
+                Action::Plugin { name, plugin, .. } => add("plugin", if name.is_empty() { plugin } else { name }),
+                Action::Window { op } if matches!(op.as_str(), "shutdown" | "restart" | "sleep") => add("power", op),
+                Action::Hotkey { mods, keys } if !keys.is_empty() && *mods & 0x88 != 0 => add("keys", ""),
+                _ => {}
+            });
+            for k in p.keys.iter().filter(|k| k.live == "web" && !k.live_opt.trim().is_empty()) {
+                add("reads", &k.live_opt);
+            }
+        }
+        // the most powerful first
+        let order = ["command", "open", "plugin", "close", "power", "text", "keys", "web", "osc", "sound", "reads"];
+        c.can.sort_by_key(|x| order.iter().position(|o| *o == x.0));
+        c
+    }
+
     pub fn of(pages: &[Page], paths: &Paths) -> std::io::Result<Bundle> {
         use base64::Engine as _;
-        let mut b = Bundle { format: BUNDLE_FORMAT.into(), version: 1, pages: pages.to_vec(), assets: Default::default() };
+        let mut b = Bundle { format: BUNDLE_FORMAT.into(), version: 1, pages: pages.to_vec(), names: vec![], assets: Default::default() };
         // sounds travel along, up to 20 MB each
         for p in &mut b.pages {
             p.each_action(&mut |a| {
                 let Action::Sound { path, .. } = a else { return };
+                // reading from another computer would sign in there
+                if path.trim().starts_with(['\\', '/']) && path.trim()[1..].starts_with(['\\', '/']) {
+                    return;
+                }
                 let file = Path::new(path.trim());
                 let ext = file.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
                 if SOUNDS.contains(&ext.as_str()) && std::fs::metadata(file).is_ok_and(|m| m.len() <= 20_000_000) {
@@ -703,13 +817,21 @@ impl Bundle {
     /// Stores the pictures and returns the pages under new ids, so importing never replaces anything.
     pub fn unpack(mut self, paths: &Paths) -> Result<Vec<Page>, String> {
         use base64::Engine as _;
-        if self.format != BUNDLE_FORMAT || self.version != 1 || self.pages.is_empty() {
+        if self.format != BUNDLE_FORMAT && self.format != BUTTONS_FORMAT || self.version != 1 || self.pages.is_empty() {
             return Err("this is not a Mac Deck pages file".into());
         }
         for (id, data) in &self.assets {
             let plain = id.len() < 64 && id.split_once('.').is_some_and(|(a, b)| [a, b].iter().all(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_alphanumeric())));
             if !plain {
                 return Err("the file has a picture with a bad name".into());
+            }
+            let ext = id.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+            if !PICTURES.contains(&ext.as_str()) && !SOUNDS.contains(&ext.as_str()) {
+                return Err("the file holds something that is not a picture or sound".into());
+            }
+            // what is here already stays as it is
+            if paths.asset(id).exists() {
+                continue;
             }
             let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?;
             std::fs::write(paths.asset(id), bytes).map_err(|e| e.to_string())?;
@@ -736,6 +858,14 @@ impl Bundle {
     }
 }
 
+/// Text from a file of somebody else: on one line, without characters that hide or turn around what it says.
+fn short(s: &str, max: usize) -> String {
+    let hidden = |c: char| matches!(c as u32, 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2069 | 0xFEFF);
+    let one: String = s.chars().filter(|c| !hidden(*c)).map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let one = one.trim();
+    if one.chars().count() > max { one.chars().take(max - 1).chain(['…']).collect() } else { one.to_string() }
+}
+
 pub fn new_id() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -759,6 +889,12 @@ impl Paths {
         let _ = std::fs::create_dir_all(&assets);
         let backups = dir.join("backups");
         let _ = std::fs::create_dir_all(&backups);
+        // it holds keys and passwords: not for others who use this computer. On Windows the folder already is private
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+        }
         Paths { config: dir.join("config.json"), wifi: dir.join("wifi.json"), plugins: dir.join("plugins"), assets, backups }
     }
 
@@ -858,6 +994,42 @@ mod tests {
         assert_eq!([c.neighbor(0, "next"), c.neighbor(3, "next"), c.neighbor(0, "prev")], [3, 0, 3]);
         assert_eq!([c.neighbor(1, "next"), c.neighbor(4, "home"), c.neighbor(5, "home")], [1, 0, 2]);
         assert_eq!(c.with_folders(0).iter().map(|p| p.id.as_str()).collect::<String>(), "afg");
+    }
+
+    #[test]
+    fn buttons_travel_and_say_what_they_do() {
+        let dir = std::env::temp_dir().join(format!("macdeck-buttons-{}", std::process::id()));
+        let (from, to) = (Paths::new(&dir.join("a")), Paths::new(&dir.join("b")));
+        std::fs::write(from.asset("ab12.png"), b"picture").unwrap();
+        std::fs::write(to.asset("ab12.png"), b"other").unwrap();
+        let run = Action::Command { command: "del \u{202E}x\ny".into(), show: false };
+        let key = Key { image: Some("ab12.png".into()), locked: true, action: Action::Multi { steps: vec![Step { action: run, delay_ms: 0 }] }, live: "web".into(), live_opt: "a.example".into(), ..Default::default() };
+        let list = vec![Button { name: "One".into(), key }, Button { name: "Two".into(), key: Key::default() }];
+        let file = dir.join("x.macbuttons");
+        std::fs::write(&file, serde_json::to_vec(&Bundle::of_buttons(&list, &from).unwrap()).unwrap()).unwrap();
+        let b = Bundle::read(&file).unwrap();
+        let c = b.contents();
+        assert_eq!((c.buttons, c.count, c.can), (true, 2, vec![("command".into(), "del x y".into()), ("reads".into(), "a.example".into())]));
+        let got = b.unpack_buttons(&to, &list[..1]).unwrap();
+        assert_eq!(got.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["One (2)", "Two"]);
+        assert!(!got[0].key.locked && got[0].key.action == list[0].key.action);
+        assert_eq!(std::fs::read(to.asset("ab12.png")).unwrap(), b"other");
+        // nothing else than pictures and sounds
+        let mut bad = Bundle::read(&file).unwrap();
+        bad.assets.insert("ab.exe".into(), String::new());
+        assert!(bad.unpack(&to).is_err());
+        std::fs::write(&file, b"{}").unwrap();
+        assert!(Bundle::read(&file).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn locked_computers_are_left_alone() {
+        let step = |action| Step { action, delay_ms: 0 };
+        let run = Action::Command { command: "x".into(), show: false };
+        assert!(Action::MicMute.harmless() && Action::Multi { steps: vec![step(Action::MicMute)] }.harmless());
+        assert!(!Action::Multi { steps: vec![step(Action::MicMute), step(run.clone())] }.harmless() && !Action::Cycle { steps: vec![run] }.harmless());
+        assert!(!Action::Hotkey { mods: 0, keys: vec![4] }.harmless());
     }
 
     #[test]

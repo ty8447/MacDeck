@@ -169,7 +169,7 @@ async function choosePreset(i) {
     else {
       const k = el('div', 'pk'), f = t && t.icon && icons.find((n) => n[0] === t.icon);
       if (f) k.innerHTML = iconSvg(f[2], t.color || '#ffffff', 34);   // our own bundled file
-      else if (t) k.append(el('span', 'sample', LIVE_SAMPLE[t.live] || { time24: '17:32', time12: '5:32 PM', date: 'Wed\n16', volume: '62%', dial1: '◎', dial2: '◎' }[t.live] || { focus: '25:00', stopwatch: '0:00', timer: t.title }[(t.action || {}).type] || t.title || ''));
+      else if (t) k.append(el('span', 'sample', LIVE_SAMPLE[t.live] || { time24: '17:32', time12: '5:32 PM', date: 'Wed\n16', volume: '62%', dial1: '◎', dial2: '◎' }[t.live] || { focus: '25:00', stopwatch: '0:00', timer: t.title || clockLength((t.action || {}).seconds || 0) }[(t.action || {}).type] || t.title || ''));
       if (f && t.title) k.append(el('em', '', t.title));
       b.append(k);
     }
@@ -182,11 +182,15 @@ async function choosePreset(i) {
       d.title = 'Take it out of this list';
       d.onclick = (e) => { e.stopPropagation(); if (confirm(`Take "${p.name}" out of your own buttons? Keys made from it stay.`)) { config.buttons = config.buttons.filter((o) => o !== p.own); changed({ grid: false }); draw(); } };
       b.append(d);
+      const s = el('span', 'gone share', '↗');
+      s.title = 'Save this button as a file, to share it';
+      s.onclick = (e) => { e.stopPropagation(); exportButtons([p.name]); };
+      b.append(s);
     }
     return b;
   };
   const draw = () => {
-    const text = find.value.trim(), names = ['', ...(mine().length ? ['My buttons'] : []), ...PRESETS.map((g) => g.group)];
+    const text = find.value.trim(), names = ['', 'My buttons', ...PRESETS.map((g) => g.group)];
     if (!names.includes(presetGroup)) presetGroup = '';
     groups.replaceChildren(...names.map((g) => {
       const b = el('button', 'ghost' + (!text && g === presetGroup ? ' on' : ''), g || 'All');
@@ -203,12 +207,21 @@ async function choosePreset(i) {
     }
     const blank = tile({ blank: true, name: 'Blank', t: { title: '+' } });
     if (!presetGroup) list.append(blank);
+    if (presetGroup === 'My buttons') {
+      const bar = el('div', 'row wide'), all = config.buttons || [];
+      const add = (t, f) => { const b = el('button', 'ghost', t); b.onclick = f; bar.append(b); };
+      if (!isEmpty(page().keys[i])) add('Save this key as a button…', () => { close(); keepButton(i); });
+      add('Import buttons…', async () => { const path = await invoke('pick_file', { images: false, pages: true }); if (path) { close(); await importFile(path).catch((x) => toast(String(x), true)); } });
+      if (all.length) add('Export all…', () => exportButtons(all.map((b) => b.name)));
+      list.append(el('h3', 'wide', 'My buttons'), bar, el('p', 'hint wide', all.length ? 'A file holds the texts, addresses and plugin settings of its buttons. Look for passwords in them before you share it.' : 'Set up a key as you like it, then press "Save as my own button" below its settings. It waits here for every other key, and you can share it as a file.'), ...mine().map(tile));
+      return;
+    }
     for (const g of [{ group: 'My buttons', list: mine() }, ...PRESETS]) if (g.list.length && (!presetGroup || g.group === presetGroup)) list.append(el('h3', 'wide', g.group), ...g.list.map(tile));
   };
   find.oninput = draw;
   find.onkeydown = (e) => { const b = list.querySelector('button.offer'); if (e.key === 'Enter' && find.value.trim() && b) b.click(); };
   x.onclick = close;
-  foot.append(el('p', 'hint', 'You can change everything afterwards. What a button still needs is outlined in red.'), el('span', 'spacer'), x);
+  foot.append(el('p', 'hint', 'You can change everything afterwards.'), el('span', 'spacer'), x);
   const cols = el('div', 'cols');
   cols.append(groups, list);
   card.append(el('h1', '', `A button for key ${keyNo(i)}`), find, cols, foot);
@@ -228,6 +241,45 @@ function putKey(i, key) {
 }
 const pasteKey = (i) => putKey(i, { ...clone(clip), pinned: undefined });
 const clearKey = (i) => putKey(i, blankKey());
+
+async function exportButtons(names) {
+  try { await save(); if (await invoke('export_buttons', { names })) toast('Buttons exported'); } catch (e) { toast(String(e), true); }
+}
+
+// What the keys of a file can do, said before it is imported.
+const CAN = {
+  command: 'Runs a command', open: 'Opens', plugin: 'Uses the plugin', close: 'Closes the program', power: 'Computer', text: 'Types the text',
+  keys: 'Presses shortcuts with the Windows or Command key', web: 'Sends a web request to', osc: 'Sends OSC to', sound: 'Plays the sound', reads: 'Reads this address by itself while it shows',
+};
+function askImport(c) {
+  return new Promise((done) => {
+    let yes = false;
+    const [card, close] = dialog('ask', () => done(yes)), foot = el('div', 'foot'), no = el('button', 'ghost', 'Cancel'), ok = el('button', '', 'Import');
+    card.append(el('h1', '', c.buttons ? `Import ${c.count} button${c.count === 1 ? '' : 's'}?` : `Import ${c.count} page${c.count === 1 ? '' : 's'}?`), own(el('p', 'hint', c.names.slice(0, 12).join(', ') + (c.names.length > 12 ? ' …' : ''))));
+    if (c.can.length) {
+      card.append(el('label', '', 'When you press them, they can do this on your computer:'));
+      const l = el('div', 'cando');
+      for (const [k, what] of c.can) { const r = el('div', k === 'command' ? 'bad' : ''); r.append(el('b', '', CAN[k] || k), own(el('span', '', what))); l.append(r); }
+      card.append(l, el('p', 'hint', 'Only import it if you know who made it and nothing here surprises you.'));
+    }
+    no.onclick = close;
+    ok.onclick = () => { yes = true; close(); };
+    foot.append(el('span', 'spacer'), no, ok);
+    card.append(foot);
+    no.focus();
+  });
+}
+async function importFile(path) {
+  const c = await invoke('look_at_file', { path });
+  if (!(await askImport(c))) return;
+  if (!c.buttons) return importPages(path);
+  if (!(await ask())) return;
+  await save();
+  config.buttons = (await invoke('import_buttons', { path })).buttons;
+  lastSaved = '';
+  changed({ grid: false });
+  toast(`Added ${c.count} button${c.count === 1 ? '' : 's'}. They are in the list of premade buttons, under My buttons`);
+}
 
 function keepButton(i) {
   const key = clone(page().keys[i]), [card, close] = dialog('ask'), name = el('input'), foot = el('div', 'foot'), no = el('button', 'ghost', 'Cancel'), ok = el('button', '', 'Keep');
