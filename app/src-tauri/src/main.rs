@@ -170,13 +170,13 @@ fn test_action(eng: State<Engine>, action: Action, at: Option<(String, u8)>) {
     send_here(&eng, Cmd::Run(action, at));
 }
 
-/// Cuts a picture into a part for each key. Returns the stored original and the parts.
+/// Cuts a picture into a part for each key of the deck. Returns the stored original and the parts.
 #[tauri::command]
 async fn split_picture(eng: State<'_, Engine>, path: String) -> Result<(Asset, Vec<Asset>), String> {
     let first = import_image(eng.clone(), path)?;
     let img = image::open(eng.paths.asset(&first.id)).map_err(|e| e.to_string())?.to_rgba8();
-    let layout = eng.shared.lock().unwrap().status().caps.as_ref().map(|c| c.layout).unwrap_or_default();
-    let parts = render::split(&img, layout).iter().map(|p| store_picture(&eng, p)).collect::<Result<_, String>>()?;
+    let s = eng.shared.lock().unwrap().status();
+    let parts = render::split(&img, s.caps.as_ref().map(|c| c.layout).unwrap_or_default(), s.grid()).iter().map(|p| store_picture(&eng, p)).collect::<Result<_, String>>()?;
     Ok((first, parts))
 }
 

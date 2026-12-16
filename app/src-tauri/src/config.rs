@@ -3,8 +3,48 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+/// A page has at least this many, also when it was only ever used with a smaller deck.
 pub const KEYS: usize = 15;
 pub const DIALS: usize = 2;
+pub const MAX_KEYS: usize = 64;
+pub const MAX_DIALS: usize = 4;
+
+/// What a deck has. Each place on a deck of up to 8 x 8 keys has a fixed number, its spot, and a page lists its keys
+/// by spot. So the same page works on decks of any size: the top left corner is the top left corner everywhere.
+/// The first five columns are numbered row by row, so on a deck with five columns a spot is simply the key's number.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Grid {
+    pub cols: u8,
+    pub rows: u8,
+    pub dials: u8,
+}
+
+impl Default for Grid {
+    fn default() -> Self {
+        Grid { cols: 5, rows: 3, dials: DIALS as u8 }
+    }
+}
+
+impl Grid {
+    pub fn keys(&self) -> u8 {
+        self.cols * self.rows
+    }
+    /// The spot of the deck's n-th key.
+    pub fn spot(&self, n: u8) -> u8 {
+        let (c, r) = (n % self.cols, n / self.cols);
+        if c < 5 { r * 5 + c } else { 40 + r * 3 + c - 5 }
+    }
+    /// Which key of the deck is at a spot, if it has one there.
+    pub fn key(&self, spot: u8) -> Option<u8> {
+        let (c, r) = cell(spot);
+        (c < self.cols && r < self.rows).then(|| r * self.cols + c)
+    }
+}
+
+/// Column and row of a spot.
+pub fn cell(spot: u8) -> (u8, u8) {
+    if spot < 40 { (spot % 5, spot / 5) } else { (5 + (spot - 40) % 3, (spot - 40) / 3) }
+}
 pub const MAX_PAGES: usize = 64;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -378,7 +418,7 @@ pub struct Page {
 impl Page {
     /// Gives each key its part of the page's picture.
     pub fn dress(&mut self) {
-        for (k, part) in self.keys.iter_mut().zip(&self.parts) {
+        for (k, part) in self.keys.iter_mut().zip(&self.parts).filter(|(_, p)| !p.is_empty()) {
             k.back = Some(part.clone());
             if let Some(on) = &mut k.on {
                 on.back = Some(part.clone());
@@ -487,8 +527,8 @@ impl Config {
         }
         self.pages.truncate(MAX_PAGES);
         for p in self.pages.iter_mut().chain(&mut self.templates) {
-            p.keys.resize(KEYS, Key::default());
-            p.dials.resize(DIALS, Dial::default());
+            p.keys.resize(p.keys.len().clamp(KEYS, MAX_KEYS), Key::default()); // none is lost if a smaller deck is used for a while
+            p.dials.resize(p.dials.len().clamp(DIALS, MAX_DIALS), Dial::default());
             if p.id.is_empty() {
                 p.id = new_id();
             }
@@ -564,7 +604,7 @@ impl Bundle {
                 }
             });
         }
-        let more = pages.iter().flat_map(|p| p.parts.iter().chain((!p.picture.is_empty()).then_some(&p.picture)));
+        let more = pages.iter().flat_map(|p| p.parts.iter().filter(|a| !a.is_empty()).chain((!p.picture.is_empty()).then_some(&p.picture)));
         for id in pages.iter().flat_map(|p| &p.keys).flat_map(Key::assets).chain(more) {
             if !b.assets.contains_key(id) {
                 b.assets.insert(id.clone(), base64::engine::general_purpose::STANDARD.encode(std::fs::read(paths.asset(id))?));
@@ -704,6 +744,22 @@ pub fn save(paths: &Paths, c: &Config) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spots_fit_every_deck() {
+        for (cols, rows) in (1..=8).flat_map(|c| (1..=8).map(move |r| (c, r))) {
+            let g = Grid { cols, rows, dials: 0 };
+            let mut all: Vec<u8> = (0..g.keys()).map(|n| g.spot(n)).collect();
+            assert!((0..g.keys()).all(|n| g.key(g.spot(n)) == Some(n) && cell(g.spot(n)) == (n % cols, n / cols)));
+            all.sort();
+            all.dedup();
+            assert_eq!(all.len(), g.keys() as usize);
+            assert!(all.iter().all(|s| *s < MAX_KEYS as u8));
+        }
+        let (small, big) = (Grid::default(), Grid { cols: 5, rows: 5, dials: 2 });
+        assert!((0..15).all(|n| small.spot(n) == n) && (0..25).all(|n| big.spot(n) == n));
+        assert_eq!((small.key(15), small.key(40)), (None, None));
+    }
 
     #[test]
     fn pages_stay_in_profile_and_folder() {

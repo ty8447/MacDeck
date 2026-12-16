@@ -55,4 +55,4 @@ With the Arduino IDE installed, add the board package "Raspberry Pi Pico/RP2040"
 Adafruit RA8875 and WiFiNINA. Then run `firmware/MacDeck_Firmware/tools/build_and_flash.ps1`. Do not use the Upload button of the
 IDE: this board's flash chip needs a setting that only the script gives ([why](../firmware/MacDeck_Firmware/MacDeck_Firmware.ino)).
 
-For another board, change the pins and the name in `firmware/MacDeck_Firmware/Config.h`. The app asks the deck what it has.
+For other pins or another number of keys or dials, see [CUSTOM.md](CUSTOM.md): all of it is in `firmware/MacDeck_Firmware/Board.h`, and the app adapts.

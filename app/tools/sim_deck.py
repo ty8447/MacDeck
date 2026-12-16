@@ -11,6 +11,8 @@ Its storage lasts until it exits, so "unplug" tests reconnecting.
 Firmware 0.6 and later also get a Wi-Fi side (ports 47820 and 47821, needs the "cryptography" package) and the
 safe update. "nextbad" makes the next update fail its trial. Set MACDECK_SIM_CABLE to a file name for the app: the cable is
 plugged in while that file exists.
+
+SIM_GRID="5 5 2" makes it a deck with 5 columns, 5 rows and 2 dials, SIM_LAYOUT="120 48 560 384 84 84" places the keys.
 """
 import hashlib
 import hmac
@@ -25,6 +27,8 @@ import zlib
 
 NAMES = {1: "HELLO", 6: "BRIGHTNESS", 7: "SET_ACTION", 8: "SET_MODE", 9: "RUN_ACTION", 0x0B: "SETTINGS", 0x0D: "SAVE_ICON",
          0x0E: "SHOW_PAGE", 0x0F: "DELETE", 0x10: "ANIM_BEGIN", 0x11: "ANIM_FRAME", 0x12: "ANIM_PLAY", 0x13: "SET_META", 0x14: "GET_META", 5: "FILL", 2: "IMAGE", 0x18: "SET_STATES", 0x19: "FLASH", 0x15: "SET_LAYOUT", 0x17: "GET_CAPS", 0x1A: "FW_BEGIN", 0x1B: "FW_DATA", 0x1C: "FW_END", 0x1D: "NET_SETUP"}
+COLS, ROWS, DIALS = map(int, os.environ.get("SIM_GRID", "5 3 2").split())
+KEYS = COLS * ROWS
 T0 = time.time()
 
 
@@ -88,7 +92,7 @@ class Sim:
         self.net, self.fw, self.trial_end, self.rolled_back, self.next_bad, self.usb = None, None, 0, False, False, False
         self.net_at = 0
         self.icons, self.anims, self.meta, self.page, self.mode = {}, {}, b"", 0, 0
-        self.layout = [93, 91, 609, 296, 100, 100]
+        self.layout = list(map(int, os.environ.get("SIM_LAYOUT", "93 91 609 296 100 100").split()))
         self.live = {}
         self.actions, self.conn, self.lock = {}, None, threading.Lock()
 
@@ -105,15 +109,16 @@ class Sim:
         st, note = 0, ""
         if t == 1:
             used = sum(map(len, self.icons.values())) + sum(sum(map(len, a)) for a in self.anims.values())
-            self.send(0x81, seq, bytes([1, 5, 3, 2, self.layout[4], 0, self.layout[5], 0]) + struct.pack("<II", 8388608, used) + bytes([self.mode, 0, 0, 0, 0, self.page]) + self.version.encode())
+            self.send(0x81, seq, bytes([1, COLS, ROWS, DIALS, self.layout[4], 0, self.layout[5], 0]) + struct.pack("<II", 8388608, used) + bytes([self.mode, 0, 0, 0, 0, self.page]) + self.version.encode())
         elif t == 8:
             self.mode = p[0]
         elif t == 7:
+            assert p[0] < max(16, KEYS) + 3 * DIALS
             self.actions[p[0]] = p[1:]
         elif t == 0x0D:
             w, h = struct.unpack("<HH", p[2:6])
-            st = 0 if len(p) == 6 + w * h * 2 and w <= 100 and h <= 100 else 2
-            assert p[1] & 0x7F < 15
+            st = 0 if len(p) == 6 + w * h * 2 and w <= self.layout[4] and h <= self.layout[5] else 2
+            assert p[1] & 0x7F < KEYS
             self.icons[p[0], p[1]] = p[6:]
             self.anims.pop((p[0], p[1]), None)
             note = f"page {p[0]} key {(p[1] & 0x7F) + 1}" + (" second look" if p[1] & 0x80 else "")
@@ -131,10 +136,10 @@ class Sim:
             self.anims[p[0], p[1]] = []
         elif t == 0x11:
             x, y, w, h = struct.unpack("<HHHH", p[4:12])
-            st = 0 if len(p) == 12 + w * h * 2 and x + w <= 100 and y + h <= 100 else 2
+            st = 0 if len(p) == 12 + w * h * 2 and x + w <= self.layout[4] and y + h <= self.layout[5] else 2
             self.anims[p[0], p[1]].append(p[2:])
         elif t == 0x13:
-            st = 0 if len(p) <= 8192 else 2
+            st = 0 if len(p) <= (16384 if KEYS > 15 else 8192) else 2
             if st == 0:
                 self.meta = bytes(p)
             note = f"{len(p)} bytes"
@@ -142,11 +147,11 @@ class Sim:
             self.send(0x82, seq, self.meta)
         elif t == 2:
             w, h = struct.unpack("<HH", p[2:6])
-            st = 0 if len(p) == 6 + w * h * 2 else 2
+            st = 0 if len(p) == 6 + w * h * 2 and p[0] < KEYS else 2
             self.live[p[0]] = p[6:]
             note = f"key {p[0] + 1}"
         elif t == 0x18:
-            note = f"page {p[0]} on: {[k + 1 for k in range(15) if (p[1] | p[2] << 8) >> k & 1]}"
+            note = f"page {p[0]} on: {[k + 1 for k in range(KEYS) if int.from_bytes(p[1:], 'little') >> k & 1]}"
         elif t in (0x0B, 6):
             note = p.hex(" ")
         elif t == 0x19:
@@ -158,7 +163,7 @@ class Sim:
             note = str(self.layout)
         elif t == 0x17:
             self.send(0x84, seq, json.dumps(dict(
-                model=os.environ.get("SIM_MODEL", "Simulated deck"), id=os.environ.get("SIM_ID", "SIM"), dials=2, dial_buttons="optional", states=True, layout=self.layout, **(dict(
+                model=os.environ.get("SIM_MODEL", "Simulated deck"), id=os.environ.get("SIM_ID", "SIM"), cols=COLS, rows=ROWS, dials=DIALS, dial_buttons="optional", states=True, layout=self.layout, **(dict(
                     links=["usb", "wifi"], wifi="off" if not self.net else "joining" if time.time() < self.net_at or self.net[0] == "wrong" else "joined",
                     address="127.0.0.1" if self.net and time.time() > self.net_at else "", safe_update=True, rolled_back=self.rolled_back,
                     trial=time.time() < self.trial_end) if self.modern() else dict(links=["usb"])))).encode())

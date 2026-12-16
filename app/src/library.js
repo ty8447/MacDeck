@@ -178,7 +178,7 @@ function searchKeys(text) {
       const acts = [k.action, k.hold, k.double].filter(Boolean).map(summary).filter(Boolean).join(', ');
       const title = k.title.replace(/\n/g, ' ').trim();
       const shows = (LIVE.find((l) => l[0] === k.live) || [])[1] || '';
-      if (title || acts || shows) add({ page: pi, sel: { kind: 'key', index: i }, name: title || acts || shows, about: `${p.name}, key ${i + 1}` }, [acts, shows, k.icon || ''].join(' '));
+      if (title || acts || shows) add({ page: pi, sel: { kind: 'key', index: i }, name: title || acts || shows, about: `${p.name}, ${keyName(i)}` }, [acts, shows, k.icon || ''].join(' '));
     });
     p.dials.forEach((d, i) => {
       const acts = [d, ...(d.more || [])].flatMap((f) => [f.left, f.right, f.press]).filter(Boolean).map(summary).filter(Boolean).join(', ');
@@ -260,7 +260,9 @@ async function setPagePicture(path) {
     const [whole, parts] = await invoke('split_picture', { path });
     for (const a of [whole, ...parts]) urls.set(a.id, a.url);
     p.picture = whole.id;
-    p.parts = parts.map((a) => a.id);
+    p.parts = [];
+    spots().forEach((s, n) => (p.parts[s] = parts[n].id));
+    p.parts = Array.from(p.parts, (x) => x || '');   // places this deck does not have
     changed({ pages: true }); renderInspector();
     toast('The picture shows behind every key that has no background colour of its own');
   } catch (e) { toast(String(e), true); }
@@ -295,7 +297,7 @@ async function makeFolder(i) {
   const back = Object.assign(blankKey(), { icon: 'arrow-left', title: 'Back', title_size: 26, action: { type: 'page', target: 'back' } });
   if (blank) await makeOverlay(key);
   await makeOverlay(back);
-  const f = { id: newId(), name: key.title.replace(/\n/g, ' ').trim() || 'Folder', keys: [back, ...Array.from({ length: 14 }, blankKey)], dials: clone(here.dials), apps: [], parent: here.id };
+  const f = { id: newId(), name: key.title.replace(/\n/g, ' ').trim() || 'Folder', keys: [back, ...emptyKeys().slice(1)], dials: clone(here.dials), apps: [], parent: here.id };
   setField(f, 'profile', here.profile);
   key.action = { type: 'page', target: f.id };
   config.pages.push(f);

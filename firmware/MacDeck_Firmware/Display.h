@@ -17,6 +17,8 @@ void displayDefaultTile(int key);                                   // grey tile
 
 void displayClear();                                                // whole screen black
 
+// How far the i-th of n keys is from the first.
+inline int along(int i, int n, int span) { return n < 2 ? 0 : (i * span + (n - 1) / 2) / (n - 1); }
 // Top-left corner of a key on the screen.
-inline int tileX(int key) { return layout.x0 + ((key % COLS) * layout.spanX + (COLS - 1) / 2) / (COLS - 1) - layout.w / 2; }
-inline int tileY(int key) { return layout.y0 + ((key / COLS) * layout.spanY + (ROWS - 1) / 2) / (ROWS - 1) - layout.h / 2; }
+inline int tileX(int key) { return layout.x0 + along(key % COLS, COLS, layout.spanX) - layout.w / 2; }
+inline int tileY(int key) { return layout.y0 + along(key / COLS, ROWS, layout.spanY) - layout.h / 2; }

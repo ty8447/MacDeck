@@ -2,7 +2,7 @@
 // screen, every key and every dial on the real deck, then helps make a first key. Which steps appear depends
 // on what the deck says about itself (status.caps), so older and newer hardware share one guide.
 const RGB = { idle: 0x18C6, down: 0x3BDF, ok: 0x2DAC, off: 0 };
-const COLUMNS = [['white', 0xFFFF], ['red', 0xF800], ['green', 0x07E0], ['blue', 0x001F], ['yellow', 0xFFE0]];
+const COLUMNS = [['white', 0xFFFF], ['red', 0xF800], ['green', 0x07E0], ['blue', 0x001F], ['yellow', 0xFFE0], ['magenta', 0xF81F], ['cyan', 0x07FF], ['orange', 0xFD20]];
 const LINKS = { usb: 'USB cable', wifi: 'Wi-Fi', bluetooth: 'Bluetooth' };
 
 const guide = {
@@ -18,16 +18,19 @@ function setDeckInfo(change) {
 }
 const hasPush = () => !!status.caps && (status.caps.dial_buttons === 'yes' || (status.caps.dial_buttons === 'optional' && deckInfo().dial_buttons));
 const fill = (keys, color) => invoke('test_fill', { keys, color });
-const allKeys = [...Array(15).keys()];
+// The guide counts keys like the deck does, from 0 and row by row. Pages count spots, see size.js.
+const allKeys = () => [...spots().keys()];
+const bothDials = () => (size().dials === 2 ? 'both dials' : size().dials === 1 ? 'the dial' : 'the dials');
 
+const wantsPush = () => !!status.caps && status.caps.dial_buttons !== 'no' && size().dials > 0;
 function maybeOpenGuide() {
   if (guide.open || !status.connected || !status.caps || status.syncing || deckInfo().tested) return;
   openGuide();
 }
 
 function openGuide(only) {
-  Object.assign(guide, { open: true, only: only || null, step: 0, keys: Array(15).fill(''), failed: [], dials: [0, 1].map(() => ({ right: 0, left: 0 })), pushes: [false, false], made: null });
-  guide.steps = only ? [only] : ['connect', 'screen', 'keys', 'dials', ...(status.caps && status.caps.dial_buttons !== 'no' ? ['push'] : []), 'first', 'done'];
+  Object.assign(guide, { open: true, only: only || null, step: 0, keys: allKeys().map(() => ''), failed: [], dials: dialList().map(() => ({ right: 0, left: 0 })), pushes: dialList().map(() => false), made: null });
+  guide.steps = only ? [only] : ['connect', 'screen', 'keys', ...(size().dials ? ['dials'] : []), ...(wantsPush() ? ['push'] : []), 'first', 'done'];
   $('#guide').hidden = false;
   enterStep();
 }
@@ -53,11 +56,11 @@ async function enterStep() {
 
 function paintDeck() {
   const s = stepName();
-  if (s === 'screen') COLUMNS.forEach(([, c], i) => fill([i, i + 5, i + 10], c));
+  if (s === 'screen') COLUMNS.slice(0, size().cols).forEach(([, c], i) => fill(allKeys().filter((k) => k % size().cols === i), c));
   else if (s === 'keys') {
-    fill(allKeys.filter((k) => guide.keys[k] !== 'ok'), RGB.idle);
-    fill(allKeys.filter((k) => guide.keys[k] === 'ok'), RGB.ok);
-  } else fill(allKeys, RGB.off);
+    fill(allKeys().filter((k) => guide.keys[k] !== 'ok'), RGB.idle);
+    fill(allKeys().filter((k) => guide.keys[k] === 'ok'), RGB.ok);
+  } else fill(allKeys(), RGB.off);
 }
 
 function nextStep() {
@@ -78,7 +81,7 @@ function guideKey(k, down) {
     drawGuide();
     if (guide.keys.every((x) => x === 'ok')) setTimeout(() => stepName() === 'keys' && guide.keys.every((x) => x === 'ok') && nextStep(), 700);
   }
-  if (s === 'first' && guide.made && guide.made.index === k && down) { guide.made.pressed = true; drawGuide(); }
+  if (s === 'first' && guide.made && spots()[k] === guide.made.index && down) { guide.made.pressed = true; drawGuide(); }
 }
 
 const dialDone = (d) => d.right >= 2 && d.left >= 2;
@@ -111,8 +114,16 @@ function guidePush(i, down) {
 function guideStatus(was) {
   if (!guide.open) return maybeOpenGuide();
   if (!was.connected && status.connected) {
-    // plugged back in: carry on where we were
-    if (!guide.only && !guide.steps.includes('push') && status.caps && status.caps.dial_buttons !== 'no') guide.steps.splice(guide.steps.indexOf('dials') + 1, 0, 'push');
+    // plugged back in: carry on where we were. The guide may have begun without a deck, or with a smaller one.
+    if (guide.keys.length !== allKeys().length || guide.dials.length !== size().dials) {
+      Object.assign(guide, { keys: allKeys().map(() => ''), failed: [], dials: dialList().map(() => ({ right: 0, left: 0 })), pushes: dialList().map(() => false) });
+    }
+    if (!guide.only) {
+      const now = stepName();
+      guide.steps = guide.steps.filter((s) => s !== 'dials' && s !== 'push');
+      guide.steps.splice(guide.steps.indexOf('keys') + 1, 0, ...(size().dials ? ['dials'] : []), ...(wantsPush() ? ['push'] : []));
+      guide.step = Math.max(0, guide.steps.indexOf(now));
+    }
     return enterStep();
   }
   if (was.connected !== status.connected || JSON.stringify(was.caps) !== JSON.stringify(status.caps)) {
@@ -153,9 +164,16 @@ function drawGuide() {
   DRAW[stepName()](body, foot, next);
 }
 
+// The deck, small.
+function miniGrid() {
+  const m = el('div', 'mini'), { cols, rows } = size();
+  m.style.setProperty('--cols', cols);
+  m.style.setProperty('--mini', Math.min(54, Math.floor(240 / rows) - 8) + 'px');
+  return m;
+}
 function miniDeck(cls) {
-  const m = el('div', 'mini');
-  for (const k of allKeys) m.append(el('div', 'mk ' + cls(k), String(k + 1)));
+  const m = miniGrid();
+  for (const k of allKeys()) m.append(el('div', 'mk ' + cls(k), String(k + 1)));
   return m;
 }
 
@@ -166,14 +184,15 @@ const DRAW = {
       b.append(el('p', '', 'Plug your deck into this computer with its USB cable. It is found by itself, no driver needed.'), el('div', 'wait', 'Looking for your deck…'));
       return next('Continue', false);
     }
-    b.append(el('p', '', 'Your deck is connected. The next steps take about two minutes: they check the screen, every key and both dials, then help you make your first key.'));
+    b.append(el('p', '', `Your deck is connected. The next steps take about two minutes: they check the screen, every key${size().dials ? ' and ' + bothDials() : ''}, then help you make your first key.`));
     const c = status.caps || {};
     const t = el('dl', 'facts');
     const row = (k, v) => t.append(el('dt', '', k), el('dd', '', v));
     row('Deck', c.model || 'Mac Deck');
     row('Connected by', LINKS.usb);
     row('Firmware', status.info.firmware);
-    row('Dials', `${c.dials || 2}` + (c.dial_buttons === 'yes' ? ', with push buttons' : c.dial_buttons === 'optional' ? ', push buttons if fitted' : ''));
+    row('Keys', `${size().cols} x ${size().rows}`);
+    if (size().dials) row('Dials', `${size().dials}` + (c.dial_buttons === 'yes' ? ', with push buttons' : c.dial_buttons === 'optional' ? ', push buttons if fitted' : ''));
     row('Storage', (status.info.storage_total / 1048576).toFixed(0) + ' MB for pictures');
     if ((c.links || []).length > 1) row('Can also use', c.links.slice(1).map((l) => LINKS[l] || l).join(', '));
     b.append(t);
@@ -183,8 +202,8 @@ const DRAW = {
   screen(b, foot, next) {
     b.append(el('h1', '', 'Check the screen'));
     b.append(el('p', '', 'Look at your deck. Each column has one colour, from left to right, and each square should fill its key with no dark edge.'));
-    const row = el('div', 'mini');
-    for (const k of allKeys) { const d = el('div', 'mk'); d.style.background = COLUMNS[k % 5][0]; row.append(d); }
+    const row = miniGrid();
+    for (const k of allKeys()) { const d = el('div', 'mk'); d.style.background = COLUMNS[k % size().cols][0]; row.append(d); }
     b.append(row);
     const l = status.caps && status.caps.layout;
     if (l && l[4]) {
@@ -215,16 +234,16 @@ const DRAW = {
     const ok = guide.keys.filter((k) => k === 'ok').length;
     b.append(el('h1', '', 'Press every key once'));
     b.append(el('p', '', 'A key turns green on your deck and here when both its press and its release arrive. Nothing else happens while you test.'));
-    b.append(miniDeck((k) => guide.keys[k]), el('p', 'count', `${ok} of 15`));
-    if (ok === 15) return next('Continue');
+    b.append(miniDeck((k) => guide.keys[k]), el('p', 'count', `${ok} of ${allKeys().length}`));
+    if (ok === allKeys().length) return next('Continue');
     const x = el('button', ok ? 'ghost' : 'link', ok ? 'The other keys do nothing' : 'No key responds');
-    x.onclick = () => { guide.failed = allKeys.filter((k) => guide.keys[k] !== 'ok'); nextStep(); };
+    x.onclick = () => { guide.failed = allKeys().filter((k) => guide.keys[k] !== 'ok'); nextStep(); };
     foot.append(x);
   },
 
   dials(b, foot, next) {
     const i = guide.dials.findIndex((d) => !dialDone(d));
-    b.append(el('h1', '', i < 0 ? 'Both dials work' : `Turn dial ${i + 1} to the ${guide.dials[i].right < 2 ? 'right' : 'left'}`));
+    b.append(el('h1', '', i < 0 ? `${bothDials().replace(/^./, (x) => x.toUpperCase())} work${size().dials === 1 ? 's' : ''}` : `Turn dial ${i + 1} to the ${guide.dials[i].right < 2 ? 'right' : 'left'}`));
     b.append(el('p', '', 'A few clicks are enough. If a dial counts the wrong way round, it is corrected here.'));
     const row = el('div', 'bigdials');
     guide.dials.forEach((d, n) => {
@@ -248,7 +267,7 @@ const DRAW = {
       const r = el('div', 'choices');
       const opt = (t, d, f) => { const x = el('button', 'choice'); x.append(el('b', '', t), el('small', '', d)); x.onclick = f; r.append(x); };
       opt('They only turn', 'The dials have no button', nextStep);
-      opt('Yes, they push', 'Test both buttons next', () => { setDeckInfo({ dial_buttons: true }); invoke('dial_setup', { invert: invertNow(), buttons: true }); drawGuide(); });
+      opt('Yes, they push', 'Test the buttons next', () => { setDeckInfo({ dial_buttons: true }); invoke('dial_setup', { invert: invertNow(), buttons: true }); drawGuide(); });
       b.append(r);
       return;
     }
@@ -268,12 +287,12 @@ const DRAW = {
       const m = guide.made;
       const p = el('div', 'preview');
       p.append(keyView(config.pages[0].keys[m.index], 160));
-      b.append(p, el('p', 'count', m.pressed ? 'It works. That is all there is to it.' : `Now press key ${m.index + 1} on your deck.`));
+      b.append(p, el('p', 'count', m.pressed ? 'It works. That is all there is to it.' : `Now press key ${keyNo(m.index)} on your deck.`));
       return next(m.pressed ? 'Continue' : 'Skip this');
     }
     b.append(el('p', '', 'Pick something for it to do. You can change the picture, text and action at any time by clicking a key in the editor.'));
     const r = el('div', 'choices');
-    const free = config.pages[0].keys.findIndex((k) => k.action.type === 'none' && !k.image && !k.title);
+    const at = spots().find((s) => isEmpty(makeRoom(config.pages[0]).keys[s])), free = at === undefined ? -1 : at;
     for (const [t, d, bg, action] of [
       ['Play / pause', 'Music or video', '#1d6b45', { type: 'media', usage: 0xCD }],
       ['Mute', 'Sound on or off', '#7a2f4f', { type: 'media', usage: 0xE2 }],

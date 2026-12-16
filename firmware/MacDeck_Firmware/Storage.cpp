@@ -85,7 +85,7 @@ bool storageLoadActions(uint8_t actions[SLOTS][ACTION_MAX]) {
   File f = LittleFS.open("/actions.bin", "r");
   if (!f) return false;
   int n = f.read((uint8_t *)actions, SLOTS * ACTION_MAX);
-  bool ok = n >= 20 * ACTION_MAX;   // firmware before 0.4 had 20 slots: the rest stay empty
+  bool ok = n >= SLOT_DIAL_PRESS0 * ACTION_MAX;   // firmware before 0.4 had no slots for pushing dials: the rest stay empty
   f.close();
   if (!ok) memset(actions, 0, SLOTS * ACTION_MAX);
   return ok;

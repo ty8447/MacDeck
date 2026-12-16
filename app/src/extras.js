@@ -12,8 +12,10 @@ const LIVE = [
   ['ram', 'Memory in use', 'Computer', 'ram usage metrics'], ['disk', 'Disk space', 'Computer', 'drive storage free', 'disk'],
   ['down', 'Download speed', 'Network', 'internet traffic'], ['up', 'Upload speed', 'Network', 'internet traffic'], ['ping', 'Ping', 'Network', 'latency lag connection', 'host'],
   ['weather', 'Weather', 'From the web', 'temperature forecast', 'place'], ['value', 'A value from a web address', 'From the web', 'rank score api json number followers price', 'value'],
-  ['dial1', 'What dial 1 does', 'Mac Deck', 'knob function'], ['dial2', 'What dial 2 does', 'Mac Deck', 'knob function'],
+  ...[1, 2, 3, 4].map((n) => ['dial' + n, `What dial ${n} does`, 'Mac Deck', 'knob function', 'dial']),
 ];
+// Without dials that this deck does not have.
+const liveList = (now) => LIVE.filter((l) => l[4] !== 'dial' || l[0] === now || l[0][4] <= size().dials);
 const DRAWN = ['clock', 'meeting', 'song', 'cover', 'level', 'lufs', 'cpu', 'gpu', 'ram', 'disk', 'down', 'up', 'ping', 'weather', 'value'];
 // Keys the app draws as a whole. The last picture from the deck shows in the editor.
 const drawnAs = (key) => (['focus', 'stopwatch'].includes(key.action.type) ? key.action.type : DRAWN.includes(key.live) ? `${key.live} ${key.live_opt || ''}` : '');
@@ -27,7 +29,7 @@ function liveEditor(key, changedNow) {
     const s = el('select');
     s.append(option('', 'Nothing'));
     const groups = {};
-    for (const [v, t, g] of LIVE) {
+    for (const [v, t, g] of liveList(key.live)) {
       if (!groups[g]) { groups[g] = Object.assign(el('optgroup'), { label: g }); s.append(groups[g]); }
       groups[g].append(option(v, t));
     }
@@ -106,7 +108,7 @@ function actionItems(opts) {
   for (const p of config.pages) one(`Go to ${p.name || 'Untitled'}`, 'page folder switch', () => ({ type: 'page', target: p.id }));
   for (const [op, t, w] of [['brighter', 'Deck brighter', 'brightness'], ['dimmer', 'Deck dimmer', 'brightness dark'], ['sleep', 'Deck screen off', 'sleep dark']]) one(t, w, () => ({ type: 'deck', op, level: 10 }));
   for (const [t, k] of [['Copy', 'KeyC'], ['Paste', 'KeyV'], ['Cut', 'KeyX'], ['Undo', 'KeyZ'], ['Save', 'KeyS'], ['Select all', 'KeyA']]) one(t, 'clipboard shortcut', ctrl(k));
-  if (opts.live) for (const [v, t, g, w] of LIVE) out.push({ name: `Show: ${t}`, group: 'Shows something', words: `${g} ${w} display live`, live: v, extra: true });
+  if (opts.live) for (const [v, t, g, w] of liveList()) out.push({ name: `Show: ${t}`, group: 'Shows something', words: `${g} ${w} display live`, live: v, extra: true });
   if (opts.key) for (const p of plugins) for (const a of p.actions.filter((x) => x.key)) out.push({ name: a.name, group: p.group || p.name, words: `${a.tooltip || ''} ${p.name} plugin`, make: () => pluginChoice(`plugin|${p.id}|${a.id}`), type: `plugin|${p.id}|${a.id}` });
   return out;
 }
@@ -185,11 +187,11 @@ function dialTools(i) {
 function spreadDials(i) {
   const [card, close] = dialog('narrow');
   let which = [i];
-  card.append(el('h1', '', 'Use on other pages'), seg([['one', `Only dial ${i + 1}`], ['both', 'Both dials']], 'one', (v) => { which = v === 'both' ? [0, 1] : [i]; }));
+  card.append(el('h1', '', 'Use on other pages'), seg([['one', `Only dial ${i + 1}`], ...(size().dials > 1 ? [['all', size().dials === 2 ? 'Both dials' : 'All dials']] : [])], 'one', (v) => { which = v === 'all' ? dialList() : [i]; }));
   const list = el('div', 'checks'), boxes = [];
   for (const p of config.pages.filter((x) => x !== page())) {
     const l = check((profiles().length > 1 ? profileName(p.profile) + ': ' : '') + (p.name || 'Untitled'), sameProfile(page()).includes(p), () => {});
-    l.append(el('small', '', 'now ' + p.dials.map(dialSummary).join(' and ')));
+    l.append(el('small', '', 'now ' + p.dials.slice(0, size().dials).map(dialSummary).join(' and ')));
     boxes.push([l.querySelector('input'), p]);
     list.append(l);
   }
@@ -254,6 +256,7 @@ function deckPanel(box, st) {
   row('Firmware', st.info.firmware + (st.new_firmware ? ` (${st.new_firmware} is ready to install)` : ' (up to date)'));
   row('Connected', st.wireless ? `by Wi-Fi, ${st.port}` : `by cable, ${st.port}`);
   if (st.caps) row('Model', st.caps.model);
+  row('Keys and dials', `${st.info.grid.cols} x ${st.info.grid.rows} keys, ${st.info.grid.dials || 'no'} dial${st.info.grid.dials === 1 ? '' : 's'}`);
   if (id && id !== 'unknown') row('Serial number', id);
   box.append(t);
   if (!st.caps) return;

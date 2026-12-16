@@ -68,15 +68,19 @@ async function keyFrom(t) {
   }
   return key;
 }
-const noDials = () => [volumeDial(), { left: { type: 'none' }, right: { type: 'none' }, press: { type: 'none' } }];
-const emptyPage = (name) => ({ id: newId(), name, keys: Array.from({ length: 15 }, blankKey), dials: noDials(), apps: [] });
+const noDials = () => [volumeDial(), noDial()];
+const emptyPage = (name) => ({ id: newId(), name, keys: emptyKeys(), dials: noDials(), apps: [] });
 
 // A little picture of a page.
 const TINY = { cpu: 'CPU', gpu: 'GPU', ram: 'RAM', time24: '12:30', time12: '12:30', clock: '◷', song: '♪', cover: '▣', lufs: 'LUFS', level: 'dB', date: 'Date', ping: 'Ping', weather: '☀', meeting: 'Next', disk: 'Disk', down: '↓', up: '↑', volume: 'Vol' };
 function templateView(keys) {
-  const m = el('div', 'tiny');
-  for (let i = 0; i < 15; i++) {
-    const t = keys[i], d = el('div', 'tk' + (t ? '' : ' none'));
+  const m = el('div', 'tiny'), all = spots();
+  // as they will be on this deck: what does not fit moves to the free places
+  const free = all.filter((s) => !keys[s]), shown = all.map((s) => [s, keys[s]]);
+  keys.forEach((t, i) => { if (t && !all.includes(i) && free.length) shown.find((x) => x[0] === free[0])[1] = keys[i], free.shift(); });
+  m.style.setProperty('--cols', size().cols);
+  for (const [, t] of shown) {
+    const d = el('div', 'tk' + (t ? '' : ' none'));
     const f = t && t.icon && icons.find((x) => x[0] === t.icon);
     if (f) d.innerHTML = iconSvg(f[2], 'currentColor', 14);   // our own bundled file
     else if (t) d.textContent = (t.title || TINY[t.live] || { focus: '25:00', stopwatch: '0:00' }[(t.action || {}).type] || '').slice(0, 6);
@@ -87,6 +91,7 @@ function templateView(keys) {
 
 function insertPage(p) {
   setField(p, 'profile', page().profile);
+  pullIn(p.keys);
   config.pages.splice(pageIdx + 1, 0, p);
   bringPinned(p);
   pageIdx++;

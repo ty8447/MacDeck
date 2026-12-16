@@ -30,10 +30,10 @@ static bool hostMode = false, portWasOpen = false;
 static bool displayOk = false, storageOk = false;
 static int currentPage = 0;   // page 0 is home: shown at power-on and whenever the app lets go
 
-static uint16_t stateMask[PAGES];   // bit per key: show its second look
+static uint32_t stateMask[PAGES];   // bit per key: show its second look
 static uint32_t flashEnd[KEYS];
-static uint16_t heldMask;           // bit per key: held down now
-static uint16_t appMask;            // bit per key: shows something the app drew that is not in storage
+static uint32_t heldMask;           // bit per key: held down now
+static uint32_t appMask;            // bit per key: shows something the app drew that is not in storage
 
 bool keyShowsAlt(int page, int key) {
   return (stateMask[page] >> key & 1) && storageOk && storageHasLook(page, key, true);
@@ -73,7 +73,7 @@ static void drawKey(int k) {
 // Draws a key again from storage, e.g. after its state changed or a flash ended.
 static void redrawKey(int k) {
   flashEnd[k] = 0;
-  appMask &= ~(1 << k);
+  appMask &= ~(1UL << k);
   animStop(k);
   drawKey(k);
   if (storageOk) animStartKey(currentPage, k);
@@ -101,7 +101,7 @@ static void showPage(int page) {
 // Draws the highlight on press and takes it away on release. What the app drew, only the app can draw again:
 // it does so when it hears of the release.
 static void highlightKey(int k, bool down) {
-  if (down) heldMask |= 1 << k; else heldMask &= ~(1 << k);
+  if (down) heldMask |= 1UL << k; else heldMask &= ~(1UL << k);
   if (!displayOk || !settings.highlight) return;
   if (down) keyPainted(k);
   else if (!flashEnd[k] && !(appMask >> k & 1)) redrawKey(k);
@@ -140,7 +140,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       displayBlitBegin(tileX(k) + (layout.w - w) / 2, tileY(k) + (layout.h - h) / 2, w, h);
       displayBlitData(p + 6, len - 6);
       displayBlitEnd();
-      appMask |= 1 << k;
+      appMask |= 1UL << k;
       keyPainted(k);
       if (p[1] & 1) { healthStage(ST_SAVE, type); st = storageOk && storageSaveIcon(currentPage, k, false, w, h, p + 6) ? ACK_OK : ACK_STORAGE; }
       break;
@@ -153,7 +153,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       displayBlitBegin(tileX(k) + x, tileY(k) + y, w, h);
       displayBlitData(p + 9, len - 9);
       displayBlitEnd();
-      appMask |= 1 << k;
+      appMask |= 1UL << k;
       break;
     }
     case MSG_FILL_RECT: {
@@ -161,7 +161,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       int k = p[0], x = rd16(p + 1), y = rd16(p + 3), w = rd16(p + 5), h = rd16(p + 7);
       if (k >= KEYS || x + w > layout.w || y + h > layout.h) { st = ACK_BAD_ARG; break; }
       displayFillRect(tileX(k) + x, tileY(k) + y, w, h, rd16(p + 9));
-      appMask |= 1 << k;
+      appMask |= 1UL << k;
       break;
     }
     case MSG_FILL: {
@@ -171,7 +171,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       uint16_t c = rd16(p + 2);
       animStop(k);
       displayFillRect(tileX(k), tileY(k), layout.w, layout.h, c);
-      appMask |= 1 << k;
+      appMask |= 1UL << k;
       keyPainted(k);
       if (p[1] & 1) {   // saved as a full tile image so it comes back the same after power-off
         static uint8_t row[TILE * TILE * 2];
@@ -212,7 +212,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       break;
     case MSG_SETTINGS:
       if (len < 1 || len > 3) { st = ACK_BAD_LENGTH; break; }
-      settings.dialInvert = inputDialInvert = p[0] & 3;
+      settings.dialInvert = inputDialInvert = p[0] & 0x0F;
       if (len == 3) settings.highlight = p[2] & 1;
       if (len >= 2) settings.dialButtons = inputDialButtons = p[1] & 1;
       st = storageOk && storageSaveSettings(settings) ? ACK_OK : ACK_STORAGE;
@@ -267,9 +267,9 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       animStartPage(currentPage);
       break;
     case MSG_SET_STATES: {     // page, bit per key
-      if (len != 3) { st = ACK_BAD_LENGTH; break; }
+      if (len != 3 && len != 5) { st = ACK_BAD_LENGTH; break; }
       if (p[0] >= PAGES) { st = ACK_BAD_ARG; break; }
-      uint16_t was = stateMask[p[0]], now = rd16(p + 1);
+      uint32_t was = stateMask[p[0]], now = rd16(p + 1) | (len == 5 ? (uint32_t)rd16(p + 3) << 16 : 0);
       stateMask[p[0]] = now;
       if (p[0] == currentPage)
         for (int k = 0; k < KEYS; k++) if ((was ^ now) >> k & 1) redrawKey(k);
@@ -285,8 +285,8 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       pico_get_unique_board_id_string(id, sizeof id);
       int n = snprintf(js, sizeof js,
         "{\"model\":\"" BOARD_MODEL "\",\"id\":\"%s\",\"cols\":%d,\"rows\":%d,\"dials\":%d,\"dial_buttons\":\"" BOARD_DIAL_BUTTONS "\","
-        "\"links\":[\"usb\",\"wifi\"],\"wifi\":\"%s\",\"address\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,\"battery\":false,\"states\":true,\"screen\":[800,480],\"layout\":[%d,%d,%d,%d,%d,%d]}",
-        id, COLS, ROWS, DIALS, netState(), netAddress(), updateRolledBack() ? "true" : "false", updateOnTrial() ? "true" : "false", layout.x0, layout.y0, layout.spanX, layout.spanY, layout.w, layout.h);
+        "\"links\":[\"usb\",\"wifi\"],\"wifi\":\"%s\",\"address\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,\"battery\":false,\"states\":true,\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d]}",
+        id, COLS, ROWS, DIALS, netState(), netAddress(), updateRolledBack() ? "true" : "false", updateOnTrial() ? "true" : "false", SCREEN_W, SCREEN_H, layout.x0, layout.y0, layout.spanX, layout.spanY, layout.w, layout.h);
       protocolSend(MSG_CAPS, seq, (const uint8_t *)js, n);
       break;
     }
@@ -298,12 +298,12 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       break;
     }
     case MSG_SET_META:
-      if (len > 8192) { st = ACK_BAD_LENGTH; break; }
+      if (len > META_MAX) { st = ACK_BAD_LENGTH; break; }
       healthStage(ST_SAVE, type);
       st = storageOk && storageSaveMeta(p, len) ? ACK_OK : ACK_STORAGE;
       break;
     case MSG_GET_META: {
-      static uint8_t meta[8192];
+      static uint8_t meta[META_MAX];
       uint32_t n = storageOk ? storageLoadMeta(meta, sizeof meta) : 0;
       protocolSend(MSG_META, seq, meta, n);
       break;
@@ -376,6 +376,7 @@ static void handleInput(const InputEvent &e) {
 // Out of the box, before the app has set anything: dial 1 is system volume.
 static void defaultActions() {
   const uint8_t volDown[] = {ACT_MEDIA, 0xEA, 0}, volUp[] = {ACT_MEDIA, 0xE9, 0};
+  if (!DIALS) return;
   memcpy(actions[SLOT_DIAL0], volDown, 3);
   memcpy(actions[SLOT_DIAL0 + 1], volUp, 3);
 }

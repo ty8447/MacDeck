@@ -127,6 +127,12 @@ pub struct Shared {
     pub pictures: HashMap<plugins::At, image::RgbaImage>,
 }
 
+impl Status {
+    pub fn grid(&self) -> config::Grid {
+        self.info.as_ref().map(|i| i.grid).unwrap_or_default()
+    }
+}
+
 impl Shared {
     pub fn status(&self) -> Status {
         self.decks.iter().find(|s| s.no == self.selected).cloned().unwrap_or_default()
@@ -154,7 +160,7 @@ struct Manifest {
 const MANIFEST_VERSION: u32 = 2;
 const NO_ICON: &str = "......";
 
-/// The stored form: one string per page holding the 15 six-character hashes.
+/// The stored form: one string per page holding a six-character hash for each key.
 #[derive(Serialize, Deserialize)]
 struct ManifestFile {
     v: u32,
@@ -164,26 +170,30 @@ struct ManifestFile {
 }
 
 impl Manifest {
-    fn encode(&self) -> Vec<u8> {
+    /// `keys` is how many the deck has.
+    fn encode(&self, keys: u8) -> Vec<u8> {
         let p = self
             .slots
             .iter()
             .map(|(id, &slot)| {
-                let h: String = (0..config::KEYS as u8).map(|k| self.keys.get(&(slot, k)).map_or(NO_ICON, |h| h.as_str())).collect();
+                let h: String = (0..keys).map(|k| self.keys.get(&(slot, k)).map_or(NO_ICON, |h| h.as_str())).collect();
                 (id.clone(), (slot, h))
             })
             .collect();
         serde_json::to_vec(&ManifestFile { v: MANIFEST_VERSION, p, a: self.actions.clone(), s: self.settings.clone() }).unwrap_or_default()
     }
 
-    fn decode(b: &[u8]) -> Option<Manifest> {
+    fn decode(b: &[u8], keys: u8) -> Option<Manifest> {
         let f: ManifestFile = serde_json::from_slice(b).ok()?;
         if f.v != MANIFEST_VERSION {
             return None;
         }
         let mut m = Manifest { actions: f.a, settings: f.s, ..Default::default() };
         for (id, (slot, hashes)) in f.p {
-            for k in 0..config::KEYS {
+            if hashes.len() != keys as usize * 6 {
+                return None; // it had other firmware, for another number of keys
+            }
+            for k in 0..keys as usize {
                 let h = hashes.get(k * 6..k * 6 + 6)?;
                 if h != NO_ICON {
                     m.keys.insert((slot, k as u8), h.to_string());
@@ -336,7 +346,7 @@ fn watch_wireless(link: Arc<Link>) {
 
 pub fn device_of(s: &Status) -> plugins::Device {
     let c = s.caps.clone().unwrap_or_default();
-    plugins::Device { id: c.id, name: c.model, connected: s.connected }
+    plugins::Device { id: c.id, name: c.model, connected: s.connected, grid: s.grid() }
 }
 
 /// The first page of a profile.
@@ -390,8 +400,8 @@ struct Deck {
     stale: bool,
     /// This app sent the deck an update.
     sent_update: bool,
-    /// Slot -> bit per key, as last told to the deck.
-    masks: HashMap<u8, u16>,
+    /// Slot -> bit per key of the deck, as last told to it.
+    masks: HashMap<u8, u32>,
     /// Key -> what its live text was drawn from.
     live_sent: HashMap<u8, String>,
     /// Keys have the colour of an album now.
@@ -404,7 +414,7 @@ struct Deck {
     /// Sounds that end when their key is let go.
     sounds_held: HashMap<u8, Arc<AtomicBool>>,
     /// Per dial, while it is pushed and has actions for turning it then: was it turned?
-    pushed: [Option<bool>; config::DIALS],
+    pushed: [Option<bool>; config::MAX_DIALS],
     rest: Rest,
     /// The page to return to from the one shown while nobody is there.
     saver: Option<String>,
@@ -440,7 +450,7 @@ impl Deck {
             gestures: HashMap::new(),
             repeats: HashMap::new(),
             sounds_held: HashMap::new(),
-            pushed: [None; config::DIALS],
+            pushed: [None; config::MAX_DIALS],
             rest: Rest::Awake,
             saver: None,
             slept: false,
@@ -548,16 +558,17 @@ fn part_length(work: u32, rest: u32, long: u32, part: usize) -> Duration {
     Duration::from_secs(min.clamp(1, 600) as u64 * 60)
 }
 
-/// Numbers in an `Origin`: 0-14 a key, then its hold and double-press actions, then the dials.
-const HOLD: u8 = 30;
-const DOUBLE: u8 = 45;
-const DIAL: u8 = 100;
+/// Numbers in an `Origin`: 0-63 a key by its spot (see `config::Grid`), then its hold and double-press actions, then
+/// the dials.
+const HOLD: u8 = 64;
+const DOUBLE: u8 = 128;
+const DIAL: u8 = plugins::DIAL;
 
 fn key_of(n: u8) -> Option<u8> {
     match n {
-        0..=14 => Some(n),
-        30..=44 => Some(n - HOLD),
-        45..=59 => Some(n - DOUBLE),
+        0..HOLD => Some(n),
+        HOLD..DOUBLE => Some(n - HOLD),
+        DOUBLE..192 => Some(n - DOUBLE),
         _ => None,
     }
 }
@@ -800,7 +811,8 @@ impl State {
                     self.follow();
                 }
                 Cmd::Identify => {
-                    for k in 0..config::KEYS as u8 {
+                    let g = self.grid();
+                    for k in (0..g.keys()).map(|n| g.spot(n)) {
                         self.flash_here(&Some((self.d.page_id.clone(), k)), GREEN, 1200);
                     }
                 }
@@ -839,7 +851,7 @@ impl State {
                 }
                 Cmd::DialSetup { invert, buttons } => {
                     if let Some(l) = &self.d.link {
-                        let _ = l.request(msg::SETTINGS, &[invert & 3, buttons as u8]);
+                        let _ = l.request(msg::SETTINGS, &[invert, buttons as u8]);
                     }
                 }
                 Cmd::UpdateDeck => self.update_deck(),
@@ -951,7 +963,8 @@ impl State {
             }
             let d = device_of(&s.d.status);
             if !s.d.testing {
-                for (at, u) in plugin_uses(&s.page_now()) {
+                let seen = |n: u8| if n >= DIAL { n - DIAL < d.grid.dials } else { d.grid.key(n).is_some() };
+                for (at, u) in plugin_uses(&s.page_now()).into_iter().filter(|(at, _)| seen(at.1)) {
                     places.entry(at.clone()).or_insert(d.id.clone());
                     now.insert(at, u);
                 }
@@ -979,7 +992,7 @@ impl State {
                         // the same pinned key on the other pages
                         let (n, profile) = (at.1 as usize, p.profile.clone());
                         if let Some(key) = p.keys.get(n).filter(|k| k.pinned).cloned() {
-                            sh.config.pages.iter_mut().filter(|p| p.profile == profile && p.keys[n].pinned).for_each(|p| p.keys[n] = key.clone());
+                            sh.config.pages.iter_mut().filter(|p| p.profile == profile && p.keys.get(n).is_some_and(|k| k.pinned)).for_each(|p| p.keys[n] = key.clone());
                         }
                     }
                     self.save_due.get_or_insert(Instant::now() + Duration::from_millis(500));
@@ -1056,7 +1069,8 @@ impl State {
             return;
         }
         if let Some(l) = &self.d.link {
-            let mut p = vec![k];
+            let Some(n) = self.grid().key(k) else { return };
+            let mut p = vec![n];
             p.extend(color.to_le_bytes());
             p.extend(ms.to_le_bytes());
             let _ = l.request(msg::FLASH, &p);
@@ -1149,6 +1163,10 @@ impl State {
         }
     }
 
+    fn grid(&self) -> config::Grid {
+        self.d.status.grid()
+    }
+
     /// Where the state of a key belongs: to its page, or for a pinned key to all pages of the profile.
     fn at(&self, k: u8) -> (String, u8) {
         let sh = self.shared.lock().unwrap();
@@ -1169,11 +1187,14 @@ impl State {
         if !self.has_states() {
             return;
         }
-        let mask = page.keys.iter().enumerate().filter(|(k, key)| self.is_on(*k as u8, key)).fold(0u16, |m, (k, _)| m | 1 << k);
+        let g = self.grid();
+        let mask = (0..g.keys()).filter(|n| page.keys.get(g.spot(*n) as usize).is_some_and(|key| self.is_on(g.spot(*n), key))).fold(0u32, |m, n| m | 1 << n);
         let was = self.d.masks.get(&slot).copied().unwrap_or(0);
-        if mask != was && link.request(msg::SET_STATES, &[slot, mask as u8, (mask >> 8) as u8]).is_ok() {
+        let mut p = vec![slot];
+        p.extend(&mask.to_le_bytes()[..if g.keys() > 16 { 4 } else { 2 }]);
+        if mask != was && link.request(msg::SET_STATES, &p).is_ok() {
             self.d.masks.insert(slot, mask);
-            self.d.live_sent.retain(|k, _| (was ^ mask) >> k & 1 == 0); // the deck drew these again
+            self.d.live_sent.retain(|k, _| g.key(*k).map_or(true, |n| (was ^ mask) >> n & 1 == 0)); // the deck drew these again
         }
     }
 
@@ -1256,8 +1277,8 @@ impl State {
         let cfg = self.config();
         let mut over = Vec::new();
         for (at, r) in self.runs.iter_mut().filter(|(_, r)| r.since.is_some()) {
-            let page = cfg.pages.iter().find(|p| p.id == at.0 || (at.0.strip_prefix('*') == Some(&p.profile) && p.keys[at.1 as usize].pinned));
-            let Some(Action::Focus { work, rest, long }) = page.map(|p| &p.keys[at.1 as usize].action) else { continue };
+            let page = cfg.pages.iter().find(|p| p.id == at.0 || (at.0.strip_prefix('*') == Some(&p.profile) && p.keys.get(at.1 as usize).is_some_and(|k| k.pinned)));
+            let Some(Action::Focus { work, rest, long }) = page.and_then(|p| p.keys.get(at.1 as usize)).map(|k| &k.action) else { continue };
             if r.passed() >= part_length(*work, *rest, *long, r.part) {
                 *r = Run { since: Some(Instant::now()), before: Duration::ZERO, part: r.part + 1 };
                 over.push((at.clone(), r.part % 2 == 1));
@@ -1281,8 +1302,8 @@ impl State {
             "date" => now.format("%a\n%-d %b").to_string(),
             "volume" if self.audio.muted => "Muted".into(),
             "volume" => format!("{}%", self.audio.volume),
-            "dial1" | "dial2" => {
-                let d = (key.live == "dial2") as u8;
+            "dial1" | "dial2" | "dial3" | "dial4" => {
+                let d = key.live.as_bytes()[4] - b'1';
                 self.dial_now(d).map(|f| f.name).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("Dial {}", d + 1)).replace(' ', "\n")
             }
             _ => return None,
@@ -1442,10 +1463,12 @@ impl State {
                 self.d.live_sent.clear();
             }
         }
-        for (k, key) in page.keys.iter().enumerate() {
-            let k = k as u8;
+        let g = self.grid();
+        for n in 0..g.keys() {
+            let k = g.spot(n);
+            let Some(key) = page.keys.get(k as usize) else { continue };
             if let Action::Plugin { .. } = key.action {
-                self.draw_plugin(&link, k, key, tile);
+                self.draw_plugin(&link, n, k, key, tile);
                 continue;
             }
             let alt = self.is_on(k, key) && self.has_states();
@@ -1487,7 +1510,7 @@ impl State {
                 (None, Some(t)) => render::draw_text(&mut img, font, t, color, title),
                 _ => {}
             }
-            let mut p = vec![k, 0];
+            let mut p = vec![n, 0];
             p.extend_from_slice(&(tile.0 as u16).to_le_bytes());
             p.extend_from_slice(&(tile.1 as u16).to_le_bytes());
             p.extend(render::to_rgb565(&img, 0, 0, tile.0, tile.1));
@@ -1514,7 +1537,7 @@ impl State {
         }
     }
 
-    fn draw_plugin(&mut self, link: &Link, k: u8, key: &Key, tile: render::Tile) {
+    fn draw_plugin(&mut self, link: &Link, n: u8, k: u8, key: &Key, tile: render::Tile) {
         let at = (self.d.page_id.clone(), k);
         let look = if self.is_on(k, key) { key.on.clone().unwrap() } else { key.look() };
         let tag = format!("plugin {} {} {}", at.0, render::look_hash(key, tile), self.host.version(&at));
@@ -1529,7 +1552,7 @@ impl State {
             self.font = render::system_font();
         }
         let Ok(img) = render::plugin_key(&look, &self.host.look(&at), self.font.as_ref(), &self.paths, tile) else { return };
-        let mut p = vec![k, 0];
+        let mut p = vec![n, 0];
         p.extend_from_slice(&(tile.0 as u16).to_le_bytes());
         p.extend_from_slice(&(tile.1 as u16).to_le_bytes());
         p.extend(render::to_rgb565(&img, 0, 0, tile.0, tile.1));
@@ -1581,7 +1604,8 @@ impl State {
                     s.wireless = link.wireless;
                     s.wifi = wifi_now.clone();
                     s.repairable = false;
-                    let ours = caps.as_ref().map_or(true, |c| c.model == "Mac Deck V3");
+                    // not for a deck of one's own, even if its name was left as it is
+                    let ours = caps.as_ref().map_or(true, |c| c.model == "Mac Deck V3") && info.grid == config::Grid::default();
                     s.new_firmware = (ours && update::newer(update::VERSION, &info.firmware)).then(|| update::VERSION.trim().to_string());
                     s.port = port;
                     s.info = Some(info);
@@ -1795,10 +1819,11 @@ impl State {
         let mut cfg = self.config();
         cfg.pages.iter_mut().for_each(Page::dress);
         let Some(tile) = self.d.status.info.as_ref().map(|i| i.tile) else { return };
+        let g = self.grid();
         let mut man = match &self.d.manifest {
             Some(m) => m.clone(),
             None => match link.get_meta() {
-                Ok(b) => Manifest::decode(&b).unwrap_or_else(|| {
+                Ok(b) => Manifest::decode(&b, g.keys()).unwrap_or_else(|| {
                     let _ = link.request(msg::DELETE, &[0xFF, 0xFF]); // unknown contents: start clean
                     Manifest::default()
                 }),
@@ -1849,15 +1874,15 @@ impl State {
         let mut todo: Vec<(u8, u8, Option<String>, usize)> = Vec::new();
         for (pi, page) in cfg.pages.iter().enumerate() {
             let Some(&slot) = slots.get(&page.id) else { continue };
-            for (k, key) in page.keys.iter().enumerate() {
-                let mut key = key.clone();
+            for k in 0..g.keys() {
+                let mut key = page.keys.get(g.spot(k) as usize).cloned().unwrap_or_default();
                 if !states {
                     key.on = None; // older firmware has no room for it
                 }
                 let want = (!key.is_blank()).then(|| render::look_hash(&key, tile));
-                let have = man.keys.get(&(slot, k as u8)).cloned();
+                let have = man.keys.get(&(slot, k)).cloned();
                 if want != have {
-                    todo.push((slot, k as u8, want, pi));
+                    todo.push((slot, k, want, pi));
                 }
             }
         }
@@ -1875,7 +1900,7 @@ impl State {
             }
         }
         if !todo.is_empty() {
-            let _ = link.request(msg::SET_META, &man.encode());
+            let _ = link.request(msg::SET_META, &man.encode(g.keys()));
         }
         // The page being shown goes first.
         let here = slots.get(&self.d.page_id).copied();
@@ -1890,7 +1915,7 @@ impl State {
             let tag = (*slot, *k);
             let result = match want {
                 None => link.request(msg::DELETE, &[*slot, *k]).map(|_| ()),
-                Some(_) => self.upload_key(&link, *slot, *k, &cfg.pages[*pi].keys[*k as usize], tile, states),
+                Some(_) => self.upload_key(&link, *slot, *k, &cfg.pages[*pi].keys[g.spot(*k) as usize], tile, states),
             };
             match result {
                 Ok(()) => match want {
@@ -1909,7 +1934,7 @@ impl State {
                 }
             }
             if i % 8 == 7 {
-                let _ = link.request(msg::SET_META, &man.encode());
+                let _ = link.request(msg::SET_META, &man.encode(g.keys()));
             }
             self.set_status(|s| s.sync_done = i + 1);
         }
@@ -1919,20 +1944,23 @@ impl State {
         let caps = self.d.status.caps.clone().unwrap_or_default();
         let knows_push = caps.dial_buttons != "no"; // older firmware has no slots for it
         let buttons = caps.dial_buttons == "yes" || cfg.decks.get(&caps.id).is_some_and(|d| d.dial_buttons);
-        let mut slots_blobs: Vec<Vec<u8>> = vec![vec![0]; if knows_push { 22 } else { 20 }];
-        for (k, key) in home.keys.iter().enumerate() {
-            if let Some(b) = deck_blob(&key.action) {
-                slots_blobs[k] = b;
+        // the firmware's Config.h numbers them in the same way
+        let (dials, dial0) = (g.dials as usize, (g.keys() as usize).max(16));
+        let push0 = dial0 + dials * 2;
+        let mut slots_blobs: Vec<Vec<u8>> = vec![vec![0]; if knows_push { push0 + dials } else { push0 }];
+        for k in 0..g.keys() {
+            if let Some(b) = home.keys.get(g.spot(k) as usize).and_then(|key| deck_blob(&key.action)) {
+                slots_blobs[k as usize] = b;
             }
         }
-        for (d, dial) in home.dials.iter().enumerate() {
+        for (d, dial) in home.dials.iter().take(dials).enumerate() {
             for (j, a) in [&dial.left, &dial.right].into_iter().enumerate() {
                 if let Some(b) = deck_blob(a) {
-                    slots_blobs[16 + d * 2 + j] = b;
+                    slots_blobs[dial0 + d * 2 + j] = b;
                 }
             }
             if let (true, Some(b)) = (knows_push, deck_blob(&dial.press)) {
-                slots_blobs[20 + d] = b;
+                slots_blobs[push0 + d] = b;
             }
         }
         let ah = hash_of(&slots_blobs.concat());
@@ -1949,7 +1977,7 @@ impl State {
         }
         let invert = self.d.id().and_then(|id| cfg.decks.get(id)?.invert).unwrap_or(cfg.dial_invert);
         let sh = hash_of(&[cfg.brightness, invert, buttons as u8, cfg.highlight as u8]);
-        let all = [invert & 3, buttons as u8, cfg.highlight as u8];
+        let all = [invert, buttons as u8, cfg.highlight as u8];
         let known = if states { 3 } else if knows_push { 2 } else { 1 };
         if man.settings != sh
             && link.request(msg::BRIGHTNESS, &[cfg.brightness, 1]).is_ok()
@@ -1957,7 +1985,7 @@ impl State {
         {
             man.settings = sh;
         }
-        let _ = link.request(msg::SET_META, &man.encode());
+        let _ = link.request(msg::SET_META, &man.encode(g.keys()));
         self.d.manifest = Some(man);
         let info = link.hello().ok();
         self.set_status(|s| {
@@ -2073,6 +2101,10 @@ impl State {
     // ---------------- actions ----------------
     fn on_key(&mut self, key: u8, down: bool) {
         let _ = self.app.emit("deck-key", (self.d.no, key, down));
+        if key >= self.grid().keys() {
+            return;
+        }
+        let key = self.grid().spot(key);
         if down && self.wake() {
             return;
         }
@@ -2172,6 +2204,9 @@ impl State {
 
     fn on_dial_press(&mut self, dial: u8, down: bool) {
         let _ = self.app.emit("deck-dial-press", (self.d.no, dial, down));
+        if dial as usize >= config::MAX_DIALS {
+            return;
+        }
         if down && self.wake() {
             return;
         }
@@ -2242,6 +2277,9 @@ impl State {
 
     fn on_dial(&mut self, dial: u8, clicks: i8) {
         let _ = self.app.emit("deck-dial", (self.d.no, dial, clicks));
+        if dial as usize >= config::MAX_DIALS {
+            return;
+        }
         if self.wake() {
             return;
         }
@@ -2402,14 +2440,14 @@ impl State {
                 }
             }
             Action::Timer { seconds } => {
-                if let Some(at) = origin.as_ref().filter(|o| o.1 < config::KEYS as u8) {
+                if let Some(at) = origin.as_ref().filter(|o| o.1 < HOLD) {
                     if self.timers.remove(at).is_none() && *seconds > 0 {
                         self.timers.insert(at.clone(), Instant::now() + Duration::from_secs(*seconds as u64));
                     }
                 }
             }
             Action::Focus { .. } | Action::Stopwatch => {
-                if let Some(at) = origin.as_ref().filter(|o| o.1 < config::KEYS as u8) {
+                if let Some(at) = origin.as_ref().filter(|o| o.1 < HOLD) {
                     self.runs.entry(at.clone()).or_default().start_stop();
                 }
             }
@@ -2618,24 +2656,27 @@ mod tests {
 
     #[test]
     fn manifest_round_trips_and_fits_when_full() {
+        for (keys, room) in [(config::KEYS as u8, 8192), (32, 16384)] { // META_MAX in the firmware's Config.h
         let mut m = Manifest { actions: "0123456789abcdef".into(), settings: "0123456789abcdef".into(), ..Default::default() };
         for s in 0..config::MAX_PAGES as u8 {
             m.slots.insert(format!("{}{}", config::new_id(), s), s);
-            for k in 0..config::KEYS as u8 {
+            for k in 0..keys {
                 m.keys.insert((s, k), format!("ab+/{:02}", k));
             }
         }
         m.keys.remove(&(3, 4));
-        let b = m.encode();
-        assert!(b.len() <= 8192, "{} bytes", b.len());
-        let d = Manifest::decode(&b).unwrap();
+        let b = m.encode(keys);
+        assert!(b.len() <= room, "{} bytes", b.len());
+        assert!(Manifest::decode(&b, keys - 1).is_none());
+        let d = Manifest::decode(&b, keys).unwrap();
         assert_eq!(d.slots, m.slots);
         assert_eq!(d.keys, m.keys);
+        }
     }
 
     #[test]
     fn old_manifest_is_rejected() {
-        assert!(Manifest::decode(br#"{"v":1,"slots":{},"keys":{},"actions":"","settings":""}"#).is_none());
-        assert!(Manifest::decode(b"").is_none());
+        assert!(Manifest::decode(br#"{"v":1,"slots":{},"keys":{},"actions":"","settings":""}"#, 15).is_none());
+        assert!(Manifest::decode(b"", 15).is_none());
     }
 }

@@ -108,7 +108,7 @@ function liveSample(key) {
     case 'date': return now.toLocaleDateString('en-GB', { weekday: 'short' }) + '\n' + now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     case 'volume': return '50%';
     case undefined: case '': return { focus: '25:00', stopwatch: '0:00' }[key.action.type] || '';
-    case 'dial1': case 'dial2': { const n = +key.live[4], d = page().dials[n - 1]; return (d.name || 'Dial ' + n).replace(/ /g, '\n'); }
+    case 'dial1': case 'dial2': case 'dial3': case 'dial4': { const n = +key.live[4], d = page().dials[n - 1] || {}; return (d.name || 'Dial ' + n).replace(/ /g, '\n'); }
     default: return { focus: '25:00', stopwatch: '0:00' }[key.action.type] || LIVE_SAMPLE[key.live] || '';
   }
 }
@@ -286,7 +286,7 @@ $('#profile').onchange = () => {
   if (config.pages.length >= 64) { toast('The deck holds up to 64 pages', true); return renderAll(); }
   let n = 2;
   while (profiles().includes('Profile ' + n)) n++;
-  config.pages.push({ id: newId(), name: 'Page 1', keys: Array.from({ length: 15 }, blankKey), dials: [volumeDial(), { left: { type: 'none' }, right: { type: 'none' }, press: { type: 'none' } }], apps: [], profile: 'Profile ' + n });
+  config.pages.push({ id: newId(), name: 'Page 1', keys: emptyKeys(), dials: [volumeDial(), noDial()], apps: [], profile: 'Profile ' + n });
   pageIdx = config.pages.length - 1;
   changed({ pages: true }); renderAll();
   $('#renameProfile').onclick();
@@ -384,10 +384,16 @@ function keyView(key, size, live, at, part) {
 function renderGrid() {
   const g = $('#grid');
   g.replaceChildren();
-  page().keys.forEach((key, i) => {
-    const d = keyView(key, 112, liveSample(key), `${page().id}.${i}`, partOf(i));
+  config.pages.forEach(makeRoom);
+  const { cols, rows } = size();
+  const px = Math.min(112, Math.floor(620 / cols) - 10, Math.max(76, Math.floor(480 / rows) - 10));
+  g.style.setProperty('--cols', cols);
+  g.style.setProperty('--key', px + 'px');
+  spots().forEach((i, n) => {
+    const key = page().keys[i];
+    const d = keyView(key, px, liveSample(key), `${page().id}.${i}`, partOf(i));
     d.dataset.key = i;
-    d.append(el('span', 'num', String(i + 1)));
+    d.append(el('span', 'num', String(n + 1)));
     const sm = summary(key.action);
     d.title = sm;
     if (key.on) d.append(el('span', 'two'));
@@ -398,6 +404,15 @@ function renderGrid() {
     d.oncontextmenu = (e) => { e.preventDefault(); keyMenu(e, i); };
     g.append(d);
   });
+  const gone = outside(page().keys).length, note = $('#outside');
+  note.hidden = !gone;
+  note.textContent = `This page has ${gone} more key${gone === 1 ? '' : 's'} in places that this deck does not have. ${gone === 1 ? 'It shows' : 'They show'} on a larger deck.`;
+  $('.dials').replaceChildren(...dialList().map((i) => {
+    const b = el('button', 'dial');
+    b.dataset.dial = i;
+    b.append(el('span', '', `Dial ${i + 1}`), el('small'));
+    return b;
+  }));
   document.querySelectorAll('.dial').forEach((b) => {
     const i = +b.dataset.dial;
     b.classList.toggle('sel', sel.kind === 'dial' && sel.index === i);
@@ -475,7 +490,7 @@ function renderKey(box, i) {
   const whole = page().keys[i];
   if (!whole.on) editOn = false;
   const key = editOn ? whole.on : whole;   // both have the same look fields
-  box.append(el('h2', '', `Key ${i + 1}`));
+  box.append(el('h2', '', `Key ${keyNo(i)}`));
   const prev = el('div', 'preview');
   const drawPrev = () => prev.replaceChildren(keyView(editOn ? { ...key, action: { type: 'none' } } : key, 160, liveSample(whole), `${page().id}.${i}`, partOf(i)));
   drawPrev();
@@ -706,11 +721,11 @@ function renderDial(box, i) {
     if (more.length && !hasPush() && !all) {
       const b = el('button', 'ghost', 'Make a key that switches it');
       b.onclick = async () => {
-        const at = page().keys.findIndex((k) => k.action.type === 'none' && !k.image && !k.title.trim());
-        if (at < 0) return toast('This page has no empty key', true);
+        const at = spots().find((s) => isEmpty(page().keys[s]));
+        if (at === undefined) return toast('This page has no empty key', true);
         page().keys[at] = { ...blankKey(), live: 'dial' + (i + 1), action: { type: 'dial_next', dial: i } };
         changed(); renderInspector();
-        toast(`Key ${at + 1} now switches dial ${i + 1} and shows what it does`);
+        toast(`Key ${keyNo(at)} now switches dial ${i + 1} and shows what it does`);
       };
       const r = el('div', 'row');
       r.append(b);
@@ -725,7 +740,7 @@ function renderDial(box, i) {
     pluginOptions(s, 'dial', d.plugin || { type: 'none' });
     s.onchange = () => { if (s.value) d.plugin = pluginChoice(s.value); else delete d.plugin; changed(); renderInspector(); };
     field(box, 'Plugin for this dial', s);
-    if (d.plugin) return box.append(pluginSettings(d.plugin, 100 + i));
+    if (d.plugin) return box.append(pluginSettings(d.plugin, DIAL + i));
   }
   section(box, 'Presets');
   const pr = el('div', 'row');
@@ -1116,7 +1131,7 @@ function actionEditor(obj, prop, opts, onChange) {
       show();
     }
     if (a.type === 'dial_next') {
-      wrap.append(el('label', '', 'Dial'), seg([[0, 'Dial 1'], [1, 'Dial 2']], a.dial, (v) => { a.dial = v; onChange(); }), el('p', 'hint', 'Add functions to the dial first: click it and choose "Add a function". To see the current one, set "Text that updates itself" to "What dial 1 does".'));
+      wrap.append(el('label', '', 'Dial'), seg([...new Set([...dialList(), a.dial])].map((d) => [d, `Dial ${d + 1}`]), a.dial, (v) => { a.dial = v; onChange(); }), el('p', 'hint', 'Add functions to the dial first: click it and choose "Add a function". To see the current one, set "Text that updates itself" to "What dial 1 does".'));
     }
     if (a.type === 'obs') {
       const s = el('select');
@@ -1407,7 +1422,16 @@ function renderStatus() {
   renderStatus.lastErr = status.error;
 }
 
+// The keys of another deck, or of this one with other firmware.
+function showSize() {
+  if ((sel.kind === 'key' && !keyNo(sel.index)) || (sel.kind === 'dial' && sel.index >= size().dials)) sel = { kind: 'key', index: 0 };
+  renderAll();
+}
+
 function renderAll() {
+  const same = JSON.stringify(config.pages) === savedPages;
+  config.pages.forEach(makeRoom);
+  if (same) savedPages = JSON.stringify(config.pages);   // room for more keys is nothing to undo
   renderDecks();
   renderPages();
   renderGrid();
@@ -1432,8 +1456,10 @@ async function init() {
     if (before !== decks.length || realDecks().length > 1) renderDecks();
     if (e.payload.no !== status.no) return;
     const was = status;
+    const old = JSON.stringify(size());
     status = e.payload;
     renderStatus();
+    if (old !== JSON.stringify(size())) showSize();
     if (was.updating && !status.updating && status.connected && !status.error && !status.new_firmware) toast('The deck is up to date');
     if (!status.updating) guideStatus(was);
     if (was.page !== status.page || was.connected !== status.connected) renderPages();
@@ -1454,7 +1480,7 @@ async function init() {
     if (no !== status.no) return;
     if (guide.open) return guideKey(k, down);
     if (status.page !== pageIdx) return;
-    const cell = document.querySelector(`#grid .key[data-key="${k}"]`);
+    const cell = document.querySelector(`#grid .key[data-key="${spots()[k]}"]`);
     if (cell) cell.classList.toggle('pressed', down);
   });
   const dialEvent = (name, inGuide, ms) => listen(name, (e) => {

@@ -55,7 +55,7 @@ Every app-to-deck frame gets an `ACK` with the same `seq`. Wait for it before se
 | 0x08 | SET_MODE | 0 = standalone, 1 = host |
 | 0x09 | RUN_ACTION | down u8 (1 press, 0 release, 2 tap), then an action. The deck runs it as its own keyboard, so the app needs no macOS Accessibility permission to send keys |
 | 0x0A | CLEAR | what u8: bit0 = images, bit1 = actions. Clears flash and redraws the defaults |
-| 0x0B | SETTINGS | encoder invert bits u8 (bit0 dial 1, bit1 dial 2), then optionally dial buttons u8 (1 = the dials have push switches), then optionally highlight u8 (1 = frame around a held key, the default) |
+| 0x0B | SETTINGS | encoder invert bits u8 (bit 0 dial 1, bit 1 dial 2, up to 4), then optionally dial buttons u8 (1 = the dials have push switches), then optionally highlight u8 (1 = frame around a held key, the default) |
 | 0x0C | REBOOT | 0 = restart, 1 = restart into the USB bootloader (RPI-RP2 drive) for a firmware update |
 | 0x0D | SAVE_ICON | page u8, key u8, w u16, h u16, pixels. Stores a key's icon on a page (0–63) in flash. Redrawn at once if that page is showing. Key + 0x80 stores its second look (also for ANIM_BEGIN and ANIM_FRAME) |
 | 0x0E | SHOW_PAGE | page u8. Draws that page from flash and starts its animations: the cheap way to switch pages |
@@ -63,8 +63,8 @@ Every app-to-deck frame gets an `ACK` with the same `seq`. Wait for it before se
 | 0x10 | ANIM_BEGIN | page u8, key u8. Starts a new, empty animation for that key (replaces its icon) |
 | 0x11 | ANIM_FRAME | page u8, key u8, delay_ms u16, x u16, y u16, w u16, h u16, pixels. Appends one frame: only the rectangle that changed since the previous frame. Frame 0 must cover the whole image. Playback loops back to frame 1 |
 | 0x12 | ANIM_PLAY | none. Restarts the animations on the page being shown, e.g. after uploading one |
-| 0x13 | SET_META | up to 8 KB, stored as-is. The app keeps its sync manifest here (what is on the deck), so it never re-uploads unchanged icons |
-| 0x18 | SET_STATES | page u8, mask u16 (bit per key). Keys with their bit set show their second look. Forgotten when the app disconnects |
+| 0x13 | SET_META | up to 8 KB (16 KB on decks with more than 15 keys), stored as-is. The app keeps its sync manifest here (what is on the deck), so it never re-uploads unchanged icons |
+| 0x18 | SET_STATES | page u8, mask u16 or u32 (bit per key, u32 from firmware 0.7 on and needed above 16 keys). Keys with their bit set show their second look. Forgotten when the app disconnects |
 | 0x19 | FLASH | key u8, colour u16, ms u16 (max 3000). A coloured frame around the key, then it is drawn again from storage, unless the app drew it (IMAGE, FILL): then the app must send it again, as also after a key is released |
 | 0x1A | FW_BEGIN | size u32, CRC-32 u32. Starts a safe update (see Update.h) |
 | 0x1B | FW_DATA | offset u32, bytes. In order |
@@ -85,6 +85,8 @@ Flags for IMAGE, FILL and BRIGHTNESS: bit0 = also save to flash. Without it the 
 | 16 / 17 | dial 1 turned left / right |
 | 18 / 19 | dial 2 turned left / right |
 | 20 / 21 | dial 1 / 2 pushed |
+
+That is for 5 x 3 keys and 2 dials. In general, with K keys and D dials: the keys are slots 0 to K-1, the turns begin at T = the larger of 16 and K (dial d: T + 2d left, T + 2d + 1 right), and the pushes at T + 2D.
 
 ### Action (up to 64 bytes)
 

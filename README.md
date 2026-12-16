@@ -1,6 +1,7 @@
 # Mac Deck
 
 A control deck you build yourself: 15 keys that are small screens, 2 dials, and a light app for Windows, macOS and Linux.
+Or [another size](docs/CUSTOM.md), such as 5 x 5: you describe your deck in one file, and the app adapts.
 
 ![The example page](app/demo/preview.png)
 
@@ -16,7 +17,7 @@ A control deck you build yourself: 15 keys that are small screens, 2 dials, and 
 
 This is version 1. It was built and used on one deck and one Windows 11 computer. Please know before you start:
 
-- Several decks at once, the live values and Wi-Fi were tested against a simulated deck, not yet with real ones. The plugins of other makers have not been tried one by one.
+- Other sizes than 5 x 3, several decks at once, the live values and Wi-Fi were tested against a simulated deck, not yet with real ones. Nor has firmware 0.7 been on a real deck yet. The plugins of other makers have not been tried one by one.
 - The **macOS** and **Linux** apps are built and tested automatically, but nobody has used them with a real deck yet. Sound meters
   and mouse actions are Windows only. The Mac also has no per-app volume, no switching of sound devices and no graphics card load;
   on Linux that load shows for AMD cards.
@@ -29,6 +30,7 @@ This is version 1. It was built and used on one deck and one Windows 11 computer
 |---|---|
 | I want to build one | [docs/BUILD.md](docs/BUILD.md) |
 | I have one and want the app | [docs/INSTALL.md](docs/INSTALL.md) |
+| I want another number of keys or dials | [docs/CUSTOM.md](docs/CUSTOM.md) |
 | I want to change the app | [app/README.md](app/README.md) |
 | I want to write a plugin | [app/PLUGINS.md](app/PLUGINS.md) |
 | I want to change the firmware or talk to the deck | [firmware/MacDeck_Firmware/PROTOCOL.md](firmware/MacDeck_Firmware/PROTOCOL.md) |

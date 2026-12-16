@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 /// Page id and number, as in `Origin`: 0-14 a key, `DIAL` and up a dial.
 pub type At = (String, u8);
-pub const DIAL: u8 = 100;
+pub const DIAL: u8 = 200;
 
 fn context(at: &At) -> String {
     format!("{}.{}", at.0, at.1)
@@ -732,11 +732,12 @@ pub struct Device {
     pub id: String,
     pub name: String,
     pub connected: bool,
+    pub grid: crate::config::Grid,
 }
 
 impl Device {
     fn info(&self) -> Value {
-        json!({ "name": self.name, "size": { "columns": 5, "rows": 3 }, "type": 0 })
+        json!({ "name": self.name, "size": { "columns": self.grid.cols, "rows": self.grid.rows }, "type": 0 })
     }
 }
 
@@ -765,7 +766,8 @@ fn spot(at: &At) -> Value {
     if at.1 >= DIAL {
         json!({ "column": at.1 - DIAL, "row": 0 })
     } else {
-        json!({ "column": at.1 % 5, "row": at.1 / 5 })
+        let (c, r) = crate::config::cell(at.1);
+        json!({ "column": c, "row": r })
     }
 }
 

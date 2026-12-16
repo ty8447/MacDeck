@@ -20,9 +20,11 @@ static void window(int x0, int y0, int x1, int y1) {
 
 bool displayBegin() {
   // Both chip selects high before any SPI traffic: two selected chips was the old "SD init failed".
+#ifdef PIN_SD_CS
   pinMode(PIN_SD_CS, OUTPUT); digitalWrite(PIN_SD_CS, HIGH);
+#endif
   pinMode(PIN_TFT_CS, OUTPUT); digitalWrite(PIN_TFT_CS, HIGH);
-  if (!tft.begin(RA8875_800x480)) return false;
+  if (!tft.begin(SCREEN_W == 800 ? RA8875_800x480 : RA8875_480x272)) return false;
   tft.displayOn(true);
   tft.GPIOX(true);
   tft.PWM1config(true, RA8875_PWM_CLK_DIV1024);
@@ -37,8 +39,8 @@ void displayBrightness(uint8_t level) { tft.PWM1out(level); }
 Layout layout;
 
 bool layoutValid(const Layout &l) {
-  return l.magic == 0x4C44 && l.version == 2 && l.w >= 40 && l.h >= 40 && l.w <= TILE && l.h <= TILE && l.spanX > 0 && l.spanY > 0 &&
-         l.x0 - l.w / 2 >= 0 && l.y0 - l.h / 2 >= 0 && l.x0 + l.spanX + (l.w + 1) / 2 <= 800 && l.y0 + l.spanY + (l.h + 1) / 2 <= 480;
+  return l.magic == 0x4C44 && l.version == LAYOUT_VERSION && l.w >= 40 && l.h >= 40 && l.w <= TILE && l.h <= TILE && (l.spanX > 0 || COLS == 1) && (l.spanY > 0 || ROWS == 1) && l.spanX >= 0 && l.spanY >= 0 &&
+         l.x0 - l.w / 2 >= 0 && l.y0 - l.h / 2 >= 0 && l.x0 + l.spanX + (l.w + 1) / 2 <= SCREEN_W && l.y0 + l.spanY + (l.h + 1) / 2 <= SCREEN_H;
 }
 
 void displayClear() { tft.fillScreen(RA8875_BLACK); }
@@ -91,7 +93,7 @@ bool displayBlitFile(fs::File &f, int x, int y, int w, int h) {
 }
 
 void displayBlitEnd() {
-  window(0, 0, 799, 479);
+  window(0, 0, SCREEN_W - 1, SCREEN_H - 1);
   blitting = false;
 }
 

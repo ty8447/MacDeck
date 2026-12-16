@@ -13,7 +13,8 @@ async function loadPlugins() {
 const pluginOf = (a) => plugins.find((p) => p.id === a.plugin);
 const pluginAction = (a) => ((pluginOf(a) || {}).actions || []).find((x) => x.id.toLowerCase() === a.action.toLowerCase());
 
-// Where a plugin action is: 'key' 0-14, or 'dial' 100 and 101.
+// Where a plugin action is: the spot of a key (see size.js), or DIAL + the number of a dial.
+const DIAL = 200;
 function pluginPicture(key, at) {
   const last = at && pluginPics.get(at);
   if (key.action.type !== 'plugin') return (last && drawnAs(key) && last.of === drawnAs(key) && last.url) || '';
@@ -79,7 +80,7 @@ window.addEventListener('message', (e) => {
 function pluginChanged(pid, n, settings) {
   const put = (pages) => {
     const p = pages.find((x) => x.id === pid);
-    const a = p && (n >= 100 ? (p.dials[n - 100] || {}).plugin : (p.keys[n] || {}).action);
+    const a = p && (n >= DIAL ? (p.dials[n - DIAL] || {}).plugin : (p.keys[n] || {}).action);
     if (a && a.type === 'plugin') a.settings = clone(settings);
   };
   put(config.pages);

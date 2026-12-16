@@ -63,6 +63,7 @@ pub struct Info {
     pub firmware: String,
     /// Size of one key in pixels.
     pub tile: (u32, u32),
+    pub grid: crate::config::Grid,
     pub storage_total: u32,
     pub storage_used: u32,
     pub froze: bool,
@@ -360,8 +361,13 @@ impl Link {
         if !(16..=480).contains(&tile.0) || !(16..=480).contains(&tile.1) {
             return Err(format!("the deck reports a key size of {}x{}", tile.0, tile.1));
         }
+        let grid = crate::config::Grid { cols: p[1], rows: p[2], dials: p[3] };
+        if !(1..=8).contains(&p[1]) || !(1..=8).contains(&p[2]) || grid.keys() > 32 || p[3] as usize > crate::config::MAX_DIALS {
+            return Err(format!("this app cannot use a deck with {} x {} keys and {} dials", p[1], p[2], p[3]));
+        }
         Ok(Info {
             tile,
+            grid,
             storage_total: u32::from_le_bytes([p[8], p[9], p[10], p[11]]),
             storage_used: u32::from_le_bytes([p[12], p[13], p[14], p[15]]),
             froze: p[17] != 0,

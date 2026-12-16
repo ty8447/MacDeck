@@ -91,6 +91,6 @@ To test Wi-Fi and updates without hardware, give `sim_deck.py` a third argument 
 - `live::Hub` measures only what is on a screen right now and stops when the key goes away. Loudness follows ITU-R BS.1770. Programs
   are listened to with all channels of the output, because Windows lowers surround sound when it makes stereo of it.
 - The calendar address is a secret: it stays in `config.json` and is never exported.
-- `src/templates.js` holds the ready-made pages, `src/find.js` the search (`node --test tools/find.test.js`).
+- `src/templates.js` holds the ready-made pages, `src/find.js` the search (`node --test tools/find.test.js tools/size.test.js`).
 - To type-check the macOS code on another system: `cargo check --target aarch64-apple-darwin`. It needs any program as `CC_aarch64_apple_darwin`
   that writes an empty file to the path after `-o`.

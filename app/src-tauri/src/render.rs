@@ -135,15 +135,16 @@ fn changed(a: &RgbaImage, b: &RgbaImage) -> Option<(u32, u32, u32, u32)> {
 
 /// Cuts one picture into a part for each key, as if the keys were windows in front of it. `layout` is the
 /// deck's: centre of the first key, distance to the last column and row, size of a key.
-pub fn split(img: &RgbaImage, layout: [i16; 6]) -> Vec<RgbaImage> {
-    let [_, _, sx, sy, w, h] = if layout[4] > 0 && layout[5] > 0 && layout[2] > 0 && layout[3] > 0 { layout } else { [0, 0, 609, 296, 100, 100] }.map(|v| v as u32);
+pub fn split(img: &RgbaImage, layout: [i16; 6], grid: crate::config::Grid) -> Vec<RgbaImage> {
+    let [_, _, sx, sy, w, h] = if layout[4] > 0 && layout[5] > 0 && layout[2] >= 0 && layout[3] >= 0 { layout } else { [0, 0, 609, 296, 100, 100] }.map(|v| v as u32);
     let (tw, th) = (sx + w, sy + h);
     let (iw, ih) = img.dimensions();
     let k = (tw as f32 / iw as f32).max(th as f32 / ih as f32);
     let (nw, nh) = (((iw as f32 * k).ceil() as u32).max(tw), ((ih as f32 * k).ceil() as u32).max(th));
     let big = imageops::resize(img, nw, nh, FilterType::Lanczos3);
     let (ox, oy) = ((nw - tw) / 2, (nh - th) / 2);
-    (0..15).map(|i| imageops::crop_imm(&big, ox + (i % 5) * sx / 4, oy + (i / 5) * sy / 2, w, h).to_image()).collect()
+    let (cols, rows) = (grid.cols as u32, grid.rows as u32);
+    (0..cols * rows).map(|i| imageops::crop_imm(&big, ox + (i % cols) * sx / (cols - 1).max(1), oy + (i / cols) * sy / (rows - 1).max(1), w, h).to_image()).collect()
 }
 
 /// The picture under live text.

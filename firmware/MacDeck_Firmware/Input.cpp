@@ -1,6 +1,15 @@
 #include "Input.h"
 #include <pico/util/queue.h>
 
+// one longer than needed, so a deck without dials compiles too
+static const uint8_t PIN_ENC[DIALS + 1][2] = {BOARD_DIAL_PINS};
+#ifdef BOARD_PUSH_PINS
+static const uint8_t PIN_DIAL_SW[DIALS + 1] = {BOARD_PUSH_PINS};
+#else
+static const uint8_t PIN_DIAL_SW[DIALS + 1] = {};
+static_assert(!DIALS_PUSH, "Board.h: BOARD_PUSH_PINS is missing");
+#endif
+
 volatile uint8_t inputDialInvert = 0;
 volatile bool inputDialButtons = false;
 
@@ -39,10 +48,11 @@ static void scanKeys() {
   }
 }
 
-static uint8_t pushCount[DIALS];
-static bool pushDown[DIALS];
+static uint8_t pushCount[DIALS + 1];
+static bool pushDown[DIALS + 1];
 
 static void scanPushes() {
+  if (!DIALS_PUSH) return;   // these pins may be something else
   for (int d = 0; d < DIALS; d++) {
     bool pressed = inputDialButtons && !digitalRead(PIN_DIAL_SW[d]);
     if (pressed && pushCount[d] < 8) pushCount[d]++;
@@ -53,8 +63,8 @@ static void scanPushes() {
 }
 
 // ---- dials: full quadrature decode, one event per detent (both pins high on this encoder) ----
-static uint8_t dialState[DIALS];
-static int8_t dialAcc[DIALS];
+static uint8_t dialState[DIALS + 1];
+static int8_t dialAcc[DIALS + 1];
 static const int8_t QUAD[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
 
 static void pollDials() {
@@ -80,7 +90,7 @@ void inputSetup() {
   for (int d = 0; d < DIALS; d++) {
     pinMode(PIN_ENC[d][0], INPUT_PULLUP);
     pinMode(PIN_ENC[d][1], INPUT_PULLUP);
-    pinMode(PIN_DIAL_SW[d], INPUT_PULLUP);
+    if (DIALS_PUSH) pinMode(PIN_DIAL_SW[d], INPUT_PULLUP);
   }
   delay(2);
   for (int d = 0; d < DIALS; d++) dialState[d] = digitalRead(PIN_ENC[d][0]) << 1 | digitalRead(PIN_ENC[d][1]);
