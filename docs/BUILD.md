@@ -9,7 +9,8 @@ cut-out, so each key shows its part of the screen. An Arduino draws the pictures
 |---|---|---|
 | Arduino Nano RP2040 Connect | 1 | with headers; the firmware uses its 16 MB flash chip |
 | 5 inch TFT, 800x480, with an RA8875 driver board | 1 | connected by SPI, for example Adafruit's RA8875 board |
-| Button board | 1 | [Gerber files](../hardware/v3/button-board), order as a 2-layer board |
+| Button board V3 | 1 | [Gerber files](../hardware/v3/button-board), order as a 2-layer board |
+| Main board V3 | 1 | [Gerber files](../hardware/v3/main-board), order as a 2-layer board. Or wire it by hand, see below |
 | Switch Omron B3U-1000P-B | 60 | 4 around each key, wired together |
 | Diode, SOD-523 | 15 | one per key |
 | Dial Bourns PEC12R-4215F-N0024 | 2 | without a push button. With one: PEC12R-4230F-S0024, see below |
@@ -21,7 +22,7 @@ The numbers come from the 3D models of the boards. Check them against the board 
 
 ## Wiring
 
-The main board only connects these parts, so you can wire it by hand.
+This is what the main board connects. You can also wire it by hand.
 
 | Arduino pin | Goes to |
 |---|---|

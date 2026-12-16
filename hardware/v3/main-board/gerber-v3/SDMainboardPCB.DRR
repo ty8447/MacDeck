@@ -1,0 +1,20 @@
+----------------------------------------------------------------------------------------------------------------------------------
+NCDrill File Report For: SDMainboardPCB.PcbDoc   8/1/2024  5:25:28 PM
+----------------------------------------------------------------------------------------------------------------------------------
+
+Layer Pair : Top Layer to Bottom Layer
+ASCII RoundHoles File : SDMainboardPCB.TXT
+
+Tool       Hole Size               Hole Tolerance               Hole Type       Hole Count   Plated         Tool Travel
+----------------------------------------------------------------------------------------------------------------------------------
+T1      28mil (0.711mm)                                           Round             9         PTH        6.11inch (155.13mm)
+T2      40mil (1.016mm)                                           Round             45        PTH        7.53inch (191.15mm)
+T3      40mil (1.021mm)                                           Round             8         PTH        0.70inch (17.78mm)
+T4      65mil (1.651mm)                                           Round             4         NPTH       3.80inch (96.52mm)
+T5      87mil (2.2mm)                                             Round             4         NPTH       2.40inch (60.96mm)
+T6      98mil (2.499mm)                                           Round             4         NPTH       4.80inch (121.92mm)
+T7      118mil (3mm)                                              Round             4         NPTH       13.97inch (354.84mm)
+----------------------------------------------------------------------------------------------------------------------------------
+Totals                                                                              78
+
+Total Processing Time (hh:mm:ss) : 00:00:00

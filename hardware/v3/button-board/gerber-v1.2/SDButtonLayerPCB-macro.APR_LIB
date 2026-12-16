@@ -1,9 +1,0 @@
-G04:AMPARAMS|DCode=26|XSize=2.6mm|YSize=4.7mm|CornerRadius=1.3mm|HoleSize=0mm|Usage=FLASHONLY|Rotation=0.000|XOffset=0mm|YOffset=0mm|HoleType=Round|Shape=RoundedRectangle|*
-%AMROUNDEDRECTD26*
-21,1,2.60,2.10,0,0,0.0*
-21,1,0.00,4.70,0,0,0.0*
-1,1,2.60,0.00,-1.05*
-1,1,2.60,0.00,-1.05*
-1,1,2.60,0.00,1.05*
-1,1,2.60,0.00,1.05*
-%

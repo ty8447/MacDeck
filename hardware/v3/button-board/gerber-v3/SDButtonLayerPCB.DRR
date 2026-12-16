@@ -1,0 +1,21 @@
+----------------------------------------------------------------------------------------------------------------------------------
+NCDrill File Report For: SDButtonLayerPCB.PcbDoc   8/1/2024  5:16:24 PM
+----------------------------------------------------------------------------------------------------------------------------------
+
+Layer Pair : Top Layer to Bottom Layer
+ASCII RoundHoles File : SDButtonLayerPCB-RoundHoles.TXT
+ASCII SlotHoles File : SDButtonLayerPCB-SlotHoles.TXT
+
+Tool       Hole Size               Hole Tolerance               Hole Type       Hole Count   Plated         Tool Travel
+----------------------------------------------------------------------------------------------------------------------------------
+T1      28mil (0.711mm)                                           Round             27        PTH        19.06inch (484.14mm)
+T2      30mil (0.762mm)                                           Round             1         PTH        0.00inch (0.00mm)
+T3      39mil (1.001mm)                                           Round             6         PTH        5.69inch (144.60mm)
+T4      40mil (1.016mm)                                           Round             8         PTH        0.70inch (17.78mm)
+T5      79mil (1.999mm)                                           Slot              4         PTH        12.22inch (310.40mm)
+T6      30mil (0.749mm)                                           Round             60        NPTH       32.21inch (818.09mm)
+T7      118mil (3mm)                                              Round             4         NPTH       13.97inch (354.84mm)
+----------------------------------------------------------------------------------------------------------------------------------
+Totals                                                                              110
+
+Total Processing Time (hh:mm:ss) : 00:00:01
