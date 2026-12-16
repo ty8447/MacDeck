@@ -1,6 +1,6 @@
 // The movement of icons: effects and key frames. Run: node --test tools/design.test.js
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
-const code = fs.readFileSync(path.join(__dirname, '../src/design.js'), 'utf8');
+const code = ['scenes', 'design'].map((f) => fs.readFileSync(path.join(__dirname, `../src/${f}.js`), 'utf8')).join('\n');
 const box = { document: { createElement: () => ({}) }, console };
 vm.createContext(box);
 vm.runInContext(code + '\nthis.out = { EFFECTS, ANIMATED, newLayer, newDesign, moved, poseAt, isMoving, framesOf };', box);
@@ -22,6 +22,13 @@ test('key frames are reached, and the last leads back to the first', () => {
   assert.ok(Math.abs(poseAt(l, 0.59999).x - 120) < 0.1);
   assert.strictEqual(Math.round(poseAt(l, 0.9).x), 80);
   assert.ok(Math.abs(poseAt(l, 0).x - poseAt(l, 0.99999).x) < 0.1);
+});
+test('movements add up, and old designs still move', () => {
+  const one = (...fx) => moved(newLayer('icon', { moves: fx.map((f) => ({ fx: f })) }), 0.3), spin = one('spin'), side = one('side'), both = one('spin', 'side');
+  assert.strictEqual(both.turn, spin.turn);
+  assert.strictEqual(both.x, side.x);
+  assert.notStrictEqual(both.x, spin.x);
+  assert.strictEqual(moved({ ...newLayer('icon'), moves: undefined, fx: 'spin' }, 0.3).turn, spin.turn);
 });
 test('still designs are one picture, moving ones never too many', () => {
   assert.strictEqual(framesOf(newDesign([newLayer('icon')])), 1);

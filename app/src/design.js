@@ -6,20 +6,23 @@ const EFFECTS = [
   ['', 'None'], ['spin', 'Rotate'], ['back', 'Rotate backwards'], ['pulse', 'Grow and shrink'], ['beat', 'Heartbeat'], ['bounce', 'Bounce'],
   ['side', 'Move left and right'], ['updown', 'Move up and down'], ['across', 'Move through, left to right'], ['rise', 'Move through, upwards'],
   ['swing', 'Swing'], ['shake', 'Shake'], ['flip', 'Turn around'], ['orbit', 'Move in a circle'], ['blink', 'Blink'], ['fade', 'Fade in and out'],
-  ['ripple', 'Grow and fade away'], ['rainbow', 'Change colours'], ['keys', 'My own, with key frames'],
+  ['ripple', 'Grow and fade away'], ['rainbow', 'Change colors'], ['keys', 'My own, with key frames'],
 ];
-const SHAPES = [['disc', 'Circle'], ['ring', 'Ring'], ['arc', 'Open ring'], ['box', 'Rounded square'], ['frame', 'Rounded frame'], ['bar', 'Bar'], ['bars', 'Sound bars (they move)'], ['dots', 'Three dots (they move)']];
+const SHAPES = [['disc', 'Circle'], ['ring', 'Ring'], ['arc', 'Open ring'], ['box', 'Rounded square'], ['frame', 'Rounded frame'], ['bar', 'Bar'], ['bars', 'Sound bars (they move)'], ['dots', 'Three dots (they move)'], ...Object.entries(SCENES).map(([v, s]) => [v, `${s[0]} (moves)`])];
+// The movements of a layer, one on top of the other. Designs from before 1.3 had one, in `fx`.
+const movesOf = (l) => (l.fx ? [{ fx: l.fx, times: l.times, power: l.power, shift: l.shift }] : l.moves || []);
+const hasFrames = (l) => movesOf(l).some((m) => m.fx === 'keys');
 const POSE = ['x', 'y', 'size', 'turn', 'alpha'];
-const newLayer = (kind, more) => ({ kind, color: '#ffffff', x: 80, y: 80, size: 104, turn: 0, alpha: 1, fx: '', ...more });
+const newLayer = (kind, more) => ({ kind, color: '#ffffff', x: 80, y: 80, size: 104, turn: 0, alpha: 1, moves: [], ...more });
 const newDesign = (layers, more) => ({ v: 1, ms: 2000, fps: 12, layers, ...more });
-const movesAlone = (l) => l.kind === 'shape' && ['bars', 'dots'].includes(l.shape);
-const isMoving = (d) => d.layers.some((l) => !l.off && (movesAlone(l) || (l.fx === 'keys' ? (l.keys || []).length > 1 : !!l.fx)));
-// One icon with at most a ready-made effect: the inspector itself can change that.
-const simpleDesign = (d) => !!d && d.layers.length === 1 && d.layers[0].kind === 'icon' && d.layers[0].fx !== 'keys';
+const movesAlone = (l) => l.kind === 'shape' && (['bars', 'dots'].includes(l.shape) || !!SCENES[l.shape]);
+const isMoving = (d) => d.layers.some((l) => !l.off && (movesAlone(l) || movesOf(l).some((m) => m.fx !== 'keys' || (l.keys || []).length > 1)));
+// One icon with at most one ready-made effect: the inspector itself can change that.
+const simpleDesign = (d) => !!d && d.layers.length === 1 && d.layers[0].kind === 'icon' && movesOf(d.layers[0]).length < 2 && !hasFrames(d.layers[0]);
 
 // Between key frames: gently from one to the next, and from the last one back to the first.
 function poseAt(layer, t) {
-  const base = Object.fromEntries(POSE.map((f) => [f, layer[f]])), keys = layer.fx === 'keys' ? [...(layer.keys || [])].sort((a, b) => a.at - b.at) : [];
+  const base = Object.fromEntries(POSE.map((f) => [f, layer[f]])), keys = hasFrames(layer) ? [...(layer.keys || [])].sort((a, b) => a.at - b.at) : [];
   if (!keys.length) return base;
   let b = keys.findIndex((k) => k.at > t), a = (b < 0 ? keys.length : b) - 1;
   if (b < 0) b = 0;
@@ -28,10 +31,13 @@ function poseAt(layer, t) {
   return Object.fromEntries(POSE.map((f) => [f, from[f] + (to[f] - from[f]) * e]));
 }
 function moved(layer, t) {
-  const p = { ...poseAt(layer, t), flip: 1, lift: 0, hue: null }, k = (layer.power ?? 50) / 50;
-  if (!layer.fx || layer.fx === 'keys') return p;
-  const u = (((t + (layer.shift || 0)) * (layer.times || 1)) % 1 + 1) % 1, w = 2 * Math.PI * u, hump = (c, s) => Math.exp(-(((u - c) / s) ** 2));
-  switch (layer.fx) {
+  const p = { ...poseAt(layer, t), flip: 1, lift: 0, hue: null };
+  for (const m of movesOf(layer)) move(p, m, t);
+  return p;
+}
+function move(p, m, t) {
+  const k = (m.power ?? 50) / 50, u = (((t + (m.shift || 0)) * (m.times || 1)) % 1 + 1) % 1, w = 2 * Math.PI * u, hump = (c, s) => Math.exp(-(((u - c) / s) ** 2));
+  switch (m.fx) {
     case 'spin': p.turn += 360 * u; break;
     case 'back': p.turn -= 360 * u; break;
     case 'pulse': p.size *= 1 + 0.14 * k * Math.sin(w); break;
@@ -43,18 +49,17 @@ function moved(layer, t) {
     case 'rise': p.y -= (u - 0.5) * (160 + p.size); break;
     case 'swing': p.turn += 18 * k * Math.sin(w); p.lift = p.size / 2; break;
     case 'shake': p.turn += u < 0.5 ? 14 * k * Math.sin(16 * Math.PI * u) * Math.sin(2 * Math.PI * u) : 0; break;
-    case 'flip': p.flip = Math.cos(w); break;
+    case 'flip': p.flip *= Math.cos(w); break;
     case 'orbit': p.x += 24 * k * Math.cos(w); p.y += 24 * k * Math.sin(w); break;
     case 'blink': p.alpha *= u < 0.5 ? 1 : Math.max(0, 1 - k); break;
     case 'fade': p.alpha *= 1 - Math.min(1, 0.85 * k) * (0.5 - 0.5 * Math.cos(w)); break;
     case 'ripple': p.size *= 0.35 + 0.85 * u; p.alpha *= 1 - u; break;
     case 'rainbow': p.hue = 360 * u; break;
   }
-  return p;
 }
 
 // ---------------- drawing ----------------
-const sprites = new Map();   // what a layer looks like before it is coloured and moved, 320 x 320
+const sprites = new Map();   // what a layer looks like before it is colored and moved, 320 x 320
 const spriteName = (l) => [l.kind, l.icon, l.image, l.text, l.font].join('|');
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h || w; return c; }
 async function sprite(l) {
@@ -93,6 +98,7 @@ function drawShape(g, shape, t, color) {   // in a square from -160 to 160
   const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
   g.fillStyle = g.strokeStyle = color;
   g.lineWidth = 26; g.lineCap = 'round';
+  if (SCENES[shape]) { g.save(); g.scale(3.2, 3.2); SCENES[shape][3](g, t, color); g.restore(); return; }
   if (shape === 'disc') { g.beginPath(); g.arc(0, 0, 155, 0, 7); g.fill(); }
   if (shape === 'ring') { g.beginPath(); g.arc(0, 0, 145, 0, 7); g.stroke(); }
   if (shape === 'arc') { g.beginPath(); g.arc(0, 0, 145, 0, 4.6); g.stroke(); }
@@ -165,7 +171,7 @@ async function animateIcon(look, fx) {
     Object.assign(look, { icon, icon_color: color });
     return makeIcon(look);
   }
-  look.design = { ...(look.design ? clone(look.design) : newDesign([])), layers: [{ ...(old ? clone(old) : newLayer('icon', { icon, color })), fx }] };
+  look.design = { ...(look.design ? clone(look.design) : newDesign([])), layers: [{ ...(old ? clone(old) : newLayer('icon', { icon, color })), fx: undefined, moves: fx ? [{ fx }] : [] }] };
   await bake(look);
 }
 
@@ -197,8 +203,10 @@ function deckBytes(d, look) {
 }
 
 // ---------------- ready-made moving icons ----------------
-const ic = (icon, color, fx, more) => newLayer('icon', { icon, color, fx: fx || '', ...more });
-const sh = (shape, color, fx, more) => newLayer('shape', { shape, color, fx: fx || '', ...more });
+// `fx`: one movement, or several with a space between them. The first takes `times`, `power` and `shift`.
+const mv = (fx, { times, power, shift, ...more } = {}) => ({ moves: (fx || '').split(' ').filter(Boolean).map((f, i) => ({ fx: f, ...(i ? {} : { ...(times && { times }), ...(power && { power }), ...(shift && { shift }) }) })), ...more });
+const ic = (icon, color, fx, more) => newLayer('icon', { icon, color, ...mv(fx, more) });
+const sh = (shape, color, fx, more) => newLayer('shape', { shape, color, ...mv(fx, more) });
 const ANIMATED = (() => {
   const R = '#ff4d4d', G = '#3ddc84', B = '#4f9dff', Y = '#ffc93d', P = '#b98cff', O = '#ff9340', C = '#38d6e0', K = '#ff6fb1', V = '#ffffff';
   return [
@@ -227,9 +235,9 @@ const ANIMATED = (() => {
     ['Hang up', 'call end', [ic('phone-off', R, 'pulse')]],
     ['Hourglass', 'time wait timer', [ic('hourglass', Y, 'flip')]],
     ['Heart', 'like love health', [ic('heart', K, 'beat', { times: 2 })]],
-    ['Star', 'favourite favorite', [ic('star', Y, 'spin')]],
+    ['Star', 'favorite', [ic('star', Y, 'spin')]],
     ['Sparkles', 'magic new', [ic('sparkles', P, 'pulse', { times: 2 })]],
-    ['Rainbow star', 'colour color party', [ic('star', V, 'rainbow')]],
+    ['Rainbow star', 'color party', [ic('star', V, 'rainbow')]],
     ['Fire', 'hot flame trending', [ic('flame', O, 'pulse', { times: 3, power: 60 })]],
     ['Lightning', 'power energy fast bolt', [ic('zap', Y, 'blink', { times: 2, power: 40 })]],
     ['Rocket', 'launch start boost', [ic('rocket', B, 'updown', { times: 2 })]],
@@ -274,7 +282,13 @@ const ANIMATED = (() => {
     ['Cat', 'animal pet', [ic('cat', O, 'swing')]],
     ['Dog', 'animal pet', [ic('dog', O, 'bounce', { times: 2, power: 30 })]],
     ['Planet', 'space orbit moon', [sh('disc', B, '', { size: 64 }), sh('disc', '#d7dde8', 'orbit', { size: 22, power: 100 })]],
-  ].map(([name, words, layers]) => ({ name, words, design: newDesign(layers) }));
+    ['Comet', 'space star fly', [ic('star', Y, 'orbit spin pulse', { size: 70, power: 90 })]],
+    ['Disco star', 'party colors', [ic('star', V, 'rainbow spin beat')]],
+    ['Floating heart', 'love like', [ic('heart', K, 'updown swing beat')]],
+    ['Tumbling dice', 'random game chance', [ic('dice-5', V, 'bounce spin', { times: 2 })]],
+    ['Wobbling ghost', 'game halloween', [ic('ghost', P, 'side updown swing')]],
+    ...Object.entries(SCENES).map(([shape, [name, words, color]]) => [name, words + ' demo', [sh(shape, color, '', { size: shape === 'plasma' ? 160 : 124 })], shape === 'filming' ? { fps: 8, ms: 1200 } : shape === 'plasma' ? { fps: 12, ms: 1400 } : { ms: ['globe', 'playing', 'shutter'].includes(shape) ? 1000 : 1400 }]),
+  ].map(([name, words, layers, more]) => ({ name, words, design: newDesign(layers, more) }));
 })();
 
 // ---------------- choosing an icon ----------------
@@ -304,7 +318,7 @@ async function pickIcon(look, done) {
     grid.classList.toggle('moving', iconTab === 'moving');
     const text = find.value.trim();
     if (iconTab === 'moving') {
-      const hits = text ? search(text, ANIMATED, (i) => [i.name, i.words]) : ANIMATED;
+      const hits = text ? search(text, ANIMATED, (i) => [tr(i.name), `${i.name} ${i.words}`]) : ANIMATED;
       for (const a of hits) {
         const b = el('button', 'ghost'), c = canvas(96);
         b.title = a.name;
@@ -363,14 +377,19 @@ async function editIcon(look, done) {
     const l = now();
     l.keys = l.keys || [];
     let k = l.keys.find((x) => Math.abs(x.at - t) < 0.02);
-    if (!k && make) { k = { at: Math.round(t * 1000) / 1000, ...poseAt(l, t) }; l.keys.push(k); l.keys.sort((a, b) => a.at - b.at); drawMarks(); const rm = right.querySelector('.danger'); if (rm) rm.disabled = l.keys.length < 2; }
+    if (!k && make) { k = { at: Math.round(t * 1000) / 1000, ...poseAt(l, t) }; l.keys.push(k); l.keys.sort((a, b) => a.at - b.at); drawMarks(); const rm = right.querySelector('.step .danger'); if (rm) rm.disabled = l.keys.length < 2; }
     return k;
   };
+  const firstFrame = () => {
+    const l = now();
+    if (!(l.keys || []).length) l.keys = [{ at: 0, ...Object.fromEntries(POSE.map((f) => [f, l[f]])) }];
+    t = 0.5; time.value = 500; play(false);
+  };
   // the place where a change goes: a key frame at this time, or the layer itself
-  const target = () => (now().fx === 'keys' ? keyAt(true) : now());
+  const target = () => (hasFrames(now()) ? keyAt(true) : now());
   const drawMarks = () => {
     marks.replaceChildren();
-    if (!now() || now().fx !== 'keys') return;
+    if (!now() || !hasFrames(now())) return;
     for (const k of now().keys || []) {
       const m = el('button', 'mark' + (!playing && Math.abs(k.at - t) < 0.02 ? ' on' : ''));
       m.style.left = k.at * 100 + '%';
@@ -430,40 +449,52 @@ async function editIcon(look, done) {
     right.replaceChildren();
     const l = now();
     if (!l) return right.append(el('p', 'hint', 'Add a layer to begin.'));
-    const p = l.fx === 'keys' ? poseAt(l, t) : l;
+    const p = hasFrames(l) ? poseAt(l, t) : l;
     if (l.kind === 'icon') { const b = el('button', 'ghost', 'Change icon…'); b.onclick = async () => { const i = await pickOne(); if (i) l.icon = i; all(); }; right.append(b); }
     if (l.kind === 'shape') { const s = el('select'); s.append(...SHAPES.map(([v, x]) => option(v, x))); s.value = l.shape; s.onchange = () => { l.shape = s.value; drawLayers(); fresh(); }; field(right, 'Shape', s); }
     if (l.kind === 'text') {
       const x = el('textarea'); x.value = l.text; x.oninput = () => { l.text = x.value; drawLayers(); fresh(); }; field(right, 'Text', x);
       const f = el('select'); f.append(option('', 'Standard font'), ...FONTS.map((n) => option(n, n))); f.value = l.font || ''; f.onchange = () => { if (f.value) l.font = f.value; else delete l.font; fresh(); }; field(right, 'Font', f);
     }
-    if (l.kind !== 'image') { const c = el('input'); c.type = 'color'; c.value = l.color; c.oninput = () => { l.color = c.value; fresh(); }; field(right, 'Colour', c); }
-    const slide = (text, f, min, max, scale) => field(right, text, range(min, max, p[f] * scale, (v) => { if (l.fx === 'keys') play(false); target()[f] = v / scale; fresh(); }));
+    if (l.kind !== 'image') { const c = el('input'); c.type = 'color'; c.value = l.color; c.oninput = () => { l.color = c.value; fresh(); }; field(right, 'Color', c); }
+    const slide = (text, f, min, max, scale) => field(right, text, range(min, max, p[f] * scale, (v) => { if (hasFrames(l)) play(false); target()[f] = v / scale; fresh(); }));
     slide('Size', 'size', 8, 320, 1);
     slide('Turn', 'turn', -360, 360, 1);
     slide('Visibility', 'alpha', 0, 100, 100);
     right.append(el('p', 'hint', 'Drag in the picture to move the layer.'));
-    const fx = el('select');
-    fx.append(...EFFECTS.map(([v, x]) => option(v, x)));
-    fx.value = l.fx || '';
-    fx.onchange = () => {
-      l.fx = fx.value;
-      if (l.fx === 'keys' && !(l.keys || []).length) { l.keys = [{ at: 0, ...Object.fromEntries(POSE.map((f) => [f, l[f]])) }]; t = 0.5; time.value = 500; play(false); } else if (l.fx !== 'keys') play(true);
-      all();
-    };
-    field(right, 'Movement', fx);
-    if (l.fx === 'keys') {
-      right.append(el('p', 'hint', 'Drag the slider under the picture to a moment, then move, turn or size the layer: that makes a key frame there. The layer moves smoothly from one to the next, and back to the first.'));
-      const r = el('div', 'row'), add = el('button', 'ghost', 'Key frame here'), rm = el('button', 'ghost danger', 'Remove key frame');
-      add.onclick = () => { play(false); keyAt(true); all(); };
-      rm.disabled = playing || !keyAt(false) || l.keys.length < 2;
-      rm.onclick = () => { l.keys = l.keys.filter((k) => k !== keyAt(false)); all(); };
-      r.append(add, rm);
-      right.append(r);
-    } else if (l.fx) {
-      field(right, 'How often in one round', range(1, 8, l.times || 1, (v) => { l.times = v; fresh(); }));
-      if (!['spin', 'back', 'across', 'rise', 'flip', 'ripple', 'rainbow'].includes(l.fx)) field(right, 'How strong', range(10, 100, l.power ?? 50, (v) => { l.power = v; fresh(); }));
-      if (d.layers.length > 1) field(right, 'Start later than the others', range(0, 95, (l.shift || 0) * 100, (v) => { l.shift = v / 100; fresh(); }));
+    const list = movesOf(l);
+    delete l.fx; delete l.times; delete l.power; delete l.shift;
+    l.moves = list;
+    right.append(el('h3', '', 'Movements'));
+    list.forEach((m, i) => {
+      const st = el('div', 'step'), head = el('div', 'inline'), fx = el('select'), rm = el('button', 'ghost fixed', '✕');
+      fx.append(...EFFECTS.filter(([v]) => v && (v !== 'keys' || m.fx === 'keys' || !hasFrames(l))).map(([v, x]) => option(v, x)));
+      fx.value = m.fx;
+      fx.onchange = () => { list[i] = { fx: fx.value }; if (fx.value === 'keys') firstFrame(); else play(true); all(); };
+      rm.title = 'Remove this movement';
+      rm.onclick = () => { list.splice(i, 1); all(); };
+      head.append(fx, rm);
+      st.append(head);
+      right.append(st);
+      if (m.fx === 'keys') {
+        st.append(el('p', 'hint', 'Drag the slider under the picture to a moment, then move, turn or size the layer: that makes a key frame there. The layer moves smoothly from one to the next, and back to the first.'));
+        const r = el('div', 'row'), add = el('button', 'ghost', 'Key frame here'), del = el('button', 'ghost danger', 'Remove key frame');
+        add.onclick = () => { play(false); keyAt(true); all(); };
+        del.disabled = playing || !keyAt(false) || l.keys.length < 2;
+        del.onclick = () => { l.keys = l.keys.filter((k) => k !== keyAt(false)); all(); };
+        r.append(add, del);
+        st.append(r);
+        return;
+      }
+      field(st, 'How often in one round', range(1, 8, m.times || 1, (v) => { m.times = v; fresh(); }));
+      if (!['spin', 'back', 'across', 'rise', 'flip', 'ripple', 'rainbow'].includes(m.fx)) field(st, 'How strong', range(10, 100, m.power ?? 50, (v) => { m.power = v; fresh(); }));
+      if (d.layers.length > 1 || list.length > 1) field(st, 'Start later than the others', range(0, 95, (m.shift || 0) * 100, (v) => { m.shift = v / 100; fresh(); }));
+    });
+    if (list.length < 6) {
+      const add = el('select');
+      add.append(option('', list.length ? '+ Add another movement' : '+ Add a movement'), ...EFFECTS.filter(([v]) => v && (v !== 'keys' || !hasFrames(l))).map(([v, x]) => option(v, x)));
+      add.onchange = () => { list.push({ fx: add.value }); if (add.value === 'keys') firstFrame(); else play(true); all(); };
+      right.append(add);
     }
   };
   const all = () => { drawLayers(); drawProps(); drawMarks(); fresh(); };
@@ -472,8 +503,8 @@ async function editIcon(look, done) {
   view.onpointerdown = (e) => {
     const l = now();
     if (!l) return;
-    if (l.fx === 'keys') play(false);
-    const p = l.fx === 'keys' ? poseAt(l, t) : l;
+    if (hasFrames(l)) play(false);
+    const p = hasFrames(l) ? poseAt(l, t) : l;
     grab = { x: e.clientX, y: e.clientY, px: p.x, py: p.y };
     view.setPointerCapture(e.pointerId);
   };

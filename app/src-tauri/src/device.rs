@@ -45,6 +45,7 @@ pub mod msg {
     pub const ACK: u8 = 0x80;
     pub const INFO: u8 = 0x81;
     pub const META: u8 = 0x82;
+    pub const MIDI_IN: u8 = 0x93;
     pub const KEY: u8 = 0x90;
     pub const DIAL: u8 = 0x91;
 }
@@ -55,6 +56,8 @@ pub enum Event {
     Key { key: u8, down: bool },
     Dial { dial: u8, clicks: i8 },
     DialPress { dial: u8, down: bool },
+    /// A program sent MIDI to the deck.
+    Midi([u8; 3]),
     Lost,
 }
 
@@ -94,6 +97,8 @@ pub struct Caps {
     pub battery: bool,
     /// Firmware 0.5: keys have a second look, and can flash.
     pub states: bool,
+    /// The deck is a MIDI device too.
+    pub midi: bool,
     /// x0, y0, span x, span y, key width, key height. See Layout in the firmware's Config.h.
     pub layout: [i16; 6],
 }
@@ -101,7 +106,7 @@ pub struct Caps {
 /// Firmware before 0.4 cannot describe itself.
 impl Default for Caps {
     fn default() -> Self {
-        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, layout: [0; 6] }
+        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, layout: [0; 6] }
     }
 }
 
@@ -293,6 +298,7 @@ impl Link {
             msg::DIAL_PRESS if p.len() == 2 => {
                 events.event(Event::DialPress { dial: p[0], down: p[1] != 0 });
             }
+            msg::MIDI_IN if p.len() == 3 => events.event(Event::Midi([p[0], p[1], p[2]])),
             msg::ACK if p.len() == 2 => {
                 if let Some((tx, extra)) = self.pending.lock().unwrap().remove(&seq) {
                     let r = if p[1] == 0 {
@@ -465,7 +471,7 @@ mod tests {
         }
     }
 
-    /// What a real deck says about itself, and how fast the setup guide can colour its keys. Changes nothing
+    /// What a real deck says about itself, and how fast the setup guide can color its keys. Changes nothing
     /// that is stored. Quit the app first.
     #[test]
     #[ignore]
@@ -486,7 +492,7 @@ mod tests {
         for k in 0..15 {
             link.request(msg::FILL, &[k, 0, 0xAC, 0x2D]).unwrap();
         }
-        println!("15 keys coloured in {} ms", t.elapsed().as_millis());
+        println!("15 keys colored in {} ms", t.elapsed().as_millis());
         link.request(msg::SHOW_PAGE, &[0]).unwrap();
     }
 

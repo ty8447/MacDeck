@@ -13,7 +13,7 @@ void displayBlitEnd();
 bool displayBlitFile(fs::File &f, int x, int y, int w, int h);
 
 void displayFillRect(int x, int y, int w, int h, uint16_t color);  // done by the display chip
-void displayDefaultTile(int key);                                   // grey tile with the key number
+void displayDefaultTile(int key);                                   // gray tile with the key number
 
 void displayClear();                                                // whole screen black
 

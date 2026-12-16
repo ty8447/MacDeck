@@ -86,7 +86,7 @@ fn place(img: &RgbaImage, fit: &str, padding: u32, tile: Tile) -> (RgbaImage, i6
     (r, x, y)
 }
 
-/// What is behind the key's own picture: its part of the page's picture, or its colour if it has one.
+/// What is behind the key's own picture: its part of the page's picture, or its color if it has one.
 fn ground(look: &Look, paths: &Paths, tile: Tile) -> RgbaImage {
     let part = look.back.as_ref().filter(|_| look.bg.eq_ignore_ascii_case("#000000")).and_then(|id| image::open(paths.asset(id)).ok());
     part.map_or_else(|| RgbaImage::from_pixel(tile.0, tile.1, parse_color(&look.bg)), |i| {
@@ -134,7 +134,7 @@ fn changed(a: &RgbaImage, b: &RgbaImage) -> Option<(u32, u32, u32, u32)> {
 }
 
 /// Cuts one picture into a part for each key, as if the keys were windows in front of it. `layout` is the
-/// deck's: centre of the first key, distance to the last column and row, size of a key.
+/// deck's: center of the first key, distance to the last column and row, size of a key.
 pub fn split(img: &RgbaImage, layout: [i16; 6], grid: crate::config::Grid) -> Vec<RgbaImage> {
     let [_, _, sx, sy, w, h] = if layout[4] > 0 && layout[5] > 0 && layout[2] >= 0 && layout[3] >= 0 { layout } else { [0, 0, 609, 296, 100, 100] }.map(|v| v as u32);
     let (tw, th) = (sx + w, sy + h);
@@ -317,15 +317,15 @@ pub fn with_picture(look: &Look, pic: &RgbaImage, paths: &Paths, tile: Tile) -> 
     compose(&ground(look, paths, tile), Some(&place(pic, "cover", look.padding, tile)), over.as_ref())
 }
 
-/// The colour that stands out most in a picture, dark enough to read white text on.
+/// The color that stands out most in a picture, dark enough to read white text on.
 pub fn accent(img: &RgbaImage) -> String {
     let small = imageops::resize(img, 32, 32, FilterType::Triangle);
     let mut bins = [(0f32, [0f32; 3]); 12];
-    let mut grey = [0f32; 3];
+    let mut gray = [0f32; 3];
     for p in small.pixels() {
         let c = [p[0] as f32, p[1] as f32, p[2] as f32];
         let (max, min) = (c.iter().copied().fold(0.0, f32::max), c.iter().copied().fold(255.0, f32::min));
-        (0..3).for_each(|i| grey[i] += c[i] / 1024.0);
+        (0..3).for_each(|i| gray[i] += c[i] / 1024.0);
         let d = max - min;
         if d < 24.0 {
             continue;
@@ -337,7 +337,7 @@ pub fn accent(img: &RgbaImage) -> String {
         (0..3).for_each(|i| b.1[i] += c[i] * w);
     }
     let best = bins.iter().max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
-    let c = if best.0 > 12.0 { best.1.map(|v| v / best.0) } else { grey };
+    let c = if best.0 > 12.0 { best.1.map(|v| v / best.0) } else { gray };
     let light = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
     let k = (62.0 / light.max(1.0)).min(1.6);
     let [r, g, b] = c.map(|v| (v * k).min(200.0) as u8);

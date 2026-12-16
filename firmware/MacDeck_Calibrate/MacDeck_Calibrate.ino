@@ -4,7 +4,7 @@
 //   dial 1: move left / right          dial 2: move up / down
 //   key 1 / 6: grid wider / narrower, the left column stays put
 //   key 2 / 7: grid taller / shorter, the top row stays put
-//   key 3 / 8: squares bigger / smaller (from their centres)
+//   key 3 / 8: squares bigger / smaller (from their centers)
 //   key 4 / 9: squares taller / shorter only (the screen's pixels may not be exactly square)
 // Hold a key to repeat. The result is saved to /layout.bin by itself a second after the last change,
 // next to the real firmware's files, and printed over USB serial. Send a line to print it again, or
@@ -18,11 +18,11 @@
 
 struct Layout {
   uint16_t magic = 0x4C44;         // "DL"
-  uint16_t version = 2;            // version 1 stored the centre of the middle square instead of x0, y0
+  uint16_t version = 2;            // version 1 stored the center of the middle square instead of x0, y0
   // Starting numbers: SDButtonLayerPCB.step has 12.7 mm cutouts, 20.55 mm apart across and 20.00 mm
   // down, and the 5 inch 800x480 panel has 0.135 mm pixels. x0 and y0 come from the first fit.
-  int16_t x0 = 93, y0 = 91;        // centre of the top-left square (key 1)
-  int16_t spanX = 609, spanY = 296; // first to last column / row, centre to centre
+  int16_t x0 = 93, y0 = 91;        // center of the top-left square (key 1)
+  int16_t spanX = 609, spanY = 296; // first to last column / row, center to center
   int16_t w = 94, h = 94;          // one square
 };
 static Layout now_, drawn;
@@ -32,8 +32,8 @@ static uint32_t changedAt = 0;
 static const uint16_t WHITE = 0xFFFF, YELLOW = 0xFFE0, GREY = 0x9CF3, BLACK = 0;
 
 static int divRound(int a, int b) { return a >= 0 ? (a + b / 2) / b : -((-a + b / 2) / b); }
-static int centreX(const Layout &l, int k) { return l.x0 + divRound((k % COLS) * l.spanX, COLS - 1); }
-static int centreY(const Layout &l, int k) { return l.y0 + divRound((k / COLS) * l.spanY, ROWS - 1); }
+static int centerX(const Layout &l, int k) { return l.x0 + divRound((k % COLS) * l.spanX, COLS - 1); }
+static int centerY(const Layout &l, int k) { return l.y0 + divRound((k / COLS) * l.spanY, ROWS - 1); }
 
 static void fillClipped(int x, int y, int w, int h, uint16_t c) {
   int x1 = min(x + w, 800), y1 = min(y + h, 480);
@@ -43,7 +43,7 @@ static void fillClipped(int x, int y, int w, int h, uint16_t c) {
 }
 
 static void label(const Layout &l, int k, int dy, const char *s, uint16_t c) {
-  int x = centreX(l, k) - (int)strlen(s) * 4, y = centreY(l, k) + dy;
+  int x = centerX(l, k) - (int)strlen(s) * 4, y = centerY(l, k) + dy;
   if (x < 0 || y < 0 || x + (int)strlen(s) * 8 > 800 || y + 16 > 480) return;
   if (c == BLACK) fillClipped(x, y, strlen(s) * 8, 16, BLACK);
   else displayText(x, y, s, c);
@@ -53,7 +53,7 @@ static void label(const Layout &l, int k, int dy, const char *s, uint16_t c) {
 static void draw(const Layout &l, bool erase) {
   static const char *const TOP[10] = {"WIDER", "TALLER", "BIGGER", "SQ TALL", "RESET", "NARROW", "SHORTER", "SMALLER", "SQ SHORT", ""};
   for (int k = 0; k < KEYS; k++) {
-    int cx = centreX(l, k), cy = centreY(l, k), x = cx - l.w / 2, y = cy - l.h / 2;
+    int cx = centerX(l, k), cy = centerY(l, k), x = cx - l.w / 2, y = cy - l.h / 2;
     uint16_t c = erase ? BLACK : WHITE;
     fillClipped(x, y, l.w, 2, c);               // the outside edge of this line is the edge of the key
     fillClipped(x, y + l.h - 2, l.w, 2, c);

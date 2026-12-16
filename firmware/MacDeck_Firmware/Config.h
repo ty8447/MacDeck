@@ -3,7 +3,7 @@
 
 // Pins, keys, dials and screen are in Board.h. This file works out the rest.
 #include "Board.h"
-#define FW_VERSION "0.8.0"
+#define FW_VERSION "0.9.0"
 #define PROTOCOL_VERSION 1
 
 const int COLS = sizeof PIN_COLS, ROWS = sizeof PIN_ROWS, KEYS = COLS * ROWS, DIALS = BOARD_DIALS;
@@ -29,8 +29,8 @@ static_assert(DEFAULT_LAYOUT[0] >= DEFAULT_LAYOUT[4] / 2 && DEFAULT_LAYOUT[0] + 
 static_assert(DEFAULT_LAYOUT[1] >= DEFAULT_LAYOUT[5] / 2 && DEFAULT_LAYOUT[1] + DEFAULT_LAYOUT[3] + (DEFAULT_LAYOUT[5] + 1) / 2 <= SCREEN_H, "Board.h: the keys do not fit the height of the screen");
 struct Layout {
   uint16_t magic = 0x4C44, version = LAYOUT_VERSION;
-  int16_t x0 = DEFAULT_LAYOUT[0], y0 = DEFAULT_LAYOUT[1];         // centre of key 1
-  int16_t spanX = DEFAULT_LAYOUT[2], spanY = DEFAULT_LAYOUT[3]; // first to last column / row, centre to centre
+  int16_t x0 = DEFAULT_LAYOUT[0], y0 = DEFAULT_LAYOUT[1];         // center of key 1
+  int16_t spanX = DEFAULT_LAYOUT[2], spanY = DEFAULT_LAYOUT[3]; // first to last column / row, center to center
   int16_t w = DEFAULT_LAYOUT[4], h = DEFAULT_LAYOUT[5];         // one key
 };
 extern Layout layout;

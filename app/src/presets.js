@@ -5,6 +5,8 @@ const SITE = (name, icon, url, words, more) => [name, words || '', T(name, icon,
 const KEYS = (name, icon, mods, key, words, more) => [name, words || '', T(name, icon, hot(mods, key), more)];
 const WIN_OP = (name, icon, op, words, more) => [name, words || '', T(name, icon, { type: 'window', op }, more)];
 const SHOW = (live, title, more) => { const l = LIVE.find((x) => x[0] === live); return l && [l[1], l[3], L(live, title, more)]; };
+const IS_LINUX = !IS_WIN && !IS_MAC;
+const OSC = (name, icon, port, address, args, words, { up, ...more }) => [name, 'osc ' + words, T(name, icon, { type: 'osc', host: '', port, address, args, ...(up ? { release: up } : {}), step: 0 }, more)];
 const CS = TC | SHIFT, WINKEY = 8, MZ = IS_MAC ? 10 : ALT;   // Zoom: Cmd+Shift on a Mac, else Alt
 const FX = { amber: '#ffc93d', red: '#ff6b6b', green: '#3ddc84', blue: '#6db3ff', violet: '#b98cff', pink: '#ff8ac2', orange: '#ff9f55', teal: '#4ddbe0' };
 
@@ -38,7 +40,8 @@ const PRESETS = [
     KEYS('Meet mute', 'mic-off', TC, 'KeyD', 'google microphone'), KEYS('Meet camera', 'video-off', TC, 'KeyE', 'google webcam', { title: 'Meet cam' }),
   ]],
   ['Programs', FX.blue, [
-    ['Open a program or file', 'launch start app game exe', T('Open', 'rocket', web(''))], ['Close a program', 'quit exit', T('Close', 'square-x', { type: 'close_app', app: '', force: false })],
+    ['Open a program or file', 'launch start app game exe', T('Open', 'rocket', web(''))], ['Open a folder', 'directory files explorer finder', T('Folder', 'folder-open', web(''), { color: '#ffc95c' })],
+    ...(IS_LINUX ? [] : [['Downloads', IS_MAC ? '~/Downloads' : 'shell:Downloads', 'download'], ['Documents', IS_MAC ? '~/Documents' : 'shell:Personal', 'file-text'], ['Pictures', IS_MAC ? '~/Pictures' : 'shell:My Pictures', 'image']].map(([n, t, icon]) => [`${n} folder`, 'directory files', T(n, icon, web(t), { color: '#ffc95c' })])), ['Close a program', 'quit exit', T('Close', 'square-x', { type: 'close_app', app: '', force: false })],
     IS_WIN && ['File Explorer', 'folder files', T('Files', 'folder', web('explorer.exe'))], IS_WIN && ['Task Manager', 'processes performance', T('Tasks', 'activity', hot(CS, 'Escape'))], IS_WIN && ['Calculator', 'calc', T('Calc', 'calculator', web('calc.exe'))], IS_WIN && ['Notepad', 'notes text', T('Notes', 'notebook-pen', web('notepad.exe'))], IS_WIN && ['Windows settings', 'options', T('Settings', 'settings', web('ms-settings:'))], IS_WIN && ['Bluetooth settings', 'devices', T('Bluetooth', 'bluetooth', web('ms-settings:bluetooth'))], IS_WIN && ['Sound settings', 'devices volume', T('Sound', 'sliders-horizontal', web('ms-settings:sound'))], IS_WIN && ['Display settings', 'screen monitor', T('Display', 'monitor-cog', web('ms-settings:display'))],
     IS_WIN && ['Paint', 'draw picture', T('Paint', 'palette', web('mspaint.exe'))], IS_WIN && ['Terminal', 'command line powershell', T('Terminal', 'terminal', web('wt.exe'))],
     IS_MAC && ['Finder', 'files folder', T('Finder', 'folder', web('/System/Library/CoreServices/Finder.app'))], IS_MAC && ['Calculator', 'calc', T('Calc', 'calculator', web('/System/Applications/Calculator.app'))], IS_MAC && ['Notes', 'text', T('Notes', 'notebook-pen', web('/System/Applications/Notes.app'))], IS_MAC && ['System Settings', 'options', T('Settings', 'settings', web('/System/Applications/System Settings.app'))], IS_MAC && ['Activity Monitor', 'processes', T('Activity', 'activity', web('/System/Applications/Utilities/Activity Monitor.app'))], IS_MAC && ['Terminal', 'command line', T('Terminal', 'terminal', web('/System/Applications/Utilities/Terminal.app'))],
@@ -57,7 +60,7 @@ const PRESETS = [
   ]],
   ['Browser', FX.teal, [
     ['Back', 'browser page', T('Back', 'arrow-left', IS_MAC ? hot(8, 'BracketLeft') : hot(ALT, 'ArrowLeft'))], ['Forward', 'browser page', T('Forward', 'arrow-right', IS_MAC ? hot(8, 'BracketRight') : hot(ALT, 'ArrowRight'))], KEYS('Reload', 'refresh-cw', TC, 'KeyR', 'refresh'), KEYS('New tab', 'plus', TC, 'KeyT'), KEYS('Close tab', 'x', TC, 'KeyW'), KEYS('Reopen tab', 'rotate-ccw', CS, 'KeyT', '', { title: 'Reopen' }), KEYS('Next tab', 'chevron-right', 1, 'Tab'), KEYS('Previous tab', 'chevron-left', 1 | SHIFT, 'Tab', '', { title: 'Prev tab' }),
-    KEYS('Private window', 'hat-glasses', CS, 'KeyN', 'incognito', { title: 'Private' }), KEYS('Bookmark', 'star', TC, 'KeyD', 'favourite'), KEYS('Bigger', 'zoom-in', TC, 'Equal', 'zoom'), KEYS('Smaller', 'zoom-out', TC, 'Minus', 'zoom'), ['Full screen', '', T('Full', 'maximize', IS_MAC ? hot(9, 'KeyF') : hot(0, 'F11'))], KEYS('Address bar', 'text-cursor-input', TC, 'KeyL', 'url', { title: 'Address' }), KEYS('Page top', 'arrow-up-to-line', IS_MAC ? 8 : 0, IS_MAC ? 'ArrowUp' : 'Home', 'scroll', { title: 'Top' }),
+    KEYS('Private window', 'hat-glasses', CS, 'KeyN', 'incognito', { title: 'Private' }), KEYS('Bookmark', 'star', TC, 'KeyD', 'favorite'), KEYS('Bigger', 'zoom-in', TC, 'Equal', 'zoom'), KEYS('Smaller', 'zoom-out', TC, 'Minus', 'zoom'), ['Full screen', '', T('Full', 'maximize', IS_MAC ? hot(9, 'KeyF') : hot(0, 'F11'))], KEYS('Address bar', 'text-cursor-input', TC, 'KeyL', 'url', { title: 'Address' }), KEYS('Page top', 'arrow-up-to-line', IS_MAC ? 8 : 0, IS_MAC ? 'ArrowUp' : 'Home', 'scroll', { title: 'Top' }),
   ]],
   ['Windows and computer', FX.orange, [
     WIN_OP('Lock the computer', 'lock', 'lock', '', { title: 'Lock' }), WIN_OP('Sleep', 'moon', 'sleep', 'standby'), WIN_OP('Shut down', 'power', 'shutdown', 'off', { color: FX.red }), WIN_OP('Restart', 'rotate-cw', 'restart', 'reboot'), WIN_OP('Screenshot', 'crop', 'screenshot', 'snip capture'), WIN_OP('Show the desktop', 'monitor', 'desktop', '', { title: 'Desktop' }), WIN_OP('All windows', 'layout-grid', 'overview', 'task view', { title: 'Windows' }), WIN_OP('Last window', 'arrow-left-right', 'switch', 'alt tab', { title: 'Switch' }),
@@ -66,15 +69,37 @@ const PRESETS = [
   ]],
   ['Time', FX.amber, [
     ['Focus timer', 'pomodoro work break', FOCUS_KEY], ['Stopwatch', 'lap time', T('', '', { type: 'stopwatch' }, { hold: { type: 'reset' } })],
-    ...[[1, 'egg'], [3, 'tea'], [5, ''], [10, ''], [15, ''], [30, 'half hour'], [60, 'hour']].map(([m, w]) => [`Timer, ${m} min`, 'countdown ' + w, T(`${m} min`, '', { type: 'timer', seconds: m * 60 }, { hold: { type: 'reset' } })]),
+    ['Timer', 'countdown alarm egg tea minutes', T('', '', { type: 'timer', seconds: 600 })],
   ]],
   ['Gaming', FX.pink, [
     IS_WIN && KEYS('Save a clip', 'clapperboard', WINKEY | ALT, 'KeyG', 'xbox game bar record', { title: 'Clip' }), IS_WIN && KEYS('Record the game', 'circle-dot', WINKEY | ALT, 'KeyR', 'xbox game bar', { title: 'Record' }), IS_WIN && KEYS('Game Bar', 'gamepad-2', WINKEY, 'KeyG', 'xbox'), IS_WIN && KEYS('HDR on or off', 'sun', WINKEY | ALT, 'KeyB', 'display', { title: 'HDR' }),
     ['Push to talk', 'voice hold key', T('Talk', 'mic', { type: 'hotkey', mods: 0, keys: [] })], ['Roll the dice', 'random chance', T('Dice', 'dices', { type: 'random', steps: [1, 2, 3, 4, 5, 6].map((n) => ({ type: 'text', text: String(n) })) })], KEYS('Quick save', 'save', 0, 'F5'), KEYS('Quick load', 'folder-open', 0, 'F9'),
   ]],
-  ['Video and pictures', FX.violet, [
+  ['Video editing', FX.pink, [
     KEYS('Play the timeline', 'play', 0, 'Space', 'premiere resolve', { title: 'Play' }), KEYS('Cut here', 'scissors', TC, 'KeyK', 'premiere split'), KEYS('Mark in', 'log-in', 0, 'KeyI', 'premiere resolve'), KEYS('Mark out', 'log-out', 0, 'KeyO', 'premiere resolve'), KEYS('Marker', 'map-pin', 0, 'KeyM', 'premiere resolve'), KEYS('Export video', 'share', TC, 'KeyM', 'premiere', { title: 'Export' }),
-    KEYS('Brush', 'brush', 0, 'KeyB', 'photoshop paint'), KEYS('Eraser', 'eraser', 0, 'KeyE', 'photoshop'), KEYS('Move tool', 'move', 0, 'KeyV', 'photoshop', { title: 'Move' }), KEYS('Pick a colour', 'pipette', 0, 'KeyI', 'photoshop eyedropper', { title: 'Colour' }), KEYS('Brush bigger', 'circle-plus', 0, 'BracketRight', 'photoshop size', { title: 'Bigger' }), KEYS('Brush smaller', 'circle-minus', 0, 'BracketLeft', 'photoshop size', { title: 'Smaller' }), KEYS('Free transform', 'scaling', TC, 'KeyT', 'photoshop resize', { title: 'Transform' }), KEYS('New layer', 'layers-plus', CS, 'KeyN', 'photoshop', { title: 'Layer' }),
+  ]],
+  ['Music production', FX.violet, [
+    ...[[94, 'play', 'start'], [93, 'square', ''], [95, 'circle-dot', 'arm'], [91, 'rewind', 'back'], [92, 'fast-forward', ''], [86, 'repeat', 'cycle'], [89, 'timer', 'click'], [84, 'map-pin', 'cue'], [48, 'chevron-left', 'channel'], [49, 'chevron-right', 'channel'], [46, 'chevrons-left', 'bank'], [47, 'chevrons-right', 'bank'], [80, 'save', ''], [81, 'undo-2', ''],
+      [16, 'volume-x', ''], [8, 'headphones', ''], [0, 'mic', 'record'], [24, 'mouse-pointer-click', '']].map(([n, icon, w]) => {
+      const name = MACKIE.find((m) => m[0] === n)[1];
+      return [`${name} (MIDI)`, `ableton live fl studio logic cubase reaper premiere audition mackie daw ${w}`, T(name.replace('Fast forward', 'Forward').replace(/(Previous|Next) 8 tracks/, '$1 8').replace(/(Previous|Next) track/, '$1'), icon, mackie(n), { ...(n === 95 ? { color: FX.red } : {}), ...([94, 95, 86, 89, 16, 8, 0].includes(n) ? { on: name.replace(/ track.*/, ''), onBg: n === 95 || n === 0 || n === 16 ? '#b3261e' : '#14603c' } : {}) })];
+    }),
+    ['MIDI note', 'drum pad sample clip launch ableton fl studio', T('Pad', 'drum', { type: 'midi', port: '', kind: 'note', channel: 1, number: 60, value: 127, step: 0 })], ['MIDI switch', 'control cc effect learn toggle', T('Effect', 'audio-waveform', { type: 'midi', port: '', kind: 'control', channel: 1, number: 20, value: 127, mode: 'toggle', step: 0 }, { on: 'Effect' })], ['MIDI program', 'sound patch change', T('Sound', 'keyboard-music', { type: 'midi', port: '', kind: 'program', channel: 1, number: 0, value: 0, step: 0 })],
+    KEYS('FL Studio pattern or song', 'list-music', 0, 'KeyL', 'mode', { title: 'Pat/Song' }), KEYS('FL Studio playlist', 'layout-list', 0, 'F5', '', { title: 'Playlist' }), KEYS('FL Studio piano roll', 'piano', 0, 'F7', '', { title: 'Piano roll' }), KEYS('FL Studio mixer', 'sliders-vertical', 0, 'F9', '', { title: 'Mixer' }),
+    KEYS('Ableton session or arrangement', 'arrow-left-right', 0, 'Tab', 'live view', { title: 'View' }), KEYS('Ableton new MIDI track', 'plus', CS, 'KeyT', 'live', { title: 'MIDI track' }), KEYS('Ableton new audio track', 'plus', TC, 'KeyT', 'live', { title: 'Audio track' }), KEYS('Ableton export', 'share', CS, 'KeyR', 'live render', { title: 'Export' }),
+  ]],
+  ['Lighting and shows', FX.amber, [
+    ['OSC message', 'light console show network', T('OSC', 'radio-tower', { type: 'osc', host: '', port: 8000, address: '', args: '', step: 0 })],
+    OSC('Eos: Go', 'play', 8000, '/eos/key/go_0', '1.0', 'etc ion element next cue', { title: 'Go', color: FX.green, up: '0.0' }), OSC('Eos: Stop / Back', 'square', 8000, '/eos/key/stop', '1.0', 'etc ion element', { title: 'Stop', color: FX.red, up: '0.0' }), OSC('Eos: a cue', 'lightbulb', 8000, '/eos/cue/1/1/fire', '', 'etc ion element list', { title: 'Cue 1' }), OSC('Eos: a macro', 'list-checks', 8000, '/eos/macro/1/fire', '', 'etc ion element', { title: 'Macro 1' }),
+    OSC('grandMA3: Go', 'play', 8000, '/cmd', '"Go+ Sequence 1"', 'ma lighting cue', { title: 'Go', color: FX.green }), OSC('grandMA3: Back', 'skip-back', 8000, '/cmd', '"Go- Sequence 1"', 'ma lighting cue', { title: 'Go back' }), OSC('grandMA3: Off', 'lightbulb-off', 8000, '/cmd', '"Off Sequence 1"', 'ma lighting release', { title: 'Off', color: FX.red }), OSC('grandMA3: a command', 'terminal', 8000, '/cmd', '"Go+ Macro 1"', 'ma lighting macro', { title: 'Command' }),
+    OSC('QLab: Go', 'play', 53000, '/go', '', 'sound show cue', { title: 'Go', color: FX.green }), OSC('QLab: Panic', 'octagon-x', 53000, '/panic', '', 'sound show stop all', { title: 'Panic', color: FX.red }), OSC('QLab: Pause', 'pause', 53000, '/pause', '', 'sound show', { title: 'Pause' }), OSC('QLab: Resume', 'step-forward', 53000, '/resume', '', 'sound show', { title: 'Resume' }), OSC('QLab: next cue', 'chevron-down', 53000, '/playhead/next', '', 'sound show', { title: 'Next' }), OSC('QLab: previous cue', 'chevron-up', 53000, '/playhead/previous', '', 'sound show', { title: 'Previous' }), OSC('QLab: start a cue', 'circle-play', 53000, '/cue/1/start', '', 'sound show', { title: 'Cue 1' }),
+    OSC('Resolume: a column', 'columns-3', 7000, '/composition/columns/1/connect', '1', 'video vj', { title: 'Column 1' }), OSC('REAPER: Play', 'play', 8000, '/play', '1.0', 'daw', { title: 'Play' }), OSC('REAPER: Stop', 'square', 8000, '/stop', '1.0', 'daw', { title: 'Stop' }), OSC('REAPER: Record', 'circle-dot', 8000, '/record', '1.0', 'daw', { title: 'Record', color: FX.red }),
+  ]],
+  ['Adobe', FX.blue, [
+    KEYS('Photoshop: brush', 'brush', 0, 'KeyB', 'paint', { title: 'Brush' }), KEYS('Photoshop: eraser', 'eraser', 0, 'KeyE', '', { title: 'Eraser' }), KEYS('Photoshop: move', 'move', 0, 'KeyV', 'tool', { title: 'Move' }), KEYS('Photoshop: pick a color', 'pipette', 0, 'KeyI', 'eyedropper', { title: 'Color' }), KEYS('Photoshop: brush bigger', 'circle-plus', 0, 'BracketRight', 'size', { title: 'Bigger' }), KEYS('Photoshop: brush smaller', 'circle-minus', 0, 'BracketLeft', 'size', { title: 'Smaller' }), KEYS('Photoshop: free transform', 'scaling', TC, 'KeyT', 'resize', { title: 'Transform' }), KEYS('Photoshop: new layer', 'layers-plus', CS, 'KeyN', '', { title: 'Layer' }), KEYS('Photoshop: deselect', 'square-dashed', TC, 'KeyD', 'selection', { title: 'Deselect' }), KEYS('Photoshop: invert', 'contrast', TC, 'KeyI', 'negative', { title: 'Invert' }),
+    KEYS('Premiere: cut here', 'scissors', TC, 'KeyK', 'split razor', { title: 'Cut' }), KEYS('Premiere: mark in', 'log-in', 0, 'KeyI', '', { title: 'In' }), KEYS('Premiere: mark out', 'log-out', 0, 'KeyO', '', { title: 'Out' }), KEYS('Premiere: marker', 'map-pin', 0, 'KeyM', '', { title: 'Marker' }), KEYS('Premiere: ripple delete', 'trash', SHIFT, 'Delete', 'remove gap', { title: 'Ripple' }), KEYS('Premiere: export', 'share', TC, 'KeyM', 'render', { title: 'Export' }),
+    KEYS('After Effects: preview', 'play', 0, 'Space', 'play', { title: 'Preview' }), KEYS('After Effects: position', 'move', 0, 'KeyP', 'property', { title: 'Position' }), KEYS('After Effects: scale', 'scaling', 0, 'KeyS', 'property', { title: 'Scale' }), KEYS('After Effects: rotation', 'rotate-cw', 0, 'KeyR', 'property', { title: 'Rotation' }), KEYS('After Effects: opacity', 'blend', 0, 'KeyT', 'property', { title: 'Opacity' }), KEYS('After Effects: key frames', 'diamond', 0, 'KeyU', 'show', { title: 'Keys' }), KEYS('After Effects: easy ease', 'spline', 0, 'F9', 'key frames', { title: 'Ease' }),
+    KEYS('Illustrator: pen', 'pen-tool', 0, 'KeyP', 'draw', { title: 'Pen' }), KEYS('Illustrator: select', 'mouse-pointer', 0, 'KeyV', '', { title: 'Select' }), KEYS('Illustrator: group', 'group', TC, 'KeyG', '', { title: 'Group' }), KEYS('Lightroom: develop', 'sliders-horizontal', 0, 'KeyD', 'edit photo', { title: 'Develop' }), KEYS('Lightroom: library', 'layout-grid', 0, 'KeyG', 'grid', { title: 'Grid' }), KEYS('Lightroom: pick', 'flag', 0, 'KeyP', 'flag photo', { title: 'Pick' }), KEYS('Lightroom: reject', 'flag-off', 0, 'KeyX', 'photo', { title: 'Reject', color: FX.red }), KEYS('Audition: record', 'circle-dot', SHIFT, 'Space', 'sound', { title: 'Record', color: FX.red }),
   ]],
   ['Programming', FX.green, [
     KEYS('Run', 'play', 0, 'F5', 'debug start'), KEYS('Stop running', 'square', SHIFT, 'F5', 'debug', { title: 'Stop' }), KEYS('Breakpoint', 'circle-dot', 0, 'F9', 'debug', { title: 'Break' }), KEYS('Step over', 'step-forward', 0, 'F10', 'debug'), KEYS('Step into', 'corner-right-down', 0, 'F11', 'debug'), KEYS('Go to definition', 'locate', 0, 'F12', 'code', { title: 'Define' }), KEYS('Commands', 'square-terminal', CS, 'KeyP', 'vs code palette'), KEYS('Comment', 'message-square-code', TC, 'Slash', 'code'), KEYS('Rename', 'pencil', 0, 'F2', 'code'), KEYS('Find in files', 'file-search', CS, 'KeyF', 'search code', { title: 'Search' }),
@@ -83,10 +108,10 @@ const PRESETS = [
     ['Several steps', 'multi action macro sequence', T('Steps', 'list-checks', { type: 'multi', steps: [] })], ['Switch between two actions', 'alternate toggle', T('Switch', 'repeat', { type: 'cycle', steps: [NONE, NONE] })], ['A random action', 'chance', T('Random', 'shuffle', { type: 'random', steps: [NONE, NONE] })],
   ]],
   ['Mac Deck', FX.blue, [
-    ['Go to a page', 'folder open', T('Page', 'folder', { type: 'page', target: '' })], ['Next page', '', T('Next', 'chevron-right', { type: 'page', target: 'next' })], ['Previous page', '', T('Previous', 'chevron-left', { type: 'page', target: 'prev' })], ['Page before', 'back return', T('Back', 'corner-up-left', { type: 'page', target: 'back' })], ['First page', 'home', T('Home', 'house', { type: 'page', target: 'home' })],
+    { name: 'New folder of buttons', words: 'folder page group sub', t: T('Folder', 'folder', NONE, { color: '#ffc95c' }), run: (i) => makeFolder(i) }, ['Go to a page', 'folder open', T('Page', 'folder', { type: 'page', target: '' })], ['Next page', '', T('Next', 'chevron-right', { type: 'page', target: 'next' })], ['Previous page', '', T('Previous', 'chevron-left', { type: 'page', target: 'prev' })], ['Page before', 'back return', T('Back', 'corner-up-left', { type: 'page', target: 'back' })], ['First page', 'home', T('Home', 'house', { type: 'page', target: 'home' })],
     ['Deck brighter', 'brightness light', T('Brighter', 'sun', { type: 'deck', op: 'brighter', level: 10 }, { more: { repeat: true } })], ['Deck dimmer', 'brightness dark', T('Dimmer', 'sun-dim', { type: 'deck', op: 'dimmer', level: 10 }, { more: { repeat: true } })], ['Deck off', 'sleep screen dark', T('Deck off', 'moon-star', { type: 'deck', op: 'sleep', level: 0 })],
   ]],
-].map(([group, color, list]) => ({ group, color, list: list.filter(Boolean).map(([name, words, t]) => ({ id: `${group}/${name}`, name, words, group, t: { ...(color ? { color } : {}), ...t } })) }));
+].map(([group, color, list]) => ({ group, color, list: list.filter(Boolean).map((x) => (Array.isArray(x) ? { name: x[0], words: x[1], t: x[2] } : x)).map((x) => ({ ...x, id: `${group}/${x.name}`, group, t: { ...(color ? { color } : {}), ...x.t } })) }));
 const ALL_PRESETS = PRESETS.flatMap((g) => g.list);
 
 // Whether a key is still as its premade button was. Filling in what that left open does not make it a custom one.
@@ -95,14 +120,15 @@ function isPreset(key, p) {
   const same = (x, y) => Object.keys(y).every((f) => {
     if (f === 'name' && x.type === 'obs') return true;
     if (y[f] === '' || (Array.isArray(y[f]) && !y[f].length) || (f === 'mods' && !(y.keys || [0]).length)) return true;
-    if (f === 'steps') return true;
+    if (f === 'steps' || (f === 'host' && y.type === 'osc') || (f === 'port' && y.type === 'osc') || (f === 'seconds' && y.type === 'timer')) return true;
     return canon(x[f]) === canon(y[f]);
   });
   const icon = key.design && key.design.layers.length === 1 ? key.design.layers[0].icon : key.icon || '', color = key.design ? (key.design.layers[0] || {}).color : key.icon_color;
-  return a.type === b.type && same(a, b) && key.title === (t.title || '') && icon === (t.icon || '') && (!icon || color === (t.color || '#ffffff')) && (!key.image || !!icon) && (key.live || '') === (t.live || '')
-    && key.bg === (t.bg || '#000000') && key.title_size === 26 && key.title_color === '#ffffff' && !key.title_font && !key.title_style && (key.design ? key.design.layers[0].fx || '' : '') === (t.fx || '');
+  return a.type === b.type && same(a, b) && [t.title || '', tr(t.title || '')].includes(key.title) && icon === (t.icon || '') && (!icon || color === (t.color || '#ffffff')) && (!key.image || !!icon) && (key.live || '') === (t.live || '')
+    && key.bg === (t.bg || '#000000') && key.title_size === 26 && key.title_color === '#ffffff' && !key.title_font && !key.title_style && (key.design ? (movesOf(key.design.layers[0])[0] || {}).fx || '' : '') === (t.fx || '');
 }
 async function usePreset(i, p) {
+  if (p.run) { if (!held || canon(held.before) !== canon(page().keys[i])) cancelEdit(); return p.run(i); }
   const was = page().keys[i], key = p.key ? clone(p.key) : await keyFrom(p.t);
   delete key.pinned;
   if (p.id) key.made_from = p.id;
@@ -170,7 +196,7 @@ async function choosePreset(i) {
     list.replaceChildren();
     list.scrollTop = 0;
     if (text) {
-      const hits = search(text, [...mine(), ...ALL_PRESETS], (p) => [p.name, `${p.words} ${p.group} ${(p.t && p.t.title) || ''}`]);
+      const hits = search(text, [...mine(), ...ALL_PRESETS], (p) => [tr(p.name), `${p.name} ${p.words} ${p.group} ${tr(p.group)} ${(p.t && p.t.title) || ''}`]);
       list.append(...hits.slice(0, 80).map(tile));
       if (!hits.length) list.append(el('p', 'hint wide', 'Nothing fits. Start from a blank button, and choose what it does under "When pressed".'));
       return;
@@ -227,8 +253,8 @@ function spreadStyle(i) {
   const from = clone(page().keys[i]), [card, close] = dialog('ask'), foot = el('div', 'foot'), no = el('button', 'ghost', 'Cancel'), ok = el('button', '', 'Use it');
   const want = { bg: true, title: true, icon: true }, color = from.icon ? from.icon_color : simpleDesign(from.design) ? from.design.layers[0].color : '';
   let all = false;
-  card.append(el('h1', '', `Use the style of key ${keyNo(i)}`), check('Background colour', true, (v) => { want.bg = v; }), check('Title: font, size, colour and place', true, (v) => { want.title = v; }));
-  if (color) card.append(check('Colour of the icons', true, (v) => { want.icon = v; }));
+  card.append(el('h1', '', `Use the style of key ${keyNo(i)}`), check('Background color', true, (v) => { want.bg = v; }), check('Title: font, size, color and place', true, (v) => { want.title = v; }));
+  if (color) card.append(check('Color of the icons', true, (v) => { want.icon = v; }));
   card.append(el('label', '', 'On'), seg([[false, 'All keys of this page'], [true, 'All pages of this profile']], false, (v) => { all = v; }));
   no.onclick = close;
   ok.onclick = async () => {

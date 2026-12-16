@@ -119,6 +119,7 @@ function wants(a) {
   switch (a.type) {
     case 'open': return blankText(a.target) ? ['program, file or link'] : [];
     case 'web': return blankText(a.url) ? ['web address'] : [];
+    case 'osc': return blankText(a.address) ? ['OSC address'] : [];
     case 'text': return a.text ? [] : ['text'];
     case 'hotkey': return a.keys.length || a.mods ? [] : ['shortcut'];
     case 'command': return blankText(a.command) ? ['command'] : [];

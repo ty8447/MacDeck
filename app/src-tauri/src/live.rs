@@ -498,18 +498,18 @@ fn join_link(text: &str) -> Option<String> {
 }
 
 fn meeting_reading(m: Option<Meeting>, now: Time) -> Reading {
-    let Some(m) = m else { return Reading { label: "Meetings".into(), text: "Free".into(), ..Default::default() } };
+    let Some(m) = m else { return Reading { label: crate::lang::tr("Meetings"), text: crate::lang::tr("Free"), ..Default::default() } };
     let mins = -(now - m.start).num_seconds().div_euclid(60);
     let at = m.start.format("%H:%M");
     let (text, warn) = match mins {
-        ..=0 => ("Now".to_string(), 2),
+        ..=0 => (crate::lang::tr("Now"), 2),
         1..=2 => (format!("{mins} min"), 2),
         3..=10 => (format!("{mins} min"), 1),
         11..=60 => (format!("{mins} min"), 0),
         _ if m.start.date_naive() == now.date_naive() => (at.to_string(), 0),
-        _ => (m.start.format("%a\n%H:%M").to_string(), 0),
+        _ => (m.start.format_localized("%a\n%H:%M", crate::lang::locale()).to_string(), 0),
     };
-    Reading { label: if m.title.is_empty() { "Meeting".into() } else { m.title }, text, below: if mins <= 60 && !m.link.is_empty() { "press to join".into() } else { String::new() }, warn, link: m.link, ..Default::default() }
+    Reading { label: if m.title.is_empty() { crate::lang::tr("Meeting") } else { m.title }, text, below: if mins <= 60 && !m.link.is_empty() { crate::lang::tr("press to join") } else { String::new() }, warn, link: m.link, ..Default::default() }
 }
 
 #[cfg(test)]

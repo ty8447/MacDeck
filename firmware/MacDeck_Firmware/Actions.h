@@ -2,8 +2,9 @@
 #include "Config.h"
 
 // Action blob: type, then data (see PROTOCOL.md).
-enum ActionType : uint8_t { ACT_NONE = 0, ACT_KEYS = 1, ACT_MEDIA = 2, ACT_TEXT = 3 };
+enum ActionType : uint8_t { ACT_NONE = 0, ACT_KEYS = 1, ACT_MEDIA = 2, ACT_TEXT = 3, ACT_MIDI = 4 };
 enum ActionPhase : uint8_t { PHASE_RELEASE = 0, PHASE_PRESS = 1, PHASE_TAP = 2 };
 
 void actionsBegin();
+bool midiRead(uint8_t m[3]);   // a note or control that a program sent to the deck
 void actionRun(const uint8_t *action, size_t len, ActionPhase phase);

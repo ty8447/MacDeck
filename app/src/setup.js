@@ -184,7 +184,7 @@ const DRAW = {
       b.append(el('p', '', 'Plug your deck into this computer with its USB cable. It is found by itself, no driver needed.'), el('div', 'wait', 'Looking for your deck…'));
       return next('Continue', false);
     }
-    b.append(el('p', '', `Your deck is connected. The next steps take about two minutes: they check the screen, every key${size().dials ? ' and ' + bothDials() : ''}, then help you make your first key.`));
+    b.append(el('p', '', `Your deck is connected. The next steps take about two minutes: they check the screen, every key and dial, then help you make your first key.`));
     const c = status.caps || {};
     const t = el('dl', 'facts');
     const row = (k, v) => t.append(el('dt', '', k), el('dd', '', v));
@@ -193,7 +193,7 @@ const DRAW = {
     row('Firmware', status.info.firmware);
     row('Keys', `${size().cols} x ${size().rows}`);
     if (size().dials) row('Dials', `${size().dials}` + (c.dial_buttons === 'yes' ? ', with push buttons' : c.dial_buttons === 'optional' ? ', push buttons if fitted' : ''));
-    row('Storage', (status.info.storage_total / 1048576).toFixed(0) + ' MB for pictures');
+    row('Storage', `${(status.info.storage_total / 1048576).toFixed(0)} MB for pictures`);
     if ((c.links || []).length > 1) row('Can also use', c.links.slice(1).map((l) => LINKS[l] || l).join(', '));
     b.append(t);
     next('Start');
@@ -201,7 +201,7 @@ const DRAW = {
 
   screen(b, foot, next) {
     b.append(el('h1', '', 'Check the screen'));
-    b.append(el('p', '', 'Look at your deck. Each column has one colour, from left to right, and each square should fill its key with no dark edge.'));
+    b.append(el('p', '', 'Look at your deck. Each column has one color, from left to right, and each square should fill its key with no dark edge.'));
     const row = miniGrid();
     for (const k of allKeys()) { const d = el('div', 'mk'); d.style.background = COLUMNS[k % size().cols][0]; row.append(d); }
     b.append(row);
@@ -243,7 +243,7 @@ const DRAW = {
 
   dials(b, foot, next) {
     const i = guide.dials.findIndex((d) => !dialDone(d));
-    b.append(el('h1', '', i < 0 ? `${bothDials().replace(/^./, (x) => x.toUpperCase())} work${size().dials === 1 ? 's' : ''}` : `Turn dial ${i + 1} to the ${guide.dials[i].right < 2 ? 'right' : 'left'}`));
+    b.append(el('h1', '', i < 0 ? size().dials === 2 ? 'Both dials work' : size().dials === 1 ? 'The dial works' : 'The dials work' : `Turn dial ${i + 1} to the ${guide.dials[i].right < 2 ? 'right' : 'left'}`));
     b.append(el('p', '', 'A few clicks are enough. If a dial counts the wrong way round, it is corrected here.'));
     const row = el('div', 'bigdials');
     guide.dials.forEach((d, n) => {

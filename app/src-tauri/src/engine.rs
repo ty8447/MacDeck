@@ -33,7 +33,7 @@ pub enum Cmd {
     Run(Action, Origin),
     /// A different program came to the front (exe name).
     Foreground(String),
-    /// The setup guide: keys and dials only report, and the guide colours the keys.
+    /// The setup guide: keys and dials only report, and the guide colors the keys.
     Test(bool),
     TestFill(Vec<u8>, u16),
     DialSetup { invert: u8, buttons: bool },
@@ -208,6 +208,7 @@ impl Manifest {
 pub fn start(app: AppHandle, paths: Paths) -> Engine {
     let paths = Arc::new(paths);
     let config = config::load(&paths);
+    crate::lang::choose(&config.language);
     let page_id = config.pages[0].id.clone();
     let shared = Arc::new(Mutex::new(Shared { config, pairs: wifi::load(&paths.wifi), connections: HashMap::new(), decks: vec![Status::default()], selected: 0, pictures: HashMap::new() }));
     let (tx, rx) = channel::<Cmd>();
@@ -259,6 +260,12 @@ pub fn start(app: AppHandle, paths: Paths) -> Engine {
         cycles: HashMap::new(),
         sounds: HashMap::new(),
         dial_at: HashMap::new(),
+        ports: Default::default(),
+        midi_now: HashMap::new(),
+        osc_now: HashMap::new(),
+        osc_tx: None,
+        osc_held: HashMap::new(),
+        midi_held: HashMap::new(),
         touched: Instant::now(),
     };
     std::thread::Builder::new().name("deck-engine".into()).spawn(move || state.run()).expect("thread");
@@ -404,7 +411,7 @@ struct Deck {
     masks: HashMap<u8, u64>,
     /// Key -> what its live text was drawn from.
     live_sent: HashMap<u8, String>,
-    /// Keys have the colour of an album now.
+    /// Keys have the color of an album now.
     tinted: bool,
     /// A flash is on the screen. When it ends the deck draws the key from storage, without live text.
     flash_until: Option<Instant>,
@@ -486,7 +493,7 @@ struct State {
     playing: Option<bool>,
     media: system::Media,
     cover_no: u32,
-    /// The colour of the album cover.
+    /// The color of the album cover.
     accent: String,
     hub: Hub,
     readings: HashMap<Want, Reading>,
@@ -517,6 +524,15 @@ struct State {
     sounds: HashMap<String, Vec<Arc<AtomicBool>>>,
     /// Which of its functions a dial has now.
     dial_at: HashMap<(String, u8), usize>,
+
+    ports: crate::music::Ports,
+    /// Notes and controls by port, as last heard from a program or set here.
+    midi_now: HashMap<(String, (bool, u8, u8)), u8>,
+    /// Where OSC values that a key or dial moves are now.
+    osc_now: HashMap<(String, u16, String), f32>,
+    osc_tx: Option<Sender<(String, u16, Vec<u8>, Origin)>>,
+    osc_held: HashMap<u32, Action>,
+    midi_held: HashMap<u32, Action>,
 
     /// When a key or dial was last used.
     touched: Instant,
@@ -633,6 +649,10 @@ pub fn deck_blob(a: &Action) -> Option<Vec<u8>> {
             v.extend(text.bytes().chain(enter.then_some(b'\n')).filter(|b| b.is_ascii() && *b != 0).take(62));
             Some(v)
         }
+        Action::Midi { port, kind, channel, number, value, mode, step } if port.is_empty() && !matches!(mode.as_str(), "toggle" | "step") => {
+            let (down, up) = crate::music::midi(kind, mode, *channel, *number, *value, *step);
+            Some(crate::music::midi_blob(&down, &up))
+        }
         _ => None,
     }
 }
@@ -711,6 +731,7 @@ impl State {
             Cmd::Connected(..) | Cmd::ConfigChanged if busy => self.later.push_back(cmd),
             Cmd::Connected(n, link) => self.connect(n, link),
             Cmd::ConfigChanged => {
+                crate::lang::choose(&self.config().language);
                 self.bases.clear();
                 self.each_deck(|s| s.handle_here(Cmd::ConfigChanged, false));
                 self.follow();
@@ -877,6 +898,11 @@ impl State {
             Cmd::Dev(_, Event::Key { key, down }) => self.on_key(key, down),
             Cmd::Dev(_, Event::Dial { dial, clicks }) => self.on_dial(dial, clicks),
             Cmd::Dev(_, Event::DialPress { dial, down }) => self.on_dial_press(dial, down),
+            Cmd::Dev(_, Event::Midi(m)) => {
+                if let Some((what, v)) = crate::music::midi_value(&m) {
+                    self.midi_now.insert((String::new(), what), v);
+                }
+            }
             Cmd::ShowPage(p) => self.go(p, true),
             Cmd::Run(a, o) => self.tap(&a, &o),
             Cmd::Failed(e, o) => self.fail(e, &o),
@@ -1057,7 +1083,7 @@ impl State {
         self.flash(origin, RED, 700);
     }
 
-    /// A coloured frame around a key, if it is on the screen.
+    /// A colored frame around a key, if it is on the screen.
     fn flash(&mut self, origin: &Origin, color: u16, ms: u16) {
         self.each_deck(|s| s.flash_here(origin, color, ms));
     }
@@ -1154,6 +1180,10 @@ impl State {
                 "all" => self.all_decks().all(|d| d.link.is_none() || d.page_id == *target),
                 id => self.all_decks().any(|d| d.id() == Some(id) && d.page_id == *target),
             }),
+            Action::Midi { port, mode, .. } => {
+                let v = self.midi_now.get(&(port.clone(), crate::music::midi_of(a)?)).map(|v| *v > 0);
+                v.or((mode == "toggle").then_some(false))
+            }
             Action::Plugin { .. } => Some(self.host.state(&(self.d.page_id.clone(), k)) > 0),
             Action::Multi { steps } => steps.iter().find_map(|s| self.known_state(&s.action, k)),
             Action::Cycle { .. } => Some(self.cycles.get(&self.at(k)).is_some_and(|i| *i > 0)),
@@ -1299,8 +1329,8 @@ impl State {
         Some(match key.live.as_str() {
             "time24" => now.format("%H:%M").to_string(),
             "time12" => now.format("%-I:%M\n%p").to_string(),
-            "date" => now.format("%a\n%-d %b").to_string(),
-            "volume" if self.audio.muted => "Muted".into(),
+            "date" => now.format_localized("%a\n%-d %b", crate::lang::locale()).to_string(),
+            "volume" if self.audio.muted => crate::lang::tr("Muted"),
             "volume" => format!("{}%", self.audio.volume),
             "dial1" | "dial2" | "dial3" | "dial4" => {
                 let d = key.live.as_bytes()[4] - b'1';
@@ -1454,7 +1484,7 @@ impl State {
             None => {}
         }
         let Some(tile) = self.d.status.info.as_ref().map(|i| i.tile) else { return };
-        // black keys in the colour of the album, as long as something plays
+        // black keys in the color of the album, as long as something plays
         let colors = { self.shared.lock().unwrap().config.album_colors };
         let tint = Some(self.accent.clone()).filter(|c| colors && !c.is_empty() && self.media.playing);
         if tint.is_none() && std::mem::take(&mut self.d.tinted) {
@@ -2082,7 +2112,7 @@ impl State {
     fn navigate(&mut self, target: &str) {
         let cfg = self.config();
         match target {
-            "next" | "prev" | "home" => self.go(cfg.neighbour(self.d.page, target), true),
+            "next" | "prev" | "home" => self.go(cfg.neighbor(self.d.page, target), true),
             "back" => {
                 // a folder opened some other way still leads out
                 let parent = cfg.page_index(&cfg.pages[self.d.page].parent);
@@ -2244,6 +2274,12 @@ impl State {
             if let Some(b) = self.d.held.remove(&key) {
                 let _ = self.run_blob(0, &b);
             }
+            if let Some(a) = self.midi_held.remove(&self.hand(key)) {
+                self.midi_tap(&a, 0, &origin);
+            }
+            if let Some(Action::Osc { host, port, address, release, .. }) = self.osc_held.remove(&self.hand(key)) {
+                self.osc(&host, port, &address, &release, &origin);
+            }
             if let Some(s) = self.d.sounds_held.remove(&key) {
                 s.store(true, Ordering::Relaxed);
             }
@@ -2260,6 +2296,27 @@ impl State {
                 let path = path.trim().to_string();
                 if let Some(flag) = self.start_sound(&path, &action, &origin) {
                     self.d.sounds_held.insert(key, flag);
+                }
+            }
+            Action::Midi { port, mode, .. } if !matches!(mode.as_str(), "toggle" | "step") => match self.midi_ready(port) {
+                Ok(()) if port.is_empty() => {
+                    if let Some(b) = deck_blob(&action) {
+                        match self.run_blob(1, &b) {
+                            Ok(()) => drop(self.d.held.insert(key, b)),
+                            Err(e) => self.fail(e, &origin),
+                        }
+                    }
+                }
+                Ok(()) => {
+                    self.midi_tap(&action, 1, &origin);
+                    self.midi_held.insert(self.hand(key), action);
+                }
+                Err(e) => self.fail(e, &origin),
+            },
+            Action::Osc { release, .. } => {
+                self.tap(&action, &origin);
+                if !release.trim().is_empty() {
+                    self.osc_held.insert(self.hand(key), action);
                 }
             }
             // Held for as long as the deck key is held, like a real keyboard key.
@@ -2309,6 +2366,8 @@ impl State {
             // one larger step instead of several small ones
             Action::AppVolume { app, change } if change != 0 => self.tap(&Action::AppVolume { app, change: change * n }, &at),
             Action::Scroll { amount, horizontal } => self.tap(&Action::Scroll { amount: amount * n, horizontal }, &at),
+            Action::Midi { port, kind, channel, number, value, mode, step } if matches!(mode.as_str(), "step" | "relative") => self.tap(&Action::Midi { port, kind, channel, number, value, mode, step: step * n }, &at),
+            Action::Osc { host, port, address, args, release, step } if step != 0.0 => self.tap(&Action::Osc { host, port, address, args, release, step: step * n as f32 }, &at),
             a => {
                 for _ in 0..n {
                     self.tap(&a, &at);
@@ -2372,6 +2431,18 @@ impl State {
                         Err(e) => drop(tx.send(Cmd::Failed(format!("Could not paste: {e}"), o))),
                     }
                 });
+            }
+            Action::Midi { port, .. } => match self.midi_ready(port) {
+                Ok(()) => self.midi_tap(a, 2, origin),
+                Err(e) => self.fail(e, origin),
+            },
+            Action::Osc { host, port, address, args, step, .. } => {
+                let args = if *step == 0.0 { args.clone() } else {
+                    let v = self.osc_now.entry((host.clone(), *port, address.clone())).or_insert(0.0);
+                    *v = (*v + step).clamp(0.0, 1.0);
+                    format!("{:?}", (*v * 1000.0).round() / 1000.0)
+                };
+                self.osc(host, *port, address, &args, origin);
             }
             Action::Web { url, body, post } => {
                 let (url, body, post) = (url.clone(), body.clone(), *post);
@@ -2577,6 +2648,64 @@ impl State {
     }
 
     /// Something that takes a while, away from this thread.
+    /// The deck's own MIDI port needs the cable and firmware 0.9.
+    fn midi_ready(&self, port: &str) -> Result<(), String> {
+        if !port.is_empty() {
+            Ok(())
+        } else if self.d.link.as_ref().is_some_and(|l| l.wireless) {
+            Err("The deck is a MIDI device only with its cable. Choose another MIDI port for this key".into())
+        } else if !self.d.status.caps.as_ref().is_some_and(|c| c.midi) {
+            Err("Update the deck first: MIDI needs newer firmware".into())
+        } else {
+            Ok(())
+        }
+    }
+
+    /// `phase`: 0 the key goes up, 1 it goes down, 2 both.
+    fn midi_tap(&mut self, a: &Action, phase: u8, origin: &Origin) {
+        let Action::Midi { port, kind, channel, number, value, mode, step } = a else { return };
+        let (mut down, mut up) = crate::music::midi(kind, mode, *channel, *number, *value, *step);
+        if let (true, Some(what)) = (matches!(mode.as_str(), "toggle" | "step"), crate::music::midi_of(a)) {
+            let now = self.midi_now.entry((port.clone(), what)).or_insert(0);
+            *now = if mode == "step" { (*now as i32 + step).clamp(0, 127) as u8 } else if *now > 0 { 0 } else { (*value).max(1) };
+            down[2] = *now;
+            up.clear();
+        }
+        let r = if port.is_empty() {
+            self.run_blob(phase, &crate::music::midi_blob(&down, &up))
+        } else {
+            let first = if phase > 0 { self.ports.send(port, &down) } else { Ok(()) };
+            if phase == 2 && !up.is_empty() {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            first.and_then(|_| if phase != 1 { self.ports.send(port, &up) } else { Ok(()) })
+        };
+        if let Err(e) = r {
+            self.fail(e, origin);
+        }
+    }
+
+    /// On one thread of its own, because finding a computer by its name can take a while and the order matters.
+    fn osc(&mut self, host: &str, port: u16, address: &str, args: &str, origin: &Origin) {
+        let packet = match crate::music::osc(address, args) {
+            Ok(p) => p,
+            Err(e) => return self.fail(e, origin),
+        };
+        if self.osc_tx.is_none() {
+            let (tx, rx) = channel::<(String, u16, Vec<u8>, Origin)>();
+            let me = self.to_me();
+            std::thread::spawn(move || {
+                for (host, port, packet, o) in rx {
+                    if let Err(e) = crate::music::osc_send(&host, port, &packet) {
+                        let _ = me.send(Cmd::Failed(e, o));
+                    }
+                }
+            });
+            self.osc_tx = Some(tx);
+        }
+        let _ = self.osc_tx.as_ref().unwrap().send((host.into(), port, packet, origin.clone()));
+    }
+
     fn aside(&self, origin: &Origin, f: impl FnOnce() -> Result<(), String> + Send + 'static) {
         let (tx, o) = (self.to_me(), origin.clone());
         std::thread::spawn(move || {

@@ -4,6 +4,10 @@
 
 /// Opens a file, folder, link or program the way a double-click would.
 pub fn open(target: &str, again: bool) -> Result<(), String> {
+    #[cfg(not(windows))]
+    let home = target.strip_prefix("~/").and_then(|t| std::env::var("HOME").ok().map(|h| format!("{h}/{t}")));
+    #[cfg(not(windows))]
+    let target = home.as_deref().unwrap_or(target);
     // Start programs in their own folder: many games look for their files relative to it.
     #[cfg(windows)]
     {

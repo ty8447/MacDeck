@@ -1,4 +1,4 @@
-// What is behind all keys of a page: one or two colours, a picture, a watermark. Drawn here as one picture and cut
+// What is behind all keys of a page: one or two colors, a picture, a watermark. Drawn here as one picture and cut
 // into a part for each key. The choices stay with the page, so they can be changed again.
 
 // The area from the first to the last key on the deck's screen, in its pixels, and where the keys are in it.
@@ -85,9 +85,9 @@ async function editBackground() {
     props.replaceChildren();
     const m = b.mark, cr = el('div', 'row'), pr = el('div', 'row');
     cr.append(color('color'));
-    if (b.color2) cr.append(color('color2'), button('One colour', () => { b.color2 = ''; draw(); }));
-    else cr.append(button('Fade to a second colour', () => { b.color2 = '#4f2b6b'; draw(); }));
-    field(props, 'Colour', cr);
+    if (b.color2) cr.append(color('color2'), button('One color', () => { b.color2 = ''; draw(); }));
+    else cr.append(button('Fade to a second color', () => { b.color2 = '#4f2b6b'; draw(); }));
+    field(props, 'Color', cr);
     if (b.color2) props.append(el('label', '', 'Direction'), seg([['down', 'Down'], ['right', 'Right'], ['slant', 'Slanted']], b.way, (v) => { b.way = v; show(); }));
     pr.append(button(b.image ? 'Change picture…' : 'Choose picture…', () => picture(b)));
     if (b.image) pr.append(button('Remove', () => { b.image = ''; draw(); }, 'ghost danger'));
@@ -109,7 +109,7 @@ async function editBackground() {
     }
     if (m.kind === 'image') props.append(button(m.image ? 'Change watermark…' : 'Choose watermark…', () => picture(m)));
     if (m.kind) {
-      if (m.kind !== 'image') field(props, 'Colour of the watermark', color('color', m));
+      if (m.kind !== 'image') field(props, 'Color of the watermark', color('color', m));
       field(props, 'How strong', range(5, 100, m.alpha, (v) => { m.alpha = v; show(); }));
       field(props, 'Size', range(10, 100, m.size, (v) => { m.size = v; show(); }));
       props.append(el('label', '', 'Place'), seg([[false, 'Once, in the middle'], [true, 'Repeated']], m.tile, (v) => { m.tile = v; show(); }));

@@ -2,15 +2,15 @@
 
 Mac Deck, copyright (C) 2021-2026 ty8447 and contributors. Original project: https://github.com/ty8447/MacDeck
 
-| Part | Licence |
+| Part | License |
 |---|---|
 | The app and the firmware (`app`, `firmware`) | GNU General Public License, version 3 only ([LICENSE](LICENSE)) |
 | The circuit board and the case (`hardware`) | CERN Open Hardware Licence v2, Strongly Reciprocal ([hardware/LICENSE](hardware/LICENSE)) |
 
-In short (the licences are what counts):
+In short (the licenses are what counts):
 
 - You may build it, use it, change it, share it and sell it.
-- If you pass on a changed version, in any form, you must publish your changes under the same licence. That includes
+- If you pass on a changed version, in any form, you must publish your changes under the same license. That includes
   products you sell: your buyers must get the complete source of the software and the design files of the hardware.
 - You must keep these notices and say that your version is based on Mac Deck.
 

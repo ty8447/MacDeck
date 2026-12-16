@@ -11,6 +11,8 @@ Tray program plus editor for the deck. Tauri 2: Rust in `src-tauri/src`, plain H
 | `render.rs` | Turns pictures and GIFs into the deck's format |
 | `system.rs` | What differs per computer: programs, windows, sound, media, with one version each for Windows and macOS |
 | `live.rs` | What keys can show: load, network, ping, sound level, loudness, weather, meetings |
+| `music.rs` | MIDI messages and ports, and OSC |
+| `lang.rs` | The texts outside the window, in the chosen language |
 | `config.rs` | The saved setup (`%APPDATA%\com.macdeck.app\config.json`, pictures in `assets`) |
 
 Build the installer: `npm install`, then `npx tauri build`. It lands in `src-tauri/target/release/bundle/nsis`.
@@ -37,7 +39,7 @@ the moment they go down. `Cycle` and `Random` hold other actions. Window, mouse 
 
 ## Editor and deck updates (0.6)
 
-`src/library.js` holds undo, the icon library (Lucide, ISC licence, `icons.json`), key dragging, search, profiles and
+`src/library.js` holds undo, the icon library (Lucide, ISC license, `icons.json`), key dragging, search, profiles and
 folders. The app copies the setup to `backups/` once a day before the first change and keeps 20 copies. It also
 carries the deck's firmware (`src-tauri/firmware`, filled by the firmware's build script) and installs it through the
 controller's own USB updater (`by_drive` in `update.rs`).
@@ -57,7 +59,21 @@ typed by an app; with the cable they work. The firmware needs the Arduino librar
 
 Windows reports whether the current media player is playing (`watch_media`), so a play key can show pause.
 
-To test Wi-Fi and updates without hardware, give `sim_deck.py` a third argument of 0.6.0.
+To test Wi-Fi and updates without hardware, give `sim_deck.py` a third argument of 0.6.0. With 0.9.0 it also has MIDI.
+
+## Languages, MIDI and OSC (1.3)
+
+The app is written in English. `src/lang.js` puts translations in where text appears on the page; they are in
+`src/lang/<code>.json`, one line per text, where `{1}` stands for a part that changes. `node tools/strings.js` lists texts
+that a language does not have yet, and a test fails while some are missing. What the person wrote is marked with `own()`
+and stays as it is. For a new language, copy a file, translate it, and add it in `lang.js` and `lang.rs`.
+
+MIDI without a port is action 4 of the deck, so it also works while the app is closed. Notes and controls that a program
+sends back arrive as MIDI_IN and light the key up. OSC is UDP (`music.rs`).
+
+At power-on the deck shows the logo (`Boot.cpp`). `firmware/MacDeck_Firmware/tools/boot_preview.cpp` draws it on a computer:
+
+![The start-up picture](../docs/img/boot.gif)
 
 ## Plugins (0.8)
 
@@ -78,8 +94,8 @@ To test Wi-Fi and updates without hardware, give `sim_deck.py` a third argument 
 - Sounds play through Windows' MediaPlayer, which gives looping, fades and a chosen output.
 - A pinned key is a copy on every page of the profile. The editor keeps the copies equal (`syncPinned`); the engine shares
   their state (`State::at`).
-- What is behind a page (colours, picture, watermark) is drawn by `src/background.js` and cut into a part for each key by `render::split`, using the deck's own layout so it runs on behind the frame.
-  `Page::dress` hands each key its part. A key with its own background colour hides it.
+- What is behind a page (colors, picture, watermark) is drawn by `src/background.js` and cut into a part for each key by `render::split`, using the deck's own layout so it runs on behind the frame.
+  `Page::dress` hands each key its part. A key with its own background color hides it.
 - `rest_page` is the screen saver; `Dial::more` holds further functions of a dial.
 - Exported files carry sounds up to 20 MB each.
 

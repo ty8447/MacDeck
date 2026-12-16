@@ -156,15 +156,15 @@ class Sim:
         elif t in (0x0B, 6):
             note = p.hex(" ")
         elif t == 0x19:
-            note = f"key {p[0] + 1} colour {p[1] | p[2] << 8:04x} {p[3] | p[4] << 8} ms"
+            note = f"key {p[0] + 1} color {p[1] | p[2] << 8:04x} {p[3] | p[4] << 8} ms"
         elif t == 5:
-            note = f"key {p[0] + 1} colour {p[2] | p[3] << 8:04x}"
+            note = f"key {p[0] + 1} color {p[2] | p[3] << 8:04x}"
         elif t == 0x15:
             self.layout = list(struct.unpack("<6h", p))
             note = str(self.layout)
         elif t == 0x17:
             self.send(0x84, seq, json.dumps(dict(
-                model=os.environ.get("SIM_MODEL", "Simulated deck"), id=os.environ.get("SIM_ID", "SIM"), cols=COLS, rows=ROWS, dials=DIALS, dial_buttons="optional", states=True, layout=self.layout, **(dict(
+                model=os.environ.get("SIM_MODEL", "Simulated deck"), id=os.environ.get("SIM_ID", "SIM"), cols=COLS, rows=ROWS, dials=DIALS, dial_buttons="optional", states=True, midi=self.modern((0, 9)), layout=self.layout, **(dict(
                     links=["usb", "wifi"], wifi="off" if not self.net else "joining" if time.time() < self.net_at or self.net[0] == "wrong" else "joined",
                     address="127.0.0.1" if self.net and time.time() > self.net_at else "", safe_update=True, rolled_back=self.rolled_back,
                     trial=time.time() < self.trial_end) if self.modern() else dict(links=["usb"])))).encode())
@@ -197,8 +197,8 @@ class Sim:
             log(NAMES.get(t, hex(t)), note, f"status={st}" if st else "")
         self.send(0x80, seq, bytes([t, st]))
 
-    def modern(self):
-        return tuple(map(int, self.version.split("."))) >= (0, 6)
+    def modern(self, than=(0, 6)):
+        return tuple(map(int, self.version.split("."))) >= than
 
     def restart(self):
         time.sleep(0.3)
@@ -270,6 +270,8 @@ class Sim:
                 self.send(0x92, 0, bytes([int(w[1]) - 1, d]))
         if w[0] in ("pushdown", "pushup"):
             self.send(0x92, 0, bytes([int(w[1]) - 1, w[0] == "pushdown"]))
+        if w[0] == "midi":  # a program sends to the deck: "midi 90 5e 7f"
+            self.send(0x93, 0, bytes.fromhex("".join(w[1:])))
         if w[0] == "nextbad":
             self.next_bad = True
         if w[0] == "unplug" and self.conn:

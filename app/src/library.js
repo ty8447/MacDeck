@@ -151,7 +151,7 @@ function searchKeys(text) {
       if (acts) add({ page: pi, sel: { kind: 'dial', index: i }, name: acts, about: `${p.name}, dial ${i + 1}` }, 'dial');
     });
   });
-  return search(text, out, (h) => [h.name, h.words]);
+  return search(text, out, (h) => [tr(h.name), `${h.name} ${h.words}`]);
 }
 function renderSearch() {
   const text = $('#find').value.trim(), box = $('#found');

@@ -51,11 +51,11 @@ function liveEditor(key, changedNow) {
       const o = el('select'), now = key.live_opt || '';
       o.append(option('', 'Everything you hear'));
       if (key.live === 'level') o.append(option('mic', 'Microphone, while a program uses it'));
-      if (now && now !== 'mic') o.append(option(now, now.startsWith('app:') ? 'Only ' + now.slice(4).replace(/\.exe$/i, '') : 'The chosen output'));
+      if (now && now !== 'mic') o.append(option(now, now.startsWith('app:') ? `Only ${now.slice(4).replace(/\.exe$/i, '')}` : 'The chosen output'));
       o.value = now;
       const add = (l) => l.forEach(([v, t]) => { const had = [...o.options].find((x) => x.value === v); if (had) had.textContent = t; else o.append(option(v, t)); });
       invoke('sound_devices', { input: false }).then((l) => add(l.map(([id, n]) => ['dev:' + id, n]))).catch(() => {});
-      invoke('audio_apps').then((l) => add(l.map((n) => ['app:' + n, 'Only ' + n.replace(/\.exe$/i, '')]))).catch(() => {});
+      invoke('audio_apps').then((l) => add(l.map((n) => ['app:' + n, `Only ${n.replace(/\.exe$/i, '')}`]))).catch(() => {});
       o.onchange = () => put(o.value);
       field(box, 'What to measure', o);
       if (key.live === 'lufs') hint('The large number is the loudness of the last 3 seconds, "avg" is the average since the key came on the screen. Music services aim for about -14.');
@@ -92,6 +92,7 @@ const WORDS = {
   timer: 'alarm', focus: 'pomodoro work break session', stopwatch: 'count up', join: 'call zoom teams meet calendar', reset: 'timer clear restart',
   app_volume: 'discord spotify game louder quieter mixer', sound_device: 'headphones speakers output switch', sound: 'soundboard audio mp3 effect play', mic_mute: 'microphone voice talk',
   window: 'minimize maximize', click: 'button press', scroll: 'wheel', multi: 'macro sequence routine', cycle: 'toggle switch on off', random: 'dice', obs: 'record stream scene', media: 'music play pause volume',
+  midi: 'daw ableton live fl studio logic cubase reaper mackie note control', osc: 'light theater theatre console eos grandma qlab resolume show cue dmx',
 };
 const KEY_ONLY = ['timer', 'focus', 'stopwatch'];   // they need a key to show themselves on
 function actionItems(opts) {
@@ -108,6 +109,7 @@ function actionItems(opts) {
   for (const [v, t] of [['next', 'Next page'], ['prev', 'Previous page'], ['back', 'Back to the last page'], ['home', 'Home page']]) one(t, 'folder', () => ({ type: 'page', target: v }));
   for (const p of config.pages) one(`Go to ${p.name || 'Untitled'}`, 'page folder switch', () => ({ type: 'page', target: p.id }));
   for (const [op, t, w] of [['brighter', 'Deck brighter', 'brightness'], ['dimmer', 'Deck dimmer', 'brightness dark'], ['sleep', 'Deck screen off', 'sleep dark']]) one(t, w, () => ({ type: 'deck', op, level: 10 }));
+  if (opts.live && opts.at !== undefined) out.push({ name: 'A folder of buttons on the deck', group: 'Mac Deck', words: 'folder page open group', folder: true });
   for (const [t, k] of [['Copy', 'KeyC'], ['Paste', 'KeyV'], ['Cut', 'KeyX'], ['Undo', 'KeyZ'], ['Save', 'KeyS'], ['Select all', 'KeyA']]) one(t, 'clipboard shortcut', ctrl(k));
   if (opts.live) for (const [v, t, g, w] of liveList()) out.push({ name: `Show: ${t}`, group: 'Shows something', words: `${g} ${w} display live`, live: v, extra: true });
   if (opts.key) for (const p of plugins) for (const a of p.actions.filter((x) => x.key)) out.push({ name: a.name, group: p.group || p.name, words: `${a.tooltip || ''} ${p.name} plugin`, make: () => pluginChoice(`plugin|${p.id}|${a.id}`), type: `plugin|${p.id}|${a.id}` });
@@ -148,7 +150,7 @@ function pickAction(current, opts, done) {
   const draw = () => {
     list.replaceChildren();
     const text = find.value.trim();
-    if (text) shown = search(text, items, (i) => [i.name, `${i.words} ${i.group}`]).slice(0, 40);
+    if (text) shown = search(text, items, (i) => [tr(i.name), `${i.name} ${i.words} ${i.group}`]).slice(0, 40);
     else {
       const order = ['', ...TYPE_GROUPS.map((g) => g[0])];
       shown = items.filter((i) => !i.extra).sort((a, b) => (order.indexOf(a.group) + 1 || 99) - (order.indexOf(b.group) + 1 || 99));
@@ -199,7 +201,7 @@ function spreadDials(i) {
   const list = el('div', 'checks'), boxes = [];
   for (const p of config.pages.filter((x) => x !== page())) {
     const l = check((profiles().length > 1 ? profileName(p.profile) + ': ' : '') + (p.name || 'Untitled'), sameProfile(page()).includes(p), () => {});
-    l.append(el('small', '', 'now ' + p.dials.slice(0, size().dials).map(dialSummary).join(' and ')));
+    l.append(el('small', '', `now ${p.dials.slice(0, size().dials).map(dialSummary).map((x) => tr(x)).join(', ')}`));
     boxes.push([l.querySelector('input'), p]);
     list.append(l);
   }
@@ -236,7 +238,7 @@ const realDecks = () => decks.filter((d) => d.connected || deckIds.has(d.no));
 function renderDecks() {
   const s = $('#deckPick'), all = realDecks();
   s.hidden = all.length < 2;
-  s.replaceChildren(...all.map((d) => option(d.no, deckName(d) + (d.connected ? '' : ' (not connected)'))));
+  s.replaceChildren(...all.map((d) => option(d.no, d.connected ? deckName(d) : `${deckName(d)} (not connected)`)));
   s.value = status.no;
 }
 async function selectDeck(no, told) {

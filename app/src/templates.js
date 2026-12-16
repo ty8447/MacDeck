@@ -56,7 +56,7 @@ const TEMPLATES = [
 async function keyFrom(t) {
   const key = blankKey();
   if (!t) return key;
-  Object.assign(key, { title: t.title || '', title_size: 26, action: clone(t.action || NONE) });
+  Object.assign(key, { title: tr(t.title || ''), title_size: 26, action: clone(t.action || NONE) });
   if (t.bg) key.bg = t.bg;
   if (t.icon) Object.assign(key, { icon: t.icon, icon_color: t.color || '#ffffff' });
   if (t.live) key.live = t.live;

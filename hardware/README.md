@@ -1,6 +1,6 @@
 # Hardware
 
-Licence: CERN-OHL-S-2.0 ([text](LICENSE), [summary](../NOTICE.md)). Parts list and wiring: [build guide](../docs/BUILD.md).
+License: CERN-OHL-S-2.0 ([text](LICENSE), [summary](../NOTICE.md)). Parts list and wiring: [build guide](../docs/BUILD.md).
 
 There are three variants, and all of them work with the same app.
 
@@ -20,7 +20,7 @@ There are three variants, and all of them work with the same app.
 |---|---|
 | [`v3/button-board`](v3/button-board) | Button board V3: 15 keys with a diode each, 2 dials. The zip is ready to upload to a board maker |
 | [`v3/main-board`](v3/main-board) | Main board V3: holds the controller and the screen driver. The zip is ready to upload too |
-| [`v3/case`](v3/case) | `case.stl`: tray and front in one file, 170 x 90 mm, in millimetres. Separate them in your slicer. The DWG files are drawings of the front |
+| [`v3/case`](v3/case) | `case.stl`: tray and front in one file, 170 x 90 mm, in millimeters. Separate them in your slicer. The DWG files are drawings of the front |
 
 ![Case](v3/case/case.png)
 
@@ -28,7 +28,7 @@ There are three variants, and all of them work with the same app.
 ![Main board](v3/main-board/main-board.png)
 
 The two V3 boards belong together. The wiring is also in the [build guide](../docs/BUILD.md#wiring). The 3D models of the
-boards are left out because they contain models from part makers that may not be passed on under this licence.
+boards are left out because they contain models from part makers that may not be passed on under this license.
 
 ## V4
 

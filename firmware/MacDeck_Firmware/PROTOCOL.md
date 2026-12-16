@@ -7,7 +7,7 @@ The deck shows up as one USB device with two parts:
 
 ## Key size
 
-`INFO` gives the size of one key in pixels (100×100 on this board: the keys are lined up with the PCB cutouts, not edge to edge). Send pictures at that size. Larger ones are refused, smaller ones are centred. The deck keeps the layout in `/layout.bin`, set by `MacDeck_Calibrate` or `SET_LAYOUT`.
+`INFO` gives the size of one key in pixels (100×100 on this board: the keys are lined up with the PCB cutouts, not edge to edge). Send pictures at that size. Larger ones are refused, smaller ones are centerd. The deck keeps the layout in `/layout.bin`, set by `MacDeck_Calibrate` or `SET_LAYOUT`.
 
 ## Pages
 
@@ -46,10 +46,10 @@ Every app-to-deck frame gets an `ACK` with the same `seq`. Wait for it before se
 | Type | Name | Payload |
 |---|---|---|
 | 0x01 | HELLO | none. The deck replies with `INFO`, then an `ACK` |
-| 0x02 | IMAGE | key u8, flags u8, w u16, h u16, then w×h pixels of RGB565 **big-endian**, row by row. Max one key (see Key size). Smaller images are centred on a black tile |
+| 0x02 | IMAGE | key u8, flags u8, w u16, h u16, then w×h pixels of RGB565 **big-endian**, row by row. Max one key (see Key size). Smaller images are centerd on a black tile |
 | 0x03 | IMAGE_REGION | key u8, x u16, y u16, w u16, h u16, then w×h pixels (RGB565 big-endian). Redraws only that rectangle of the key, x and y measured from the key's top-left. Never saved. Use it for animation: send only the part of the frame that changed |
-| 0x04 | FILL_RECT | key u8, x u16, y u16, w u16, h u16, colour u16. The display chip fills the area itself, so no pixel data crosses the bus. Never saved |
-| 0x05 | FILL | key u8, flags u8, colour u16 (RGB565) |
+| 0x04 | FILL_RECT | key u8, x u16, y u16, w u16, h u16, color u16. The display chip fills the area itself, so no pixel data crosses the bus. Never saved |
+| 0x05 | FILL | key u8, flags u8, color u16 (RGB565) |
 | 0x06 | BRIGHTNESS | level u8 (0–255), flags u8 |
 | 0x07 | SET_ACTION | slot u8, then an action (below). Always saved to flash |
 | 0x08 | SET_MODE | 0 = standalone, 1 = host |
@@ -65,14 +65,14 @@ Every app-to-deck frame gets an `ACK` with the same `seq`. Wait for it before se
 | 0x12 | ANIM_PLAY | none. Restarts the animations on the page being shown, e.g. after uploading one |
 | 0x13 | SET_META | up to 8 KB (16 KB on decks with more than 15 keys, 32 KB with more than 32), stored as-is. The app keeps its sync manifest here (what is on the deck), so it never re-uploads unchanged icons |
 | 0x18 | SET_STATES | page u8, mask u16, u32 or u64 (bit per key: u32 from firmware 0.7 on and needed above 16 keys, u64 from 0.8 on and needed above 32). Keys with their bit set show their second look. Forgotten when the app disconnects |
-| 0x19 | FLASH | key u8, colour u16, ms u16 (max 3000). A coloured frame around the key, then it is drawn again from storage, unless the app drew it (IMAGE, FILL): then the app must send it again, as also after a key is released |
+| 0x19 | FLASH | key u8, color u16, ms u16 (max 3000). A colored frame around the key, then it is drawn again from storage, unless the app drew it (IMAGE, FILL): then the app must send it again, as also after a key is released |
 | 0x1A | FW_BEGIN | size u32, CRC-32 u32. Starts a safe update (see Update.h) |
 | 0x1B | FW_DATA | offset u32, bytes. In order |
 | 0x1C | FW_END | Checks the file, keeps the running firmware, restarts into the new one on trial. `ACK_BAD_ARG`: the file is damaged or its first 12 KB (boot code and copier) differ, then update with the UF2 file |
 | 0x1D | NET_SETUP | 1, key (32 bytes), name length u8, Wi-Fi name, password length u8, password. A single 0 switches Wi-Fi off. Only accepted over USB |
 | 0x17 | GET_CAPS | none. The deck replies with `CAPS` |
 | 0x16 | ANIM_STATS | none. The deck replies with `STATS` |
-| 0x15 | SET_LAYOUT | x0 u16, y0 u16 (centre of key 1), span x u16, span y u16 (first to last column / row, centre to centre), w u16, h u16 (one key). Saved, then redrawn |
+| 0x15 | SET_LAYOUT | x0 u16, y0 u16 (center of key 1), span x u16, span y u16 (first to last column / row, center to center), w u16, h u16 (one key). Saved, then redrawn |
 | 0x14 | GET_META | none. The deck replies with `META` |
 
 Flags for IMAGE, FILL and BRIGHTNESS: bit0 = also save to flash. Without it the change only lasts until power-off, which is the right way to stream animation frames.
@@ -96,6 +96,7 @@ That is for 5 x 3 keys and 2 dials. In general, with K keys and D dials: the key
 | 1 | key combo | modifiers u8 (HID bits: 0 LCtrl, 1 LShift, 2 LAlt, 3 LGUI/Cmd/Win, 4 RCtrl, 5 RShift, 6 RAlt, 7 RGUI), then up to 6 HID keyboard usage codes (0x04 = A … 0x73 = F24) |
 | 2 | media / consumer key | usage u16, e.g. 0xE9 volume up, 0xEA volume down, 0xE2 mute, 0xCD play/pause, 0xB5 next, 0xB6 previous |
 | 3 | type text | ASCII bytes (US layout) |
+| 4 | MIDI (firmware 0.9) | three bytes of a MIDI message for the press, then three for the release. A first byte of 0 sends nothing |
 
 Key combos and media keys are held for as long as the deck key is held. Dials tap once per click.
 
@@ -109,6 +110,7 @@ Key combos and media keys are held for as long as the deck key is held. Dials ta
 | 0x83 | STATS | since the last ANIM_STATS: ms passed u32, animation frames drawn u32, pixels drawn u32, ms spent drawing u32, then flash read mode u32 (byte 0 chip status register 2, byte 1 fast mode in use, byte 2 clock divider) |
 | 0x82 | META | the stored manifest bytes (empty if none) |
 | 0x81 | INFO | protocol u8, cols u8, rows u8, dials u8, tile w u16, tile h u16, storage total u32, storage used u32, mode u8, froze u8, froze-at stage u8, froze-in message u8, safe mode u8, page shown u8, firmware version (ASCII, rest of payload) |
+| 0x93 | MIDI_IN | three bytes: a note or control that a program sent to the deck's MIDI port (firmware 0.9; `midi` in CAPS) |
 | 0x90 | KEY | key u8, down u8 |
 | 0x91 | DIAL | dial u8, clicks i8 (+ = right) |
 

@@ -71,7 +71,7 @@ Never use **Repair the deck** in the app on a deck of your own: that puts the 5 
 
 ## 5. Line it up
 
-Open the app. The setup guide starts by itself: it shows one colour per column, lets you move the squares until they match your
+Open the app. The setup guide starts by itself: it shows one color per column, lets you move the squares until they match your
 keys, and then has you press every key and turn every dial. The deck remembers the positions. (`MacDeck_Calibrate` is only for 5 x 3.)
 
 ## How pages behave

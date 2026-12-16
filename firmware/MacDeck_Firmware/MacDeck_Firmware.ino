@@ -18,6 +18,7 @@
 #include "FlashFast.h"
 #include "Update.h"
 #include "Net.h"
+#include "Boot.h"
 #include <Keyboard.h>
 #include <pico/unique_id.h>
 #include <LittleFS.h>
@@ -61,7 +62,7 @@ void keyPainted(int k) {
 }
 
 // Icon if there is one, an animation is started separately, otherwise a blank (black) key. Page 0
-// with nothing stored yet shows numbered grey tiles so a fresh deck visibly works.
+// with nothing stored yet shows numbered gray tiles so a fresh deck visibly works.
 static void drawKey(int k) {
   bool alt = keyShowsAlt(currentPage, k);
   if (storageOk && storageDrawIcon(currentPage, k, alt)) return;
@@ -80,7 +81,7 @@ static void redrawKey(int k) {
   keyPainted(k);
 }
 
-// A coloured frame around a key for a moment: the app's way to say "that worked" or "that failed".
+// A colored frame around a key for a moment: the app's way to say "that worked" or "that failed".
 static void flashKey(int k, uint16_t color, uint16_t ms) {
   animStop(k);                        // its next frame would paint over the frame
   frame(k, 0, 6, color);
@@ -276,7 +277,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
         for (int k = 0; k < KEYS; k++) if ((was ^ now) >> k & 1) redrawKey(k);
       break;
     }
-    case MSG_FLASH:            // key, colour, ms
+    case MSG_FLASH:            // key, color, ms
       if (len != 5) { st = ACK_BAD_LENGTH; break; }
       if (p[0] >= KEYS) { st = ACK_BAD_ARG; break; }
       flashKey(p[0], rd16(p + 1), min(rd16(p + 3), (uint16_t)3000));
@@ -286,7 +287,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       pico_get_unique_board_id_string(id, sizeof id);
       int n = snprintf(js, sizeof js,
         "{\"model\":\"" BOARD_MODEL "\",\"id\":\"%s\",\"cols\":%d,\"rows\":%d,\"dials\":%d,\"dial_buttons\":\"" BOARD_DIAL_BUTTONS "\","
-        "\"links\":[\"usb\",\"wifi\"],\"wifi\":\"%s\",\"address\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,\"battery\":false,\"states\":true,\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d]}",
+        "\"links\":[\"usb\",\"wifi\"],\"wifi\":\"%s\",\"address\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,\"battery\":false,\"states\":true,\"midi\":true,\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d]}",
         id, COLS, ROWS, DIALS, netState(), netAddress(), updateRolledBack() ? "true" : "false", updateOnTrial() ? "true" : "false", SCREEN_W, SCREEN_H, layout.x0, layout.y0, layout.spanX, layout.spanY, layout.w, layout.h);
       protocolSend(MSG_CAPS, seq, (const uint8_t *)js, n);
       break;
@@ -382,6 +383,18 @@ static void defaultActions() {
   memcpy(actions[SLOT_DIAL0 + 1], volUp, 3);
 }
 
+// The logo at power-on. Not after an update or a freeze, where the deck should be back quickly.
+static void bootPicture() {
+  uint32_t t = millis();
+  for (int f = 0; f < BOOT_FRAMES; f++) {
+    bootFrame(f, COLS, ROWS, layout.w, layout.h, [](int k, int x, int y, int w, int h, uint16_t c) { displayFillRect(tileX(k) + x, tileY(k) + y, w, h, c); });
+    t += BOOT_FRAME_MS;
+    while ((int32_t)(t - millis()) > 0) delay(1);
+    watchdog_update();
+  }
+  displayClear();
+}
+
 // Start-up steps feed the watchdog as they pass; one that hangs never reaches the next and trips it.
 static void bootStep(uint8_t st) { healthStage(st); watchdog_update(); }
 
@@ -411,6 +424,7 @@ void setup() {
   bootStep(ST_DRAW);
   if (displayOk) {
     displayBrightness(settings.brightness);
+    if (!watchdog_caused_reboot() && froze == ST_NONE) bootPicture();
     if (froze == ST_DRAW) for (int k = 0; k < KEYS; k++) displayDefaultTile(k);   // a bad icon froze it
     else showPage(0);
   }
@@ -440,6 +454,9 @@ void loop() {
   healthStage(ST_INPUT);
   InputEvent e;
   while (inputPop(e)) handleInput(e);
+  uint8_t m[3];
+  for (int i = 0; i < 16 && midiRead(m); i++)
+    if (portOpen) protocolSend(MSG_MIDI_IN, 0, m, 3);
   healthStage(ST_FLASHFAST);
   flashFastKeep();
   healthStage(ST_ANIM);

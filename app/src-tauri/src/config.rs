@@ -178,6 +178,40 @@ pub enum Action {
         #[serde(default = "crate::plugins::empty_settings")]
         settings: serde_json::Value,
     },
+    /// A MIDI message. `port` is empty for the deck's own one.
+    Midi {
+        #[serde(default)]
+        port: String,
+        /// "note", "control" or "program".
+        kind: String,
+        /// 1 to 16.
+        channel: u8,
+        number: u8,
+        value: u8,
+        /// "" (a note sounds while the key is held, a control is sent once), "hold" (a control goes back to 0),
+        /// "toggle", "step" (a control moves by `step` and stays there) or "relative" (only says how far).
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        mode: String,
+        #[serde(default)]
+        step: i32,
+    },
+    /// An OSC message over the network (UDP), for lighting consoles and show control.
+    Osc {
+        /// Empty: this computer.
+        #[serde(default)]
+        host: String,
+        port: u16,
+        address: String,
+        /// See `osc` in music.rs.
+        #[serde(default)]
+        args: String,
+        /// Sent when the key goes up. Empty: nothing.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        release: String,
+        /// Not 0: instead of `args`, a value from 0 to 1 that moves by this much.
+        #[serde(default)]
+        step: f32,
+    },
     /// Plays a sound file; pressing again while it plays stops it. Volume in percent. Windows only for now.
     Sound {
         path: String,
@@ -277,7 +311,7 @@ pub struct Key {
     pub back: Option<String>,
     /// Asset id of the title, drawn by the editor window as a transparent PNG.
     pub overlay: Option<String>,
-    /// The library icon `image` was drawn from, so the editor can draw it again in another colour.
+    /// The library icon `image` was drawn from, so the editor can draw it again in another color.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub icon: String,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -438,7 +472,7 @@ pub struct Page {
     pub picture: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<String>,
-    /// What the editor made that picture from: colours, a picture, a watermark.
+    /// What the editor made that picture from: colors, a picture, a watermark.
     #[serde(skip_serializing_if = "serde_json::Value::is_null")]
     pub design: serde_json::Value,
 }
@@ -529,7 +563,7 @@ pub struct Config {
     /// Minutes until the deck shows `rest_page`, like a screen saver.
     pub rest_after: u32,
     pub rest_page: String,
-    /// Black keys take the colour of the album that is playing.
+    /// Black keys take the color of the album that is playing.
     pub album_colors: bool,
     /// Pages to make new ones from.
     pub templates: Vec<Page>,
@@ -538,6 +572,8 @@ pub struct Config {
     /// The secret ICS address of a calendar. Never exported.
     pub calendar: String,
     pub obs: Obs,
+    /// Language of the app. Empty: that of the computer.
+    pub language: String,
     pub decks: std::collections::BTreeMap<String, Deck>,
 }
 
@@ -559,7 +595,7 @@ impl Default for Config {
     fn default() -> Self {
         let mut home = Page::default();
         home.name = "Home".into();
-        Config { version: 1, pages: vec![home], brightness: 255, dial_invert: 0, highlight: true, dim_after: 0, off_after: 0, rest_after: 0, rest_page: String::new(), album_colors: false, templates: Vec::new(), buttons: Vec::new(), calendar: String::new(), obs: Obs::default(), decks: Default::default() }
+        Config { version: 1, pages: vec![home], brightness: 255, dial_invert: 0, highlight: true, dim_after: 0, off_after: 0, rest_after: 0, rest_page: String::new(), album_colors: false, templates: Vec::new(), buttons: Vec::new(), calendar: String::new(), obs: Obs::default(), language: String::new(), decks: Default::default() }
     }
 }
 
@@ -592,7 +628,7 @@ impl Config {
     }
 
     /// Where "next", "prev" and "home" lead: they stay in the profile, and inside a folder.
-    pub fn neighbour(&self, from: usize, target: &str) -> usize {
+    pub fn neighbor(&self, from: usize, target: &str) -> usize {
         let me = &self.pages[from];
         let parent = if target == "home" { "" } else { me.parent.as_str() };
         let group: Vec<usize> = (0..self.pages.len()).filter(|i| self.pages[*i].profile == me.profile && self.pages[*i].parent == parent).collect();
@@ -819,8 +855,8 @@ mod tests {
     fn pages_stay_in_profile_and_folder() {
         let page = |id: &str, profile: &str, parent: &str| Page { id: id.into(), profile: profile.into(), parent: parent.into(), ..Default::default() };
         let c = Config { pages: vec![page("a", "", ""), page("f", "", "a"), page("x", "Game", ""), page("b", "", ""), page("g", "", "f"), page("y", "Game", "")], ..Default::default() };
-        assert_eq!([c.neighbour(0, "next"), c.neighbour(3, "next"), c.neighbour(0, "prev")], [3, 0, 3]);
-        assert_eq!([c.neighbour(1, "next"), c.neighbour(4, "home"), c.neighbour(5, "home")], [1, 0, 2]);
+        assert_eq!([c.neighbor(0, "next"), c.neighbor(3, "next"), c.neighbor(0, "prev")], [3, 0, 3]);
+        assert_eq!([c.neighbor(1, "next"), c.neighbor(4, "home"), c.neighbor(5, "home")], [1, 0, 2]);
         assert_eq!(c.with_folders(0).iter().map(|p| p.id.as_str()).collect::<String>(), "afg");
     }
 

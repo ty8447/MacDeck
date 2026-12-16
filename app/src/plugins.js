@@ -112,7 +112,7 @@ function pluginList(box) {
     }
     btns.append(rm);
     head.append(el('b', '', p.name), btns);
-    d.append(head, el('p', 'hint', `${p.version ? 'Version ' + p.version : ''}${p.author ? ' by ' + p.author : ''}. ${p.error ? 'Stopped: ' + p.error : p.running ? 'Running' : 'Not running, because no key uses it'}.`));
+    d.append(head, el('p', 'hint', `${[p.version, p.author].filter(Boolean).join(' · ')} · ${p.error ? tr(`Stopped: ${p.error}`) : tr(p.running ? 'Running' : 'Not running, because no key uses it')}`));
     box.append(d);
   }
   const r = el('div', 'row'), add = el('button', 'ghost', 'Install a plugin…');
@@ -144,7 +144,7 @@ async function installPlugin(command, args) {
       if (!got) return false;
       const [path, p] = got;
       const old = plugins.find((x) => x.id === p.id);
-      if (!confirm(`${old ? 'Replace' : 'Install'} "${p.name}"${p.version ? ' ' + p.version : ''}${p.author ? ' by ' + p.author : ''}?\n\n${p.description ? p.description + '\n\n' : ''}A plugin is a program: it can do everything on this computer that you can. Only install plugins you trust.`)) return false;
+      if (!confirm(`${old ? tr('Replace') : tr('Install')} "${p.name}"${[p.version, p.author].filter(Boolean).map((x) => ' · ' + x).join('')}?\n\n${p.description ? p.description + '\n\n' : ''}A plugin is a program: it can do everything on this computer that you can. Only install plugins you trust.`)) return false;
       await invoke('install_plugin', { path });
       toast(`${p.name} is installed. Choose its actions under "When pressed".`);
       return true;
@@ -185,7 +185,7 @@ async function pluginStore() {
   const more = () => {
     const room = () => end.getBoundingClientRect().top < list.getBoundingClientRect().bottom + 300;
     while (shown < hits.length && room()) {
-      for (const p of hits.slice(shown, shown + 20)) row(p.name, [p.description, 'by ' + p.author].filter(Boolean).join(' · '), p.download_url || p.repository, p.repository, plugins.some((h) => h.id === p.id));
+      for (const p of hits.slice(shown, shown + 20)) row(p.name, [p.description, p.author].filter(Boolean).join(' · '), p.download_url || p.repository, p.repository, plugins.some((h) => h.id === p.id));
       shown = Math.min(hits.length, shown + 20);
       list.append(end);
       end.textContent = shown < hits.length ? `${shown} of ${hits.length}` : `${hits.length} plugin${hits.length === 1 ? '' : 's'}`;

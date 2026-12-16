@@ -6,7 +6,9 @@
 mod config;
 mod device;
 mod engine;
+mod lang;
 mod live;
+mod music;
 mod obs;
 mod plugins;
 mod render;
@@ -437,6 +439,16 @@ fn get_autostart(app: AppHandle) -> bool {
 }
 
 #[tauri::command]
+async fn pick_folder(app: AppHandle) -> Option<String> {
+    app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+async fn midi_ports() -> Vec<String> {
+    music::Ports::names()
+}
+
+#[tauri::command]
 fn set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
     let a = app.autolaunch();
     if on { a.enable() } else { a.disable() }.map_err(|e| e.to_string())
@@ -456,8 +468,8 @@ fn main() {
             let eng = engine::start(app.handle().clone(), config::Paths::new(&dir));
             app.manage(eng);
 
-            let open = MenuItem::with_id(app, "open", "Open Mac Deck", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit Mac Deck", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", lang::tr("Open Mac Deck"), true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", lang::tr("Quit Mac Deck"), true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().cloned().expect("icon"))
@@ -496,6 +508,8 @@ fn main() {
             update_deck,
             repair_deck,
             split_picture,
+            pick_folder,
+            midi_ports,
             save_animation,
             select_deck,
             identify_deck,

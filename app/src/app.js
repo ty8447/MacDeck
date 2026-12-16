@@ -56,7 +56,7 @@ async function save() {
     lastSaved = text;
     renderMissing();
   } catch (e) {
-    toast('Could not save: ' + e, true);
+    toast(`Could not save: ${e}`, true);
   }
 }
 
@@ -111,10 +111,10 @@ function liveSample(key) {
   switch (key.live) {
     case 'time24': return now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     case 'time12': return now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(' ', '\n');
-    case 'date': return now.toLocaleDateString('en-GB', { weekday: 'short' }) + '\n' + now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    case 'date': return now.toLocaleDateString(lang.code, { weekday: 'short' }) + '\n' + now.toLocaleDateString(lang.code === 'en' ? 'en-GB' : lang.code, { day: 'numeric', month: 'short' });
     case 'volume': return '50%';
     case undefined: case '': return { focus: '25:00', stopwatch: '0:00' }[key.action.type] || '';
-    case 'dial1': case 'dial2': case 'dial3': case 'dial4': { const n = +key.live[4], d = page().dials[n - 1] || {}; return (d.name || 'Dial ' + n).replace(/ /g, '\n'); }
+    case 'dial1': case 'dial2': case 'dial3': case 'dial4': { const n = +key.live[4], d = page().dials[n - 1] || {}; return (d.name || tr(`Dial ${n}`)).replace(/ /g, '\n'); }
     default: return { focus: '25:00', stopwatch: '0:00' }[key.action.type] || LIVE_SAMPLE[key.live] || '';
   }
 }
@@ -124,12 +124,13 @@ function stateOf(a) {
   switch (a.type) {
     case 'media': return a.usage === 0xE2 ? 'the sound is muted' : a.usage === 0xCD ? 'something is playing' : '';
     case 'mic_mute': return 'the microphone is muted';
-    case 'app_volume': return a.change ? '' : (a.app ? a.app.replace(/\.exe$/i, '') : 'the app in front') + ' is muted';
+    case 'app_volume': return a.change ? '' : a.app ? `${a.app.replace(/\.exe$/i, '')} is muted` : 'the app in front is muted';
     case 'timer': return 'the countdown runs';
     case 'focus': case 'stopwatch': return 'it runs';
     case 'join': return 'a meeting is about to start';
     case 'open': return (IS_MAC ? /\.app\/?$/i : /\.exe$/i).test(a.target.trim()) ? `${a.target.trim().replace(/\/$/, '').split(/[\\/]/).pop().replace(/\.(exe|app)$/i, '')} is running` : '';
     case 'dial_next': return 'the dial does not have its first function';
+    case 'midi': return a.kind === 'program' ? '' : a.port ? (a.mode === 'toggle' ? 'the last press switched it on' : '') : 'the music program says it is on';
     case 'plugin': return 'the plugin shows its second state';
     case 'cycle': return 'the next press will not run the first action';
     case 'sound': return 'the sound is playing';
@@ -173,28 +174,30 @@ function summary(a) {
     case 'text': return 'Type "' + a.text.slice(0, 14) + (a.text.length > 14 ? '…' : '') + '"';
     case 'obs': { const o = OBS_OPS.find((x) => x[0] === a.op); return 'OBS: ' + (a.name || (o ? o[1] : a.op)); }
     case 'web': return 'Web request';
+    case 'midi': return midiName(a);
+    case 'osc': return a.address || 'OSC';
     case 'command': return '> ' + (a.command.split('\n')[0].slice(0, 18) || 'Command');
-    case 'close_app': return 'Close ' + (a.app ? a.app.replace(/\.exe$/i, '') : 'active app');
+    case 'close_app': return a.app ? `Close ${a.app.replace(/\.exe$/i, '')}` : 'Close active app';
     case 'deck': return a.op === 'sleep' ? 'Deck sleep' : a.op === 'set' ? `Brightness ${a.level}%` : a.op === 'brighter' ? 'Brighter' : 'Dimmer';
     case 'dial_next': return `Dial ${a.dial + 1}: next`;
-    case 'open': return 'Open ' + (a.target.split(/[\\/]/).pop() || '…');
-    case 'app_volume': return (a.app ? a.app.replace(/\.exe$/i, '') : 'Active app') + (a.change ? ' vol ' + (a.change > 0 ? '+' : '') + a.change + '%' : ' mute');
-    case 'scroll': return 'Scroll ' + (a.horizontal ? (a.amount > 0 ? 'right' : 'left') : (a.amount > 0 ? 'up' : 'down'));
+    case 'open': return `Open ${a.target.split(/[\\/]/).pop() || '…'}`;
+    case 'app_volume': { const x = a.app ? a.app.replace(/\.exe$/i, '') : tr('Active app'); return a.change ? `${x} vol ${a.change > 0 ? '+' : ''}${a.change}%` : `${x} mute`; }
+    case 'scroll': return a.horizontal ? (a.amount > 0 ? 'Scroll right' : 'Scroll left') : (a.amount > 0 ? 'Scroll up' : 'Scroll down');
     case 'page': {
       const named = { next: 'Next page', prev: 'Previous page', back: 'Back', home: 'Home page' }[a.target];
       if (named) return named;
       const p = config.pages.find((x) => x.id === a.target);
       return '→ ' + (p ? p.name : 'missing page') + (a.deck ? ' (other deck)' : '');
     }
-    case 'multi': return a.steps.length + ' steps';
+    case 'multi': return `${a.steps.length} steps`;
     case 'mic_mute': return 'Mic mute';
     case 'focus': return `Focus ${a.work} min`;
     case 'stopwatch': return 'Stopwatch';
     case 'reset': return 'Reset timer';
     case 'join': return 'Join meeting';
-    case 'timer': return 'Timer ' + clockLength(a.seconds);
+    case 'timer': return `Timer ${clockLength(a.seconds)}`;
     case 'cycle': return a.steps.map(summary).filter(Boolean).join(' / ') || 'Alternate';
-    case 'random': return 'Random of ' + a.steps.length;
+    case 'random': return `Random of ${a.steps.length}`;
     case 'click': return (a.double ? 'Double-click' : 'Click') + (a.button === 'left' ? '' : ' ' + a.button);
     case 'window': return (WINDOW_OPS.find((o) => o[0] === a.op) || [0, a.op])[1];
     case 'sound_device': return a.id ? (a.name || 'Sound device').replace(/ \(.*/, '') : a.input ? 'Next microphone' : 'Next sound output';
@@ -210,11 +213,11 @@ function renderPages() {
   const profile = page().profile || '';
   const ps = $('#profile');
   ps.replaceChildren();
-  for (const [v, t] of [...profiles().map((x) => ['=' + x, profileName(x)]), ['+', '+ New profile']]) { const o = el('option', '', t); o.value = v; ps.append(o); }
+  for (const [v, t] of [...profiles().map((x) => ['=' + x, profileName(x)]), ['+', '+ New profile']]) { const o = el('option', '', t); if (v !== '+') own(o); o.value = v; ps.append(o); }
   ps.value = '=' + profile;
   for (const p of listed(profile)) {
     const i = config.pages.indexOf(p);
-    const li = el('li', i === pageIdx ? 'sel' : '', p.name || 'Untitled');
+    const li = own(el('li', i === pageIdx ? 'sel' : '', p.name || tr('Untitled')));
     li.dataset.page = p.id;
     if (depth(p)) { li.classList.add('sub'); li.style.marginLeft = depth(p) * 14 + 'px'; }
     li.oncontextmenu = (e) => { e.preventDefault(); pageMenu(e, p); };
@@ -252,7 +255,7 @@ $('#addPage').onclick = () => newPage();
 $('#deckPick').onchange = (e) => selectDeck(+e.target.value);
 $('#dupPage').onclick = () => {
   if (config.pages.length >= 64) return toast('The deck holds up to 64 pages', true);
-  const c = clone(page()); c.id = newId(); c.name = page().name + ' copy'; c.apps = [];
+  const c = clone(page()); c.id = newId(); c.name = tr(`${page().name} copy`); c.apps = [];
   config.pages.splice(pageIdx + 1, 0, c); pageIdx++;
   changed({ pages: true }); renderAll();
 };
@@ -324,7 +327,7 @@ function pageMenu(e, p) {
   const item = (t, f) => { const b = el('button', '', t); b.onclick = () => { m.hidden = true; f(); }; m.append(b); };
   item('Keep as a template', () => keepTemplate(p));
   item('Show on deck', () => save().then(() => invoke('show_page', { index: config.pages.indexOf(p) })));
-  for (const to of profiles().filter((x) => x !== (p.profile || ''))) item('Move to ' + profileName(to), () => {
+  for (const to of profiles().filter((x) => x !== (p.profile || ''))) item(`Move to ${profileName(to)}`, () => {
     family(p).forEach((x) => setField(x, 'profile', to));
     delete p.parent;
     pageIdx = config.pages.indexOf(p);
@@ -403,7 +406,7 @@ function renderGrid() {
     if (key.on) d.append(el('span', 'two'));
     if (key.pinned) d.append(el('span', 'pin', '📌'));
     if (sm && !pluginPicture(key, `${page().id}.${i}`) && !key.title.trim() && !liveSample(key) && !key.image) d.append(el('span', 'tag', sm));
-    if (missing(key).length) { const w = el('span', 'lacks', '!'); w.title = 'Still needed: ' + missing(key).join(', '); d.append(w); }
+    if (missing(key).length) { const w = el('span', 'lacks', '!'); w.title = `Still needed: ${missing(key).map((x) => tr(x)).join(', ')}`; d.append(w); }
     if (sel.kind === 'key' && sel.index === i) d.classList.add('sel');
     d.onclick = () => { if (sel.index !== i) editOn = false; sel = { kind: 'key', index: i }; renderAll(); };
     d.oncontextmenu = (e) => { e.preventDefault(); keyMenu(e, i); };
@@ -537,12 +540,12 @@ function renderKey(box, i) {
     c.type = 'color';
     c.value = key.icon_color || '#ffffff';
     c.oninput = () => { key.icon_color = c.value; retitle(); };
-    field(box, 'Icon colour', c);
+    field(box, 'Icon color', c);
   }
   if (key.icon || simpleDesign(key.design)) {
     const fx = el('select');
     fx.append(...EFFECTS.filter((e) => e[0] !== 'keys').map(([v, t]) => option(v, t)));
-    fx.value = key.design ? key.design.layers[0].fx || '' : '';
+    fx.value = key.design ? (movesOf(key.design.layers[0])[0] || {}).fx || '' : '';
     fx.onchange = () => animateIcon(key, fx.value).then(looked);
     field(box, 'Movement', fx);
   }
@@ -575,7 +578,7 @@ function renderKey(box, i) {
   tc.className = 'fixed';
   tc.oninput = () => { key.title_color = tc.value; retitle(); };
   trow.append(range(16, 64, key.title_size, (v) => { key.title_size = v; retitle(); }), tc);
-  field(box, 'Title size and colour', trow);
+  field(box, 'Title size and color', trow);
   box.append(el('label', '', 'Title position'), seg([['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']], key.title_pos, (v) => { key.title_pos = v; retitle(); }));
 
   const frow = el('div', 'inline'), ff = el('select');
@@ -785,6 +788,10 @@ function renderDial(box, i) {
   if (IS_WIN) {
     preset('Scroll', { type: 'scroll', amount: 1, horizontal: false }, { type: 'scroll', amount: -1, horizontal: false });
   }
+  const ctl = (number, step, mode) => ({ type: 'midi', port: '', kind: 'control', channel: 1, number, value: 127, mode, step });
+  preset('MIDI knob', ctl(16 + i, -2, 'step'), ctl(16 + i, 2, 'step'));
+  preset('Mackie wheel', ctl(60, -1, 'relative'), ctl(60, 1, 'relative'));
+  preset('OSC level', { type: 'osc', host: '', port: 8000, address: '/eos/sub/1', args: '', step: -0.02 }, { type: 'osc', host: '', port: 8000, address: '/eos/sub/1', args: '', step: 0.02 });
   preset('Brightness', { type: 'deck', op: 'dimmer', level: 4 }, { type: 'deck', op: 'brighter', level: 4 });
   preset('Pages', { type: 'page', target: 'prev' }, { type: 'page', target: 'next' });
   preset('Nothing', { type: 'none' }, { type: 'none' });
@@ -891,6 +898,13 @@ async function renderSettings(box) {
     box.append(r);
   }
   if (st.connected && st.caps) wifiSettings(box, st);
+  section(box, 'Language');
+  const lg = el('select');
+  lg.append(option('', 'The language of this computer'), ...LANGS.map(([v, t]) => own(option(v, t))));
+  lg.value = config.language || '';
+  // loading the window again is simpler than putting every text back
+  lg.onchange = async () => { config.language = lg.value; await save(); location.reload(); };
+  box.append(lg);
   section(box, 'Screen');
   field(box, 'Brightness', range(5, 255, config.brightness, (v) => {
     config.brightness = v;
@@ -908,7 +922,7 @@ async function renderSettings(box) {
   rest('off_after', 'Turn the screen off after');
   box.append(el('p', 'hint', 'It wakes when you move the mouse, type or touch the deck. If the screen was off, the first press only wakes it.'));
   const sp = el('select');
-  for (const [v, t] of [['', 'Nothing'], ...config.pages.map((p) => [p.id, (p.profile ? p.profile + ': ' : '') + (p.name || 'Untitled')])]) { const o = el('option', '', t); o.value = v; sp.append(o); }
+  for (const [v, t] of [['', 'Nothing'], ...config.pages.map((p) => [p.id, (p.profile ? p.profile + ': ' : '') + (p.name || tr('Untitled'))])]) { const o = el('option', '', t); if (v) own(o); o.value = v; sp.append(o); }
   sp.value = config.rest_after && config.pages.some((p) => p.id === config.rest_page) ? config.rest_page : '';
   sp.onchange = () => { config.rest_page = sp.value; config.rest_after = sp.value ? config.rest_after || 5 : 0; changed({ grid: false }); renderInspector(); };
   field(box, 'Page to show as a screen saver', sp);
@@ -924,8 +938,8 @@ async function renderSettings(box) {
   if (st.caps && !st.caps.states) box.append(el('p', 'hint', 'The light needs firmware 0.5 or newer on the deck.'));
   pluginList(box);
   section(box, 'Music');
-  box.append(check('Black keys take the colour of the album that is playing', !!config.album_colors, (v) => { config.album_colors = v; changed({ grid: false }); }));
-  box.append(el('p', 'hint', IS_MAC ? 'With Spotify. The colour goes away when the music stops.' : 'With every player that ' + (IS_WIN ? 'Windows' : 'playerctl') + ' knows. The colour goes away when the music stops.'));
+  box.append(check('Black keys take the color of the album that is playing', !!config.album_colors, (v) => { config.album_colors = v; changed({ grid: false }); }));
+  box.append(el('p', 'hint', IS_MAC ? 'With Spotify. The color goes away when the music stops.' : IS_WIN ? 'With every player that Windows knows. The color goes away when the music stops.' : 'With every player that playerctl knows. The color goes away when the music stops.'));
   section(box, 'Calendar');
   const cal = el('input');
   Object.assign(cal, { type: 'password', value: config.calendar || '', placeholder: 'https://… .ics', autocomplete: 'off', spellcheck: false });
@@ -997,7 +1011,7 @@ async function renderSettings(box) {
   auto.append(cb, el('span', '', 'Start with my computer (in the tray, no window)'));
   box.append(auto);
   box.append(el('p', 'hint', 'Closing this window keeps the deck working: Mac Deck stays in the tray and uses almost no CPU. Use the tray icon to open it again or to quit.'));
-  const about = el('p', 'hint', 'Mac Deck by ty8447 and contributors, github.com/ty8447/MacDeck. Free software under the GNU GPL 3, without any warranty: you may share and change it if you keep this notice and publish your changes under the same licence.');
+  const about = el('p', 'hint', 'Mac Deck by ty8447 and contributors, github.com/ty8447/MacDeck. Free software under the GNU GPL 3, without any warranty: you may share and change it if you keep this notice and publish your changes under the same license.');
   box.append(about);
   window.__TAURI__.app.getVersion().then((v) => { about.textContent = about.textContent.replace('Mac Deck by', `Mac Deck ${v} by`); }).catch(() => {});
 }
@@ -1015,7 +1029,7 @@ const OBS_OPS = [
 ];
 const TYPES = [
   ['none', 'Nothing'], ['hotkey', 'Keyboard shortcut'], ['text', 'Type text'], ['media', 'Media and volume'],
-  ['open', 'Open an app, file or website'], ['close_app', 'Close an app'], ['obs', 'OBS Studio'], ['web', 'Web request (no browser)'], ['command', 'Run a command'],
+  ['open', 'Open an app, file or website'], ['close_app', 'Close an app'], ['obs', 'OBS Studio'], ['midi', 'MIDI (music programs)'], ['osc', 'OSC (lighting, show control)'], ['web', 'Web request (no browser)'], ['command', 'Run a command'],
   ['timer', 'Countdown timer'], ['focus', 'Focus timer with breaks'], ['stopwatch', 'Stopwatch'], ['reset', "Reset this key's timer"], ['join', 'Join the next meeting'],
   ['page', 'Go to a page'], ['deck', 'Deck brightness and sleep'], ['dial_next', "Switch a dial's function"],
   ['mic_mute', 'Mute the microphone'], ['sound', 'Play a sound'], ...(IS_MAC ? [] : [['app_volume', "One app's volume"], ['sound_device', 'Switch sound device']]),
@@ -1023,7 +1037,7 @@ const TYPES = [
   ['multi', 'Multi-action (several steps)'], ['cycle', 'Alternate (next action each press)'], ['random', 'Random action'],
 ];
 const TYPE_GROUPS = [
-  ['Keyboard and media', ['hotkey', 'text', 'media']], ['Programs', ['open', 'close_app', 'obs', 'web', 'command']], ['Time', ['timer', 'focus', 'stopwatch', 'reset', 'join']],
+  ['Keyboard and media', ['hotkey', 'text', 'media']], ['Programs', ['open', 'close_app', 'obs', 'midi', 'osc', 'web', 'command']], ['Time', ['timer', 'focus', 'stopwatch', 'reset', 'join']],
   ['Mac Deck', ['page', 'deck', 'dial_next']], ['Sound', ['mic_mute', 'app_volume', 'sound_device', 'sound']], ['Windows and mouse', ['window', 'click', 'scroll']], ['Several actions', ['multi', 'cycle', 'random']],
 ];
 function defaultAction(type) {
@@ -1044,7 +1058,9 @@ function defaultAction(type) {
     case 'multi': return { type, steps: [] };
     case 'mic_mute': case 'stopwatch': case 'reset': case 'join': return { type };
     case 'focus': return { type, work: 25, rest: 5, long: 15 };
-    case 'timer': return { type, seconds: 300 };
+    case 'timer': return { type, seconds: 600 };
+    case 'midi': return { type, port: '', kind: 'note', channel: 1, number: 60, value: 127, step: 0 };
+    case 'osc': return { type, host: '', port: 8000, address: '', args: '', step: 0 };
     case 'cycle': case 'random': return { type, steps: [{ type: 'none' }, { type: 'none' }] };
     case 'click': return { type, button: 'left', double: false };
     case 'window': return { type, op: 'minimize' };
@@ -1062,6 +1078,7 @@ function actionEditor(obj, prop, opts, onChange) {
     const type = el('button', 'ghost picktype');
     type.append(el('span', '', typeName(a)), el('small', '', 'Change…'));
     type.onclick = () => pickAction(a.type === 'plugin' ? `plugin|${a.plugin}|${a.action}` : a.type, opts, (i) => {
+      if (i.folder) return guarded(() => makeFolder(opts.at));
       if (i.live) { setField(obj, 'live', i.live); delete obj.live_opt; onChange(); return renderInspector(); }
       obj[prop] = i.make();
       // timers show themselves, and holding the key resets the ones that can be paused
@@ -1101,7 +1118,10 @@ function actionEditor(obj, prop, opts, onChange) {
       t.oninput = () => { a.target = t.value; onChange(); };
       const b = el('button', 'ghost fixed', 'Browse…');
       b.onclick = async () => { const p = await invoke('pick_file', { images: false }); if (p) { a.target = t.value = p; if (opts.key) await programIcon(obj, p); onChange(); if (opts.key) renderInspector(); } };
-      row.append(t, b);
+      const dir = el('button', 'ghost fixed', 'Folder…');
+      dir.title = 'Choose a folder to open';
+      dir.onclick = async () => { const p = await invoke('pick_folder'); if (p) { a.target = t.value = p; onChange(); } };
+      row.append(t, b, dir);
       needs(t, () => blankText(a.target));
       field(wrap, 'Program, file, folder or link', row);
       const l = el('label', 'inline');
@@ -1113,6 +1133,8 @@ function actionEditor(obj, prop, opts, onChange) {
       l.append(cb, el('span', '', 'If it is already open, switch to it'));
       wrap.append(l);
     }
+    if (a.type === 'midi') wrap.append(midiEditor(a, onChange));
+    if (a.type === 'osc') wrap.append(oscEditor(a, onChange));
     if (a.type === 'web') {
       const t = el('input');
       t.value = a.url;
@@ -1222,7 +1244,7 @@ function actionEditor(obj, prop, opts, onChange) {
       for (const [v, t] of [['next', 'Next page'], ['prev', 'Previous page'], ['back', 'Back (last page)'], ['home', 'Home page']]) {
         const o = el('option', '', t); o.value = v; s.append(o);
       }
-      for (const p of config.pages) { const o = el('option', '', '→ ' + (profiles().length > 1 ? profileName(p.profile) + ': ' : '') + (p.name || 'Untitled')); o.value = p.id; s.append(o); }
+      for (const p of config.pages) { const o = own(el('option', '', '→ ' + (profiles().length > 1 ? profileName(p.profile) + ': ' : '') + (p.name || tr('Untitled')))); o.value = p.id; s.append(o); }
       s.value = a.target;
       s.onchange = () => { a.target = s.value; onChange(); };
       field(wrap, 'Page', needs(s, () => wants(a).length > 0));
@@ -1315,7 +1337,10 @@ function actionEditor(obj, prop, opts, onChange) {
       const set = () => { a.seconds = Math.max(1, Math.min(86399, Math.round((+m.value || 0) * 60 + (+s.value || 0)))); onChange(); };
       const m = num(Math.floor(a.seconds / 60), 1439), s = num(a.seconds % 60, 59);
       row.append(m, el('span', 'fixed', 'min'), s, el('span', 'fixed', 's'));
-      field(wrap, 'Length', row);
+      field(wrap, 'How long', row);
+      const quick = el('div', 'row');
+      for (const n of [1, 3, 5, 10, 15, 30, 60]) { const b = el('button', 'ghost', `${n} min`); b.onclick = () => { m.value = n; s.value = 0; set(); }; quick.append(b); }
+      wrap.append(quick);
       wrap.append(el('p', 'hint', 'Press to start, press again to stop. The key counts down, then flashes and plays a sound.'));
     }
     if (a.type === 'multi') wrap.append(multiEditor(a, onChange));
@@ -1373,7 +1398,7 @@ function hotkeyEditor(a, onChange) {
     });
   };
   drawMods();
-  box.append(el('p', 'hint', 'Shortcuts the system grabs first (like ' + (IS_MAC ? 'Cmd+Tab' : IS_WIN ? 'Win+L' : 'Super+L') + ') can be set with the boxes:'), mods);
+  box.append(el('p', 'hint', `Shortcuts the system grabs first (like ${IS_MAC ? 'Cmd+Tab' : IS_WIN ? 'Win+L' : 'Super+L'}) can be set with the boxes:`), mods);
   return box;
 }
 
@@ -1477,6 +1502,7 @@ async function init() {
   const s = await invoke('get_state');
   config = s.config;
   status = s.status;
+  await langStart(config.language).catch(() => {});
   s.decks.forEach(keepStatus);
   savedPages = JSON.stringify(config.pages);
   await startPlugins();
@@ -1558,4 +1584,4 @@ async function init() {
   setTimeout(() => { if (!guide.open && !status.connected && !Object.keys(config.decks).length) openGuide(); }, 3000);
 }
 
-init().catch((e) => toast('Failed to start: ' + e, true));
+init().catch((e) => toast(`Failed to start: ${e}`, true));
