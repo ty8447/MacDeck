@@ -123,9 +123,10 @@ function wants(a) {
     case 'text': return a.text ? [] : ['text'];
     case 'hotkey': return a.keys.length || a.mods ? [] : ['shortcut'];
     case 'command': return blankText(a.command) ? ['command'] : [];
+    case 'mouse': return a.id ? [] : ['mouse recording'];
     case 'sound': return blankText(a.path) && a.mode !== 'silence' ? ['sound file'] : [];
     case 'obs': return ['scene', 'mute'].includes(a.op) && blankText(a.name) ? [a.op === 'scene' ? 'OBS scene' : 'OBS audio source'] : [];
-    case 'page': return ['next', 'prev', 'back', 'home'].includes(a.target) || config.pages.some((p) => p.id === a.target) ? [] : ['page'];
+    case 'page': return ['next', 'prev', 'back', 'home', 'profile-next', 'profile-prev'].includes(a.target) || (a.target[0] === '=' && profiles().includes(a.target.slice(1))) || config.pages.some((p) => p.id === a.target) ? [] : ['page'];
     case 'join': return config.calendar ? [] : ['calendar address (Deck settings)'];
     case 'plugin': return plugins.length && !pluginOf(a) ? ['plugin that is not installed'] : [];
     case 'multi': return a.steps.length ? a.steps.flatMap((s) => wants(s.action)) : ['at least one step'];
@@ -136,7 +137,7 @@ function wants(a) {
 function missing(key) {
   const live = key.live === 'weather' ? (blankText(placeOf(key.live_opt).place) ? ['place for the weather'] : [])
     : key.live === 'value' ? (blankText(key.live_opt) ? ['web address'] : []) : key.live === 'meeting' && !config.calendar ? ['calendar address (Deck settings)'] : [];
-  return [...new Set([...live, ...wants(key.action), ...wants(key.hold), ...wants(key.double)])];
+  return [...new Set([...live, ...wants(key.action), ...wants(key.hold), ...wants(key.double), ...wants(key.triple)])];
 }
 const missingDial = (d) => [...new Set([d, ...(d.more || [])].flatMap((f) => [f.left, f.right, f.press, f.push_left, f.push_right]).flatMap(wants))];
 // A field that has to be filled in shows it with a red outline while it is not.

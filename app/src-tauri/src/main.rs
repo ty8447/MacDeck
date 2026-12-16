@@ -8,6 +8,7 @@ mod device;
 mod engine;
 mod lang;
 mod live;
+mod mouse;
 mod music;
 mod obs;
 mod plugins;
@@ -419,6 +420,38 @@ async fn import_pages(eng: State<'_, Engine>, path: String) -> Result<Config, St
     add_bundle(&eng, config::Bundle::read(std::path::Path::new(&path))?)
 }
 
+#[derive(serde::Serialize)]
+struct Recorded {
+    id: String,
+    ms: u32,
+    clicks: usize,
+}
+
+/// Puts the window away and records the mouse until Esc is pressed.
+#[tauri::command]
+async fn record_mouse(app: AppHandle, eng: State<'_, Engine>) -> Result<Recorded, String> {
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err("It is recording already".into());
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.minimize();
+    }
+    let r = tauri::async_runtime::spawn_blocking(|| {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        mouse::record()
+    })
+    .await;
+    BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
+    open_window(&app);
+    let r = r.map_err(|e| e.to_string())??;
+    if r.events.is_empty() {
+        return Err("The mouse did nothing".into());
+    }
+    let id = store_asset(&eng, &serde_json::to_vec(&r).map_err(|e| e.to_string())?, "mouse")?;
+    Ok(Recorded { id, ms: r.ms, clicks: r.clicks() })
+}
+
 /// Suggestions for the place of the weather.
 #[tauri::command]
 async fn find_places(name: String, language: String) -> Result<Vec<live::Place>, String> {
@@ -596,6 +629,7 @@ fn main() {
             import_pages,
             look_at_file,
             find_places,
+            record_mouse,
             export_buttons,
             import_buttons,
             get_autostart,

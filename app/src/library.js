@@ -71,9 +71,12 @@ async function makeIcon(look) {
 
 // ---------------- dragging keys: swap, or copy with Ctrl, also onto other pages ----------------
 // Pointer events, because the window hands real drag and drop to the program for pictures from outside.
+// A button from the list beside the keys has `preset` instead of a page and a key.
 let drag = null;
 document.addEventListener('pointerdown', (e) => {
   const cell = e.button === 0 && e.target.closest('#grid .key');
+  const offer = e.button === 0 && e.target.closest('#shelf .offer');
+  if (offer && !e.target.closest('.gone')) drag = { preset: offer.preset, look: offer.firstChild, x: e.clientX, y: e.clientY, ghost: null };
   if (cell && !dirty()) drag = { page: page().id, index: +cell.dataset.key, x: e.clientX, y: e.clientY, ghost: null };
 });
 const pageById = (id) => config.pages.find((p) => p.id === id);
@@ -89,8 +92,8 @@ document.addEventListener('pointermove', (e) => {
   if (!(e.buttons & 1)) return endDrag();
   if (!drag.ghost) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
-    const key = pageById(drag.page).keys[drag.index];
-    drag.ghost = keyView(key, 84, liveSample(key), `${drag.page}.${drag.index}`);
+    const key = drag.preset ? drag.preset.key : pageById(drag.page).keys[drag.index];
+    drag.ghost = key ? keyView(key, 84, liveSample(key), `${drag.page}.${drag.index}`) : drag.look.cloneNode(true);
     drag.ghost.classList.add('ghost-key');
     document.body.append(drag.ghost);
   }
@@ -113,12 +116,13 @@ document.addEventListener('pointerup', (e) => {
   if (!drag || !drag.ghost) { drag = null; return; }
   const over = document.elementFromPoint(e.clientX, e.clientY);
   const cell = over && over.closest('#grid .key');
-  const from = pageById(drag.page), i = drag.index;
+  const from = pageById(drag.page), i = drag.index, preset = drag.preset;
   endDrag();
   // the click that follows must not select the key where the drag began
   const stop = (c) => c.stopPropagation();
   window.addEventListener('click', stop, { capture: true, once: true });
   setTimeout(() => window.removeEventListener('click', stop, true), 0);
+  if (preset) { if (cell) dropPreset(preset, +cell.dataset.key); return; }
   if (!cell || !from) return;
   const to = page(), j = +cell.dataset.key;
   if (to === from && i === j) return;
@@ -141,7 +145,7 @@ function searchKeys(text) {
   config.pages.forEach((p, pi) => {
     add({ page: pi, name: p.name || 'Untitled', about: 'Page' }, '');
     p.keys.forEach((k, i) => {
-      const acts = [k.action, k.hold, k.double].filter(Boolean).map(summary).filter(Boolean).join(', ');
+      const acts = [k.action, k.hold, k.double, k.triple].filter(Boolean).map(summary).filter(Boolean).join(', ');
       const title = k.title.replace(/\n/g, ' ').trim();
       const shows = (LIVE.find((l) => l[0] === k.live) || [])[1] || '';
       if (title || acts || shows) add({ page: pi, sel: { kind: 'key', index: i }, name: title || acts || shows, about: `${p.name}, ${keyName(i)}` }, [acts, shows, k.icon || ''].join(' '));
@@ -189,6 +193,14 @@ function listed(profile) {
 
 // ---------------- keys on every page ----------------
 const isEmpty = (k) => k.action.type === 'none' && !k.image && !k.title.trim() && !k.live && !k.on && k.bg.toLowerCase() === '#000000';
+/** Every action in the setup, with those inside others. */
+function allActions(f) {
+  const deep = (a) => { if (!a) return; f(a); (a.steps || []).forEach((s) => deep(s.action || s)); };
+  const dial = (d) => { [d.left, d.right, d.press, d.push_left, d.push_right].forEach(deep); (d.more || []).forEach(dial); };
+  const key = (k) => [k.action, k.hold, k.double, k.triple].forEach(deep);
+  for (const p of [...config.pages, ...(config.templates || [])]) { p.keys.forEach(key); (p.dials || []).forEach(dial); }
+  (config.buttons || []).forEach((b) => key(b.key));
+}
 const sameProfile = (p) => config.pages.filter((x) => (x.profile || '') === (p.profile || ''));
 function pin(i) {
   letGo();

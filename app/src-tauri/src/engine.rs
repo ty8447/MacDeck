@@ -63,6 +63,7 @@ pub enum Cmd {
     Obs(Option<obs::Live>),
     /// A sound file played to its end, was stopped or failed.
     SoundOver(String, Arc<AtomicBool>, Result<(), String>, Origin),
+    MouseOver(Arc<AtomicBool>, Result<(), String>, Origin),
 }
 
 /// Marks what it sends with the connection it came from.
@@ -259,6 +260,7 @@ pub fn start(app: AppHandle, paths: Paths) -> Engine {
         font: None,
         cycles: HashMap::new(),
         sounds: HashMap::new(),
+        mouse: None,
         dial_at: HashMap::new(),
         ports: Default::default(),
         midi_now: HashMap::new(),
@@ -523,6 +525,8 @@ struct State {
     cycles: HashMap<(String, u8), usize>,
     /// Files playing now, each with its stop flag.
     sounds: HashMap<String, Vec<Arc<AtomicBool>>>,
+    /// The recording of the mouse that is playing, and how to end it.
+    mouse: Option<(String, Arc<AtomicBool>)>,
     /// Which of its functions a dial has now.
     dial_at: HashMap<(String, u8), usize>,
 
@@ -582,6 +586,8 @@ fn part_length(work: u32, rest: u32, long: u32, part: usize) -> Duration {
 const HOLD: u8 = config::MAX_KEYS as u8;
 const DOUBLE: u8 = 2 * HOLD;
 const DIAL: u8 = plugins::DIAL;
+/// After the page of a triple-press, whose number is that of the double-press: a byte has no room for more.
+const TRIPLE: &str = "+3";
 
 fn key_of(n: u8) -> Option<u8> {
     match n {
@@ -598,11 +604,13 @@ const HOLD_AFTER: Duration = Duration::from_millis(400);
 const DOUBLE_WITHIN: Duration = Duration::from_millis(250);
 const REPEAT_EVERY: Duration = Duration::from_millis(120);
 
-/// A key that does different things when tapped, held or pressed twice, while that is undecided.
+/// A key that does different things when tapped, held or pressed several times, while that is undecided.
 struct Gesture {
     key: Key,
     page: String,
-    /// Released once, and waiting for a second press.
+    /// How often it was pressed: 1, or 2 if a third press counts.
+    presses: u8,
+    /// Released, and waiting for another press.
     up: bool,
     since: Instant,
 }
@@ -927,6 +935,14 @@ impl State {
                     self.fail(format!("Could not play {path}: {e}"), &o);
                 }
             }
+            Cmd::MouseOver(flag, r, o) => {
+                if self.mouse.as_ref().is_some_and(|m| Arc::ptr_eq(&m.1, &flag)) {
+                    self.mouse = None;
+                }
+                if let Err(e) = r {
+                    self.fail(e, &o);
+                }
+            }
             Cmd::Updating(s) => self.set_status(|st| st.updating = s),
             Cmd::Audio(a) => self.audio = a,
             Cmd::Media(mut m) => {
@@ -1093,8 +1109,9 @@ impl State {
 
     fn flash_here(&mut self, origin: &Origin, color: u16, ms: u16) {
         let Some((page, n)) = origin else { return };
+        let page = page.strip_suffix(TRIPLE).unwrap_or(page);
         let Some(k) = key_of(*n) else { return };
-        if (*page != self.d.page_id && *page != self.at(k).0) || self.d.testing || !self.has_states() {
+        if (page != self.d.page_id && page != self.at(k).0) || self.d.testing || !self.has_states() {
             return;
         }
         if let Some(l) = &self.d.link {
@@ -1162,6 +1179,14 @@ impl State {
         }
     }
 
+    /// Is this the page, or a page of the profile, that an action leads to?
+    fn shows(&self, page: &str, target: &str) -> bool {
+        match target.strip_prefix('=') {
+            Some(name) => self.config().pages.iter().any(|p| p.id == page && p.profile == name),
+            None => page == target,
+        }
+    }
+
     /// Is the thing this action controls on? None if there is no way to know.
     fn known_state(&self, a: &Action, k: u8) -> Option<bool> {
         match a {
@@ -1179,9 +1204,9 @@ impl State {
             Action::Focus { .. } | Action::Stopwatch => Some(self.runs.get(&self.at(k)).is_some_and(|r| r.since.is_some())),
             Action::Join => Some(self.readings.get(&self.meeting()).is_some_and(|r| r.warn > 0)),
             Action::Page { target, deck } => Some(match deck.as_str() {
-                "" => *target == self.d.page_id,
-                "all" => self.all_decks().all(|d| d.link.is_none() || d.page_id == *target),
-                id => self.all_decks().any(|d| d.id() == Some(id) && d.page_id == *target),
+                "" => self.shows(&self.d.page_id, target),
+                "all" => self.all_decks().all(|d| d.link.is_none() || self.shows(&d.page_id, target)),
+                id => self.all_decks().any(|d| d.id() == Some(id) && self.shows(&d.page_id, target)),
             }),
             Action::Midi { port, mode, .. } => {
                 let v = self.midi_now.get(&(port.clone(), crate::music::midi_of(a)?)).map(|v| *v > 0);
@@ -1190,6 +1215,7 @@ impl State {
             Action::Plugin { .. } => Some(self.host.state(&(self.d.page_id.clone(), k)) > 0),
             Action::Multi { steps } => steps.iter().find_map(|s| self.known_state(&s.action, k)),
             Action::Cycle { .. } => Some(self.cycles.get(&self.at(k)).is_some_and(|i| *i > 0)),
+            Action::Mouse { id, .. } => Some(self.mouse.as_ref().is_some_and(|m| m.0 == *id)),
             Action::Sound { path, .. } => Some(self.sounds.contains_key(path.trim())),
             Action::SoundDevice { id, input, .. } if !id.is_empty() => Some(*id == if *input { &self.audio.input } else { &self.audio.output }.as_str()),
             _ => None,
@@ -2124,7 +2150,7 @@ impl State {
                 }
             }
             id => {
-                if let Some(i) = cfg.page_index(id) {
+                if let Some(i) = cfg.profile_page(self.d.page, id).or_else(|| cfg.page_index(id)) {
                     self.go(i, true)
                 }
             }
@@ -2145,7 +2171,7 @@ impl State {
         let at = self.at(key);
         if down && !self.d.testing {
             let before = k.action.is_none();
-            for a in [&mut k.action, &mut k.hold, &mut k.double] {
+            for a in [&mut k.action, &mut k.hold, &mut k.double, &mut k.triple] {
                 if !self.may(a, k.locked) {
                     *a = Action::None;
                 }
@@ -2165,7 +2191,7 @@ impl State {
         if !down {
             match self.d.gestures.remove(&key) {
                 // let go before it counted as held
-                Some(g) if !g.up && g.key.double.is_none() => self.tap_key(&g, key),
+                Some(g) if !g.up && g.presses == 1 && g.key.double.is_none() && g.key.triple.is_none() => self.tap_key(&g, key),
                 Some(g) if !g.up => {
                     self.d.gestures.insert(key, Gesture { up: true, since: Instant::now(), ..g });
                 }
@@ -2174,15 +2200,21 @@ impl State {
             return;
         }
         if let Some(g) = self.d.gestures.remove(&key) {
-            if g.page == at.0 {
+            if g.page != at.0 {
+                self.settle(g, key);
+            } else if g.presses == 2 {
+                return self.press(key, true, Some(g.key.triple), Some((g.page + TRIPLE, key + DOUBLE)));
+            } else if g.key.triple.is_none() {
                 return self.press(key, true, Some(g.key.double), Some((g.page, key + DOUBLE)));
+            } else {
+                self.d.gestures.insert(key, Gesture { presses: 2, up: false, since: Instant::now(), ..g });
+                return;
             }
-            self.tap_key(&g, key);
         }
-        if k.hold.is_none() && k.double.is_none() {
+        if k.hold.is_none() && k.double.is_none() && k.triple.is_none() {
             self.press_key(&k, at);
         } else {
-            self.d.gestures.insert(key, Gesture { key: k, page: at.0, up: false, since: Instant::now() });
+            self.d.gestures.insert(key, Gesture { key: k, page: at.0, presses: 1, up: false, since: Instant::now() });
         }
     }
 
@@ -2224,6 +2256,19 @@ impl State {
         self.tap(&g.key.action, &Some(at));
     }
 
+    /// No further press came.
+    fn settle(&mut self, g: Gesture, key: u8) {
+        if g.presses == 1 {
+            self.tap_key(&g, key);
+        } else if g.key.double.is_none() {
+            // nothing is set for two presses, so they are two single ones
+            self.tap_key(&g, key);
+            self.tap_key(&g, key);
+        } else {
+            self.tap(&g.key.double, &Some((g.page, key + DOUBLE)));
+        }
+    }
+
     /// If nobody can know whether the action is on, its look changes with every press.
     fn flip_look(&mut self, k: &Key, at: &(String, u8)) {
         if k.on.is_some() && self.known_state(&k.action, at.1).is_none() && !self.toggled.remove(at) {
@@ -2243,8 +2288,10 @@ impl State {
         let ready: Vec<u8> = self.d.gestures.iter().filter(|(_, g)| g.decided_at() <= now).map(|(k, _)| *k).collect();
         for k in ready {
             let g = self.d.gestures.remove(&k).unwrap();
-            if g.up {
-                self.tap_key(&g, k);
+            if g.up || (g.presses == 2 && g.key.double.is_none()) {
+                self.settle(g, k);
+            } else if g.presses == 2 {
+                self.press(k, true, Some(g.key.double), Some((g.page, k + DOUBLE)));
             } else if g.key.hold.is_none() {
                 self.press_key(&g.key, (g.page, k));
             } else {
@@ -2601,6 +2648,27 @@ impl State {
                     let i = RandomState::new().hash_one(0) as usize % steps.len();
                     self.tap(&steps[i], origin);
                 }
+            }
+            Action::Mouse { id, times, speed, .. } => {
+                let was = self.mouse.take();
+                if let Some((_, stop)) = &was {
+                    stop.store(true, Ordering::Relaxed);
+                }
+                if was.is_some_and(|w| w.0 == *id) || id.is_empty() {
+                    return;
+                }
+                let r = std::fs::read(self.paths.asset(id)).map_err(|_| "The mouse recording is gone".to_string()).and_then(|b| crate::mouse::Recording::read(&b));
+                let r = match r {
+                    Ok(r) => r,
+                    Err(e) => return self.fail(e, origin),
+                };
+                let flag = Arc::new(AtomicBool::new(false));
+                self.mouse = Some((id.clone(), flag.clone()));
+                let (tx, times, speed, o) = (self.to_me(), *times, *speed, origin.clone());
+                std::thread::spawn(move || {
+                    let end = crate::mouse::play(&r, times, speed, &flag);
+                    let _ = tx.send(Cmd::MouseOver(flag, end, o));
+                });
             }
             Action::Click { button, double } => {
                 if let Err(e) = system::click(button, *double) {

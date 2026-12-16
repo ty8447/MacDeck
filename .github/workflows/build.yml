@@ -44,6 +44,10 @@ jobs:
       - run: |
           cargo test gets_from_the_web -- --ignored --nocapture 2>&1 | tee "$RUNNER_TEMP/web.log" || { echo "::error::$(tail -12 "$RUNNER_TEMP/web.log" | tr '\r\n' ' |')"; exit 1; }
         working-directory: app/src-tauri
+      # moves the pointer of the build computer
+      - if: matrix.name == 'Windows'
+        run: cargo test mouse_really_moves -- --ignored --nocapture
+        working-directory: app/src-tauri
       - if: matrix.name == 'macOS'
         run: cargo test asks_this_mac -- --ignored --nocapture
         working-directory: app/src-tauri

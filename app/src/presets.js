@@ -106,9 +106,11 @@ const PRESETS = [
   ]],
   ['Several actions', FX.amber, [
     ['Several steps', 'multi action macro sequence', T('Steps', 'list-checks', { type: 'multi', steps: [] })], ['Switch between two actions', 'alternate toggle', T('Switch', 'repeat', { type: 'cycle', steps: [NONE, NONE] })], ['A random action', 'chance', T('Random', 'shuffle', { type: 'random', steps: [NONE, NONE] })],
+    ['Press, hold, double, triple', 'multi action multiaction several different long tap gesture', T('Multi', 'layers-2', NONE, { more: { hold: { type: 'none' } } })],
+    IS_WIN && ['Mouse recording', 'macro record replay repeat loop auto clicker autoclick', T('Mouse', 'mouse-pointer-click', { type: 'mouse', id: '', times: 1, speed: 100, ms: 0, clicks: 0 })],
   ]],
   ['Mac Deck', FX.blue, [
-    { name: 'New folder of buttons', words: 'folder page group sub', t: T('Folder', 'folder', NONE, { color: '#ffc95c' }), run: (i) => makeFolder(i) }, ['Go to a page', 'folder open', T('Page', 'folder', { type: 'page', target: '' })], ['Next page', '', T('Next', 'chevron-right', { type: 'page', target: 'next' })], ['Previous page', '', T('Previous', 'chevron-left', { type: 'page', target: 'prev' })], ['Page before', 'back return', T('Back', 'corner-up-left', { type: 'page', target: 'back' })], ['First page', 'home', T('Home', 'house', { type: 'page', target: 'home' })],
+    { name: 'New folder of buttons', words: 'folder page group sub', t: T('Folder', 'folder', NONE, { color: '#ffc95c' }), run: (i) => makeFolder(i) }, ['Go to a page', 'folder open', T('Page', 'folder', { type: 'page', target: '' })], ['Next page', '', T('Next', 'chevron-right', { type: 'page', target: 'next' })], ['Previous page', '', T('Previous', 'chevron-left', { type: 'page', target: 'prev' })], ['Page before', 'back return', T('Back', 'corner-up-left', { type: 'page', target: 'back' })], ['Switch profile', 'profile set of pages next', T('Profile', 'layers', { type: 'page', target: 'profile-next' })], ['First page', 'home', T('Home', 'house', { type: 'page', target: 'home' })],
     ['Deck brighter', 'brightness light', T('Brighter', 'sun', { type: 'deck', op: 'brighter', level: 10 }, { more: { repeat: true } })], ['Deck dimmer', 'brightness dark', T('Dimmer', 'sun-dim', { type: 'deck', op: 'dimmer', level: 10 }, { more: { repeat: true } })], ['Deck off', 'sleep screen dark', T('Deck off', 'moon-star', { type: 'deck', op: 'sleep', level: 0 })],
   ]],
 ].map(([group, color, list]) => ({ group, color, list: list.filter(Boolean).map((x) => (Array.isArray(x) ? { name: x[0], words: x[1], t: x[2] } : x)).map((x) => ({ ...x, id: `${group}/${x.name}`, group, t: { ...(color ? { color } : {}), ...x.t } })) }));
@@ -127,13 +129,17 @@ function isPreset(key, p) {
   return a.type === b.type && same(a, b) && [t.title || '', tr(t.title || '')].includes(key.title) && icon === (t.icon || '') && (!icon || color === (t.color || '#ffffff')) && (!key.image || !!icon) && (key.live || '') === (t.live || '')
     && key.bg === (t.bg || '#000000') && key.title_size === 26 && key.title_color === '#ffffff' && !key.title_font && !key.title_style && (key.design ? (movesOf(key.design.layers[0])[0] || {}).fx || '' : '') === (t.fx || '');
 }
-async function usePreset(i, p) {
-  if (p.run) { if (!held || canon(held.before) !== canon(page().keys[i])) cancelEdit(); return p.run(i); }
-  const was = page().keys[i], key = p.key ? clone(p.key) : await keyFrom(p.t);
+async function presetKey(p) {
+  if (p.blank) return blankKey();
+  const key = p.key ? clone(p.key) : await keyFrom(p.t);
   delete key.pinned;
   if (p.id) key.made_from = p.id;
+  return key;
+}
+async function usePreset(i, p) {
+  if (p.run) { if (!held || canon(held.before) !== canon(page().keys[i])) cancelEdit(); return p.run(i); }
+  const was = page().keys[i], key = await presetKey(p);
   if (was.pinned) key.pinned = true;
-  if (p.blank) Object.assign(key, blankKey(), was.pinned ? { pinned: true } : {});
   page().keys[i] = key;
   editOn = false;
   changed();
@@ -158,9 +164,10 @@ function presetHead(box, key, i) {
 }
 
 let presetGroup = '';
-async function choosePreset(i) {
-  await loadIcons();
-  const [card, close] = dialog('presets'), find = el('input'), groups = el('div', 'groups'), list = el('div', 'buttons'), foot = el('div', 'foot'), x = el('button', 'ghost', 'Cancel');
+// The list of premade buttons with its search and groups. `pick` gets the chosen one; `i` is the key it is for, if
+// there is one; `leave` makes room before another window opens.
+function presetBrowser({ i, pick, leave, shelf }) {
+  const find = el('input'), groups = el(shelf ? 'select' : 'div', 'groups'), list = el('div', 'buttons');
   const mine = () => (config.buttons || []).map((b) => ({ own: b, name: b.name, words: 'own mine', group: 'My buttons', key: b.key }));
   Object.assign(find, { type: 'search', placeholder: 'Search, for example record, weather, mute, youtube', spellcheck: false });
   const tile = (p) => {
@@ -177,7 +184,8 @@ async function choosePreset(i) {
     b.append(el('small', '', p.name));
     if (t && t.live) b.append(el('i', 'badge', 'live'));
     b.title = p.name;
-    b.onclick = () => { close(); usePreset(i, p); };
+    b.onclick = () => pick(p);
+    b.preset = p;
     if (p.own) {
       const d = el('span', 'gone', '✕');
       d.title = 'Take it out of this list';
@@ -193,7 +201,11 @@ async function choosePreset(i) {
   const draw = () => {
     const text = find.value.trim(), names = ['', 'My buttons', ...PRESETS.map((g) => g.group)];
     if (!names.includes(presetGroup)) presetGroup = '';
-    groups.replaceChildren(...names.map((g) => {
+    if (shelf) {
+      groups.replaceChildren(...names.map((g) => option(g, g || 'All')));
+      groups.value = presetGroup;
+      groups.onchange = () => { presetGroup = groups.value; find.value = ''; draw(); };
+    } else groups.replaceChildren(...names.map((g) => {
       const b = el('button', 'ghost' + (!text && g === presetGroup ? ' on' : ''), g || 'All');
       b.onclick = () => { presetGroup = g; find.value = ''; draw(); };
       return b;
@@ -211,8 +223,8 @@ async function choosePreset(i) {
     if (presetGroup === 'My buttons') {
       const bar = el('div', 'row wide'), all = config.buttons || [];
       const add = (t, f) => { const b = el('button', 'ghost', t); b.onclick = f; bar.append(b); };
-      if (!isEmpty(page().keys[i])) add('Save this key as a button…', () => { close(); keepButton(i); });
-      add('Import buttons…', async () => { const path = await invoke('pick_file', { images: false, pages: true }); if (path) { close(); await importFile(path).catch((x) => toast(String(x), true)); } });
+      if (i !== undefined && !isEmpty(page().keys[i])) add('Save this key as a button…', () => { leave(); keepButton(i); });
+      add('Import buttons…', async () => { const path = await invoke('pick_file', { images: false, pages: true }); if (path) { leave(); await importFile(path).catch((x) => toast(String(x), true)); } });
       if (all.length) add('Export all…', () => exportButtons(all.map((b) => b.name)));
       list.append(el('h3', 'wide', 'My buttons'), bar, el('p', 'hint wide', all.length ? 'A file holds the texts, addresses and plugin settings of its buttons. Look for passwords in them before you share it.' : 'Set up a key as you like it, then press "Save as my own button" below its settings. It waits here for every other key, and you can share it as a file.'), ...mine().map(tile));
       return;
@@ -221,14 +233,68 @@ async function choosePreset(i) {
   };
   find.oninput = draw;
   find.onkeydown = (e) => { const b = list.querySelector('button.offer'); if (e.key === 'Enter' && find.value.trim() && b) b.click(); };
+  draw();
+  return { find, groups, list, draw };
+}
+
+async function choosePreset(i) {
+  await loadIcons();
+  const [card, close] = dialog('presets'), foot = el('div', 'foot'), x = el('button', 'ghost', 'Cancel');
+  const { find, groups, list } = presetBrowser({ i, leave: close, pick: (p) => { close(); usePreset(i, p); } });
   x.onclick = close;
   foot.append(el('p', 'hint', 'You can change everything afterwards.'), el('span', 'spacer'), x);
   const cols = el('div', 'cols');
   cols.append(groups, list);
   card.append(el('h1', '', `A button for key ${keyNo(i)}`), find, cols, foot);
-  draw();
   find.focus();
 }
+
+// ---------------- the same list beside the keys, to drag buttons from ----------------
+let shelf = null;
+async function openShelf() {
+  await loadIcons();
+  const box = $('#shelf'), x = el('button', 'ghost icon', '✕'), h = el('h2', '', 'Buttons');
+  shelf = presetBrowser({ shelf: true, leave: () => {}, pick: (p) => {
+    // clicked instead of dragged: the first free key
+    const free = spots().find((n) => isEmpty(page().keys[n]));
+    if (free === undefined) toast('This page has no empty key. Drag the button onto the key it should replace', true); else dropPreset(p, free);
+  } });
+  x.title = 'Close';
+  x.onclick = closeShelf;
+  h.append(x);
+  box.replaceChildren(h, el('p', 'hint', 'Drag a button onto a key, or click it to use the next empty key. Click a key to change its settings.'), shelf.find, shelf.groups, shelf.list);
+  box.hidden = false;
+  $('#buttonsBtn').classList.add('on');
+  shelf.find.focus();
+}
+function closeShelf() {
+  shelf = null;
+  $('#shelf').hidden = true;
+  $('#shelf').replaceChildren();
+  $('#buttonsBtn').classList.remove('on');
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#buttonsBtn')) return shelf ? closeShelf() : openShelf();
+});
+// Choosing a key, a dial or the settings needs the place of the list. Early, because the click draws the keys anew.
+document.addEventListener('click', (e) => { if (shelf && e.target.closest('#grid .key, .dial, #settingsBtn')) closeShelf(); }, true);
+document.addEventListener('keydown', (e) => { if (shelf && e.key === 'Escape' && e.target.closest('#shelf')) closeShelf(); });
+
+/** Puts a button on a key of the page in the window, at once. Undo takes it back. */
+async function dropPreset(p, i) {
+  const to = page();
+  if (to.keys[i].pinned) return toast('A key that shows on every page stays in its place. Right-click it to change that', true);
+  const key = p.run ? null : await presetKey(p);
+  letGo();
+  editOn = false;
+  sel = { kind: 'key', index: i };
+  if (p.run) { closeShelf(); return p.run(i); }
+  to.keys[i] = key;
+  changed();
+  renderAll();
+}
+
+
 
 // ---------------- helpers for whole keys. They take effect at once, undo takes them back ----------------
 function putKey(i, key) {
@@ -249,7 +315,7 @@ async function exportButtons(names) {
 
 // What the keys of a file can do, said before it is imported.
 const CAN = {
-  command: 'Runs a command', open: 'Opens', plugin: 'Uses the plugin', close: 'Closes the program', power: 'Computer', text: 'Types the text',
+  command: 'Runs a command', open: 'Opens', plugin: 'Uses the plugin', close: 'Closes the program', power: 'Computer', mouse: 'Moves and clicks the mouse', text: 'Types the text',
   keys: 'Presses shortcuts with the Windows or Command key', web: 'Sends a web request to', osc: 'Sends OSC to', sound: 'Plays the sound', reads: 'Reads this address by itself while it shows',
 };
 function askImport(c) {
@@ -279,6 +345,7 @@ async function importFile(path) {
   config.buttons = (await invoke('import_buttons', { path })).buttons;
   lastSaved = '';
   changed({ grid: false });
+  if (shelf) shelf.draw();
   toast(`Added ${c.count} button${c.count === 1 ? '' : 's'}. They are in the list of premade buttons, under My buttons`);
 }
 

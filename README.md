@@ -13,6 +13,9 @@ Windows, macOS and Linux decides what they do. One app and one firmware run ever
 - **Music, light and Adobe:** the deck is a MIDI device for FL Studio, Ableton Live and others, and sends OSC to lighting consoles and
   show control. There are buttons for Photoshop, Premiere and more ([how](docs/MUSIC_AND_LIGHT.md)).
 - **More than 250 premade buttons**, with live ones among them. Save your own buttons in the same list, and share them as files.
+  Drag them onto the keys.
+- **One key, several jobs:** different actions for press, hold, double and triple press, several steps in a row, or a recording
+  of the mouse that plays once, many times or until you stop it (Windows).
 - **Works with the lock screen**: choose which keys work while the computer is locked.
 - **Templates** for whole pages: streaming, music, meetings, video editing and more, and you can make your own.
 - **Moving icons:** about 90 ready ones, and an icon editor with layers, several movements on top of each other, and key frames.

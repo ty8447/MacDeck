@@ -135,7 +135,8 @@ function stateOf(a) {
     case 'cycle': return 'the next press will not run the first action';
     case 'sound': return 'the sound is playing';
     case 'sound_device': return a.id ? `${a.name || 'that device'} is in use` : '';
-    case 'page': return ['next', 'prev', 'back', 'home'].includes(a.target) ? '' : 'that page is showing';
+    case 'mouse': return 'the recording is playing';
+    case 'page': return ['next', 'prev', 'back', 'home', 'profile-next', 'profile-prev'].includes(a.target) ? '' : a.target[0] === '=' ? 'that profile is showing' : 'that page is showing';
     case 'obs': return { record: 'OBS is recording', pause: 'the recording is paused', stream: 'OBS is streaming', virtual_cam: 'the virtual camera is on', scene: `"${a.name || 'the scene'}" is live`, mute: `"${a.name || 'the source'}" is muted` }[a.op] || '';
     case 'multi': return a.steps.map((s) => stateOf(s.action)).find(Boolean) || '';
     default: return '';
@@ -184,8 +185,9 @@ function summary(a) {
     case 'app_volume': { const x = a.app ? a.app.replace(/\.exe$/i, '') : tr('Active app'); return a.change ? `${x} vol ${a.change > 0 ? '+' : ''}${a.change}%` : `${x} mute`; }
     case 'scroll': return a.horizontal ? (a.amount > 0 ? 'Scroll right' : 'Scroll left') : (a.amount > 0 ? 'Scroll up' : 'Scroll down');
     case 'page': {
-      const named = { next: 'Next page', prev: 'Previous page', back: 'Back', home: 'Home page' }[a.target];
+      const named = { next: 'Next page', prev: 'Previous page', back: 'Back', home: 'Home page', 'profile-next': 'Next profile', 'profile-prev': 'Previous profile' }[a.target];
       if (named) return named;
+      if (a.target[0] === '=') return '→ ' + profileName(a.target.slice(1));
       const p = config.pages.find((x) => x.id === a.target);
       return '→ ' + (p ? p.name : 'missing page') + (a.deck ? ' (other deck)' : '');
     }
@@ -198,6 +200,7 @@ function summary(a) {
     case 'timer': return `Timer ${clockLength(a.seconds)}`;
     case 'cycle': return a.steps.map(summary).filter(Boolean).join(' / ') || 'Alternate';
     case 'random': return `Random of ${a.steps.length}`;
+    case 'mouse': return 'Mouse recording';
     case 'click': return (a.double ? 'Double-click' : 'Click') + (a.button === 'left' ? '' : ' ' + a.button);
     case 'window': return (WINDOW_OPS.find((o) => o[0] === a.op) || [0, a.op])[1];
     case 'sound_device': return a.id ? (a.name || 'Sound device').replace(/ \(.*/, '') : a.input ? 'Next microphone' : 'Next sound output';
@@ -314,7 +317,7 @@ $('#renameProfile').onclick = () => {
     const name = inp.value.trim().slice(0, 40);
     if (keep && name && name !== profileName(old)) {
       if (profiles().some((p) => profileName(p) === name)) toast('There already is a profile with that name', true);
-      else { config.pages.filter((p) => (p.profile || '') === old).forEach((p) => setField(p, 'profile', name === 'Main' ? '' : name)); changed({ pages: true }); }
+      else { config.pages.filter((p) => (p.profile || '') === old).forEach((p) => setField(p, 'profile', name === 'Main' ? '' : name)); allActions((a) => { if (a.type === 'page' && a.target === '=' + old) a.target = '=' + (name === 'Main' ? '' : name); }); changed({ pages: true }); }
     }
     renderPages();
   };
@@ -642,9 +645,9 @@ function renderKey(box, i) {
   // hold and double-press: out of the way until they are used
   const none = { type: 'none' };
   const more = el('details', 'more');
-  const gestures = () => (whole.hold && whole.hold.type !== 'none') || (whole.double && whole.double.type !== 'none') || whole.repeat;
-  more.open = !!gestures();
-  more.append(el('summary', '', 'Hold and double-press'));
+  const gestures = () => (whole.hold && whole.hold.type !== 'none') || (whole.double && whole.double.type !== 'none') || (whole.triple && whole.triple.type !== 'none') || whole.repeat;
+  more.open = !!gestures() || /\/Press, hold/.test(whole.made_from || '');
+  more.append(el('summary', '', 'Hold, double-press and triple-press'));
   const inner = el('div');
   more.append(inner);
   const drawMore = () => {
@@ -658,9 +661,14 @@ function renderKey(box, i) {
     }));
     if (whole.hold) inner.append(actionEditor(whole, 'hold', {}, () => changed()));
     inner.append(el('label', '', 'Double-press'));
-    const slot = { double: whole.double || { ...none } };
-    inner.append(actionEditor(slot, 'double', {}, () => { if (slot.double.type === 'none') delete whole.double; else whole.double = slot.double; changed(); }));
-    if (gestures() && !whole.repeat) inner.append(el('p', 'hint', 'The normal action now runs when you let go, and with a double-press a quarter of a second later, because the deck first has to see which one you mean. Without this app the deck only runs the normal action.'));
+    const extra = (f) => {
+      const slot = { [f]: whole[f] || { ...none } };
+      inner.append(actionEditor(slot, f, {}, () => { if (slot[f].type === 'none') delete whole[f]; else whole[f] = slot[f]; changed(); }));
+    };
+    extra('double');
+    inner.append(el('label', '', 'Triple-press'));
+    extra('triple');
+    if (gestures() && !whole.repeat) inner.append(el('p', 'hint', 'The normal action now runs when you let go, and with a double-press or triple-press a quarter of a second later, because the deck first has to see which one you mean. Without this app the deck only runs the normal action.'));
   };
   drawMore();
   box.append(more);
@@ -685,6 +693,19 @@ function renderKey(box, i) {
   if (whole.action.type !== 'none' || whole.pinned) tools.append(pb);
   tools.append(test, clear);
   box.append(tools);
+}
+
+function recordMouse(a, done) {
+  const [card, close] = dialog('ask'), foot = el('div', 'foot'), no = el('button', 'ghost', 'Cancel'), go = el('button', '', 'Start recording');
+  no.onclick = close;
+  go.onclick = async () => {
+    close();
+    try { Object.assign(a, await invoke('record_mouse')); toast('Mouse recorded'); done(); } catch (e) { toast(String(e), true); }
+  };
+  foot.append(el('span', 'spacer'), no, go);
+  card.append(el('h1', '', 'Record the mouse'), el('p', 'hint', 'This window goes away and the recording starts at once. Do with the mouse what the key should do, then press Esc. This window comes back.'),
+    el('p', 'hint', 'It records movements, clicks and the wheel for up to 10 minutes, but no keys. The time until you press Esc counts too, as the pause before it repeats.'), foot);
+  go.focus();
 }
 
 async function setPicture(i, path) {
@@ -751,7 +772,7 @@ function renderDial(box, i) {
       fr.append(rm);
     }
     box.append(fr);
-    const all = config.pages[pageIdx].keys.some((k) => [k.action, k.hold, k.double].some((x) => x && x.type === 'dial_next' && x.dial === i));
+    const all = config.pages[pageIdx].keys.some((k) => [k.action, k.hold, k.double, k.triple].some((x) => x && x.type === 'dial_next' && x.dial === i));
     if (more.length && !hasPush() && !all) {
       const b = el('button', 'ghost', 'Make a key that switches it');
       b.onclick = () => guarded(() => {
@@ -1043,14 +1064,14 @@ const TYPES = [
   ['none', 'Nothing'], ['hotkey', 'Keyboard shortcut'], ['text', 'Type text'], ['media', 'Media and volume'],
   ['open', 'Open an app, file or website'], ['close_app', 'Close an app'], ['obs', 'OBS Studio'], ['midi', 'MIDI (music programs)'], ['osc', 'OSC (lighting, show control)'], ['web', 'Web request (no browser)'], ['command', 'Run a command'],
   ['timer', 'Countdown timer'], ['focus', 'Focus timer with breaks'], ['stopwatch', 'Stopwatch'], ['reset', "Reset this key's timer"], ['join', 'Join the next meeting'],
-  ['page', 'Go to a page'], ['deck', 'Deck brightness and sleep'], ['dial_next', "Switch a dial's function"],
+  ['page', 'Go to a page or profile'], ['deck', 'Deck brightness and sleep'], ['dial_next', "Switch a dial's function"],
   ['mic_mute', 'Mute the microphone'], ['sound', 'Play a sound'], ...(IS_MAC ? [] : [['app_volume', "One app's volume"], ['sound_device', 'Switch sound device']]),
-  ['window', 'Window and computer'], ...(IS_WIN ? [['click', 'Mouse click'], ['scroll', 'Scroll']] : []),
+  ['window', 'Window and computer'], ...(IS_WIN ? [['click', 'Mouse click'], ['mouse', 'Mouse recording'], ['scroll', 'Scroll']] : []),
   ['multi', 'Multi-action (several steps)'], ['cycle', 'Alternate (next action each press)'], ['random', 'Random action'],
 ];
 const TYPE_GROUPS = [
   ['Keyboard and media', ['hotkey', 'text', 'media']], ['Programs', ['open', 'close_app', 'obs', 'midi', 'osc', 'web', 'command']], ['Time', ['timer', 'focus', 'stopwatch', 'reset', 'join']],
-  ['Mac Deck', ['page', 'deck', 'dial_next']], ['Sound', ['mic_mute', 'app_volume', 'sound_device', 'sound']], ['Windows and mouse', ['window', 'click', 'scroll']], ['Several actions', ['multi', 'cycle', 'random']],
+  ['Mac Deck', ['page', 'deck', 'dial_next']], ['Sound', ['mic_mute', 'app_volume', 'sound_device', 'sound']], ['Windows and mouse', ['window', 'click', 'mouse', 'scroll']], ['Several actions', ['multi', 'cycle', 'random']],
 ];
 function defaultAction(type) {
   switch (type) {
@@ -1074,6 +1095,7 @@ function defaultAction(type) {
     case 'midi': return { type, port: '', kind: 'note', channel: 1, number: 60, value: 127, step: 0 };
     case 'osc': return { type, host: '', port: 8000, address: '', args: '', step: 0 };
     case 'cycle': case 'random': return { type, steps: [{ type: 'none' }, { type: 'none' }] };
+    case 'mouse': return { type, id: '', times: 1, speed: 100, ms: 0, clicks: 0 };
     case 'click': return { type, button: 'left', double: false };
     case 'window': return { type, op: 'minimize' };
     case 'sound_device': return { type, id: '', name: '', input: false };
@@ -1257,9 +1279,13 @@ function actionEditor(obj, prop, opts, onChange) {
         const o = el('option', '', t); o.value = v; s.append(o);
       }
       for (const p of config.pages) { const o = own(el('option', '', '→ ' + (profiles().length > 1 ? profileName(p.profile) + ': ' : '') + (p.name || tr('Untitled')))); o.value = p.id; s.append(o); }
+      const pg = Object.assign(el('optgroup'), { label: 'Profiles' });
+      pg.append(option('profile-next', 'Next profile'), option('profile-prev', 'Previous profile'), ...profiles().map((x) => own(option('=' + x, '→ ' + profileName(x)))));
+      s.append(pg);
       s.value = a.target;
-      s.onchange = () => { a.target = s.value; onChange(); };
-      field(wrap, 'Page', needs(s, () => wants(a).length > 0));
+      s.onchange = () => { a.target = s.value; onChange(); draw(); };
+      field(wrap, 'Page or profile', needs(s, () => wants(a).length > 0));
+      if (/^(=|profile-)/.test(a.target)) wrap.append(el('p', 'hint', profiles().length > 1 ? 'Opens the first page of that profile. All profiles are on the deck together, up to 64 pages.' : 'A profile is a set of pages. You have one so far: add another in the list above the pages on the left.'));
       const ids = Object.keys(config.decks).filter((id) => id !== 'unknown');
       if (ids.length > 1 || a.deck) {
         const d = el('select');
@@ -1276,6 +1302,22 @@ function actionEditor(obj, prop, opts, onChange) {
       s.value = a.op;
       s.onchange = () => { a.op = s.value; onChange(); };
       field(wrap, 'What to do with the window in front', s);
+    }
+    if (a.type === 'mouse') {
+      const rec = el('button', a.id ? 'ghost' : '', a.id ? 'Record again…' : 'Record…'), row = el('div', 'row');
+      rec.onclick = () => recordMouse(a, () => { onChange(); draw(); });
+      row.append(rec);
+      if (a.id) wrap.append(el('p', 'hint', `The recording takes ${Math.max(1, Math.round(a.ms / 1000))} s and has ${a.clicks} click${a.clicks === 1 ? '' : 's'}.`));
+      wrap.append(needs(row, () => !a.id));
+      wrap.append(el('label', '', 'Play it'), seg([[true, 'A number of times'], [false, 'Until pressed again']], a.times > 0, (v) => { a.times = v ? 1 : 0; onChange(); draw(); }));
+      if (a.times) {
+        const n = el('input');
+        Object.assign(n, { type: 'number', min: 1, max: 9999, value: a.times });
+        n.oninput = () => { a.times = Math.min(9999, Math.max(1, Math.round(+n.value) || 1)); onChange(); };
+        field(wrap, 'Times', n);
+      }
+      wrap.append(el('label', '', 'Speed'), seg([[50, '½×'], [100, '1×'], [200, '2×'], [400, '4×']], a.speed, (v) => { a.speed = v; onChange(); }));
+      wrap.append(el('p', 'hint', 'Press the key again, or Esc, to stop it at any time. It clicks at the same places on the screen, so the windows have to be where they were.'));
     }
     if (a.type === 'click') {
       wrap.append(el('label', '', 'Button'), seg([['left', 'Left'], ['right', 'Right'], ['middle', 'Middle'], ['back', 'Back'], ['forward', 'Next']], a.button, (v) => { a.button = v; onChange(); }));

@@ -175,7 +175,7 @@ const WORDS = {
   web: 'webhook api smart home http', command: 'terminal script cmd powershell', deck: 'dim light screen off', dial_next: 'knob encoder', page: 'folder profile switch back home',
   timer: 'alarm', focus: 'pomodoro work break session', stopwatch: 'count up', join: 'call zoom teams meet calendar', reset: 'timer clear restart',
   app_volume: 'discord spotify game louder quieter mixer', sound_device: 'headphones speakers output switch', sound: 'soundboard audio mp3 effect play', mic_mute: 'microphone voice talk',
-  window: 'minimize maximize', click: 'button press', scroll: 'wheel', multi: 'macro sequence routine', cycle: 'toggle switch on off', random: 'dice', obs: 'record stream scene', media: 'music play pause volume',
+  mouse: 'macro record replay repeat loop auto clicker', window: 'minimize maximize', click: 'button press', scroll: 'wheel', multi: 'macro sequence routine', cycle: 'toggle switch on off', random: 'dice', obs: 'record stream scene', media: 'music play pause volume',
   midi: 'daw ableton live fl studio logic cubase reaper mackie note control', osc: 'light theater theatre console eos grandma qlab resolume show cue dmx',
 };
 const KEY_ONLY = ['timer', 'focus', 'stopwatch'];   // they need a key to show themselves on
@@ -190,8 +190,9 @@ function actionItems(opts) {
   for (const [u, t] of MEDIA) one(t, 'media music', () => ({ type: 'media', usage: u }));
   for (const [v, t] of WINDOW_OPS) one(t.startsWith('Computer') ? t : `Window: ${t}`, '', () => ({ type: 'window', op: v }));
   for (const [v, t] of OBS_OPS) one(`OBS: ${t}`, '', () => ({ type: 'obs', op: v, name: '' }));
-  for (const [v, t] of [['next', 'Next page'], ['prev', 'Previous page'], ['back', 'Back to the last page'], ['home', 'Home page']]) one(t, 'folder', () => ({ type: 'page', target: v }));
+  for (const [v, t] of [['next', 'Next page'], ['prev', 'Previous page'], ['back', 'Back to the last page'], ['home', 'Home page'], ['profile-next', 'Next profile'], ['profile-prev', 'Previous profile']]) one(t, 'folder', () => ({ type: 'page', target: v }));
   for (const p of config.pages) one(`Go to ${p.name || 'Untitled'}`, 'page folder switch', () => ({ type: 'page', target: p.id }));
+  if (profiles().length > 1) for (const p of profiles()) one(`Go to profile ${profileName(p)}`, 'page set switch', () => ({ type: 'page', target: '=' + p }));
   for (const [op, t, w] of [['brighter', 'Deck brighter', 'brightness'], ['dimmer', 'Deck dimmer', 'brightness dark'], ['sleep', 'Deck screen off', 'sleep dark']]) one(t, w, () => ({ type: 'deck', op, level: 10 }));
   if (opts.live && opts.at !== undefined) out.push({ name: 'A folder of buttons on the deck', group: 'Mac Deck', words: 'folder page open group', folder: true });
   for (const [t, k] of [['Copy', 'KeyC'], ['Paste', 'KeyV'], ['Cut', 'KeyX'], ['Undo', 'KeyZ'], ['Save', 'KeyS'], ['Select all', 'KeyA']]) one(t, 'clipboard shortcut', ctrl(k));

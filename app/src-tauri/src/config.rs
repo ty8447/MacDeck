@@ -128,7 +128,7 @@ pub enum Action {
         #[serde(default)]
         horizontal: bool,
     },
-    /// "next", "prev", "back", "home", or a page id.
+    /// "next", "prev", "back", "home", or a page id. Profiles: "profile-next", "profile-prev", or "=" and the name.
     Page {
         target: String,
         /// Empty: the deck it was pressed on. "all", or the id of another deck.
@@ -157,6 +157,20 @@ pub enum Action {
         button: String,
         #[serde(default)]
         double: bool,
+    },
+    /// Plays a recording of the mouse, see mouse.rs. Another press stops it. Windows only for now.
+    Mouse {
+        /// The asset with the recording. Empty: there is none yet.
+        id: String,
+        /// How often. 0: until it is pressed again.
+        times: u32,
+        /// In percent.
+        speed: u32,
+        /// Only for showing.
+        #[serde(default)]
+        ms: u32,
+        #[serde(default)]
+        clicks: u32,
     },
     /// Something for the window in front. See `State::window` in engine.rs. Windows only for now.
     Window { op: String },
@@ -350,6 +364,8 @@ pub struct Key {
     pub hold: Action,
     #[serde(skip_serializing_if = "Action::is_none")]
     pub double: Action,
+    #[serde(skip_serializing_if = "Action::is_none")]
+    pub triple: Action,
     /// Runs `action` again and again while the key is held.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub repeat: bool,
@@ -383,6 +399,7 @@ impl Default for Key {
             live_opt: String::new(),
             hold: Action::None,
             double: Action::None,
+            triple: Action::None,
             repeat: false,
             pinned: false,
             locked: false,
@@ -533,7 +550,7 @@ impl Page {
             d.more.iter_mut().for_each(|d| dial(d, f));
         }
         for k in &mut self.keys {
-            for a in [&mut k.action, &mut k.hold, &mut k.double] {
+            for a in [&mut k.action, &mut k.hold, &mut k.double, &mut k.triple] {
                 deep(a, f);
             }
         }
@@ -659,6 +676,23 @@ impl Config {
         }
     }
 
+    /// The first page of a profile: "profile-next", "profile-prev", or "=" and its name.
+    pub fn profile_page(&self, from: usize, target: &str) -> Option<usize> {
+        let mut names: Vec<&str> = Vec::new();
+        for p in &self.pages {
+            if !names.contains(&p.profile.as_str()) {
+                names.push(&p.profile);
+            }
+        }
+        let at = names.iter().position(|n| *n == self.pages[from].profile)?;
+        let name = match target {
+            "profile-next" => names[(at + 1) % names.len()],
+            "profile-prev" => names[(at + names.len() - 1) % names.len()],
+            t => t.strip_prefix('=')?,
+        };
+        self.pages.iter().position(|p| p.profile == name && p.parent.is_empty()).or_else(|| self.pages.iter().position(|p| p.profile == name))
+    }
+
     pub fn page_index(&self, id: &str) -> Option<usize> {
         self.pages.iter().position(|p| p.id == id)
     }
@@ -759,6 +793,7 @@ impl Bundle {
                 Action::Osc { host, address, .. } => add("osc", &format!("{host} {address}")),
                 Action::Text { text, .. } => add("text", text),
                 Action::CloseApp { app, .. } => add("close", app),
+                Action::Mouse { id, .. } if !id.is_empty() => add("mouse", ""),
                 Action::Sound { path, .. } if !path.trim().is_empty() && !path.starts_with(IN_FILE) => add("sound", path),
                 Action::Plugin { name, plugin, .. } => add("plugin", if name.is_empty() { plugin } else { name }),
                 Action::Window { op } if matches!(op.as_str(), "shutdown" | "restart" | "sleep") => add("power", op),
@@ -770,7 +805,7 @@ impl Bundle {
             }
         }
         // the most powerful first
-        let order = ["command", "open", "plugin", "close", "power", "text", "keys", "web", "osc", "sound", "reads"];
+        let order = ["command", "open", "plugin", "close", "power", "mouse", "text", "keys", "web", "osc", "sound", "reads"];
         c.can.sort_by_key(|x| order.iter().position(|o| *o == x.0));
         c
     }
@@ -781,6 +816,11 @@ impl Bundle {
         // sounds travel along, up to 20 MB each
         for p in &mut b.pages {
             p.each_action(&mut |a| {
+                if let Action::Mouse { id, .. } = a {
+                    if let Ok(bytes) = std::fs::read(paths.asset(id)) {
+                        b.assets.insert(id.clone(), base64::engine::general_purpose::STANDARD.encode(bytes));
+                    }
+                }
                 let Action::Sound { path, .. } = a else { return };
                 // reading from another computer would sign in there
                 if path.trim().starts_with(['\\', '/']) && path.trim()[1..].starts_with(['\\', '/']) {
@@ -826,7 +866,8 @@ impl Bundle {
                 return Err("the file has a picture with a bad name".into());
             }
             let ext = id.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-            if !PICTURES.contains(&ext.as_str()) && !SOUNDS.contains(&ext.as_str()) {
+            let recording = ext == "mouse";
+            if !recording && !PICTURES.contains(&ext.as_str()) && !SOUNDS.contains(&ext.as_str()) {
                 return Err("the file holds something that is not a picture or sound".into());
             }
             // what is here already stays as it is
@@ -834,6 +875,9 @@ impl Bundle {
                 continue;
             }
             let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?;
+            if recording {
+                crate::mouse::Recording::read(&bytes)?;
+            }
             std::fs::write(paths.asset(id), bytes).map_err(|e| e.to_string())?;
         }
         let ids: Vec<(String, String)> = self.pages.iter().map(|p| (p.id.clone(), new_id())).collect();
@@ -993,6 +1037,7 @@ mod tests {
         let c = Config { pages: vec![page("a", "", ""), page("f", "", "a"), page("x", "Game", ""), page("b", "", ""), page("g", "", "f"), page("y", "Game", "")], ..Default::default() };
         assert_eq!([c.neighbor(0, "next"), c.neighbor(3, "next"), c.neighbor(0, "prev")], [3, 0, 3]);
         assert_eq!([c.neighbor(1, "next"), c.neighbor(4, "home"), c.neighbor(5, "home")], [1, 0, 2]);
+        assert_eq!([c.profile_page(1, "profile-next"), c.profile_page(5, "profile-next"), c.profile_page(0, "profile-prev"), c.profile_page(0, "=Game"), c.profile_page(5, "="), c.profile_page(0, "=No")], [Some(2), Some(0), Some(2), Some(2), Some(0), None]);
         assert_eq!(c.with_folders(0).iter().map(|p| p.id.as_str()).collect::<String>(), "afg");
     }
 
