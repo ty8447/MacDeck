@@ -40,7 +40,8 @@ jobs:
       - run: cargo test
         working-directory: app/src-tauri
       # fetches an open plugin and Node.js for real
-      - run: cargo test gets_from_the_web -- --ignored --nocapture
+      - run: |
+          cargo test gets_from_the_web -- --ignored --nocapture 2>&1 | tee "$RUNNER_TEMP/web.log" || { echo "::error::$(tail -12 "$RUNNER_TEMP/web.log" | tr '\r\n' ' |')"; exit 1; }
         working-directory: app/src-tauri
       - if: matrix.name == 'macOS'
         run: cargo test asks_this_mac -- --ignored --nocapture
@@ -50,6 +51,10 @@ jobs:
         run: |
           (cd src-tauri && cargo build --features sim)
           touch "$RUNNER_TEMP/cmds"
+          # a fresh start has only empty keys, so give it one with something on it
+          case $RUNNER_OS in Windows) d=$(cygpath "$APPDATA");; macOS) d="$HOME/Library/Application Support";; *) d="$HOME/.config";; esac
+          mkdir -p "$d/com.macdeck.app"
+          echo '{"version":1,"pages":[{"id":"p1","name":"Home","keys":[{"bg":"#1d6b45","live":"time24"}]}]}' > "$d/com.macdeck.app/config.json"
           python3 -u tools/sim_deck.py 7788 "$RUNNER_TEMP/cmds" 0.5.0 > "$RUNNER_TEMP/sim.log" 2>&1 &
           sleep 2
           start=; [ "$RUNNER_OS" = Linux ] && start="xvfb-run -a dbus-run-session --"
@@ -57,7 +62,9 @@ jobs:
           for i in $(seq 60); do grep -aq SAVE_ICON "$RUNNER_TEMP/sim.log" && break; sleep 2; done
           sleep 5
           head -40 "$RUNNER_TEMP/sim.log"; tail -20 "$RUNNER_TEMP/app.log"
-          grep -aq SAVE_ICON "$RUNNER_TEMP/sim.log"
+          # the key's picture, and the time drawn over it
+          grep -aq SAVE_ICON "$RUNNER_TEMP/sim.log" && grep -aq "IMAGE key 1" "$RUNNER_TEMP/sim.log" || {
+            echo "::error::$(cat "$RUNNER_TEMP/sim.log" "$RUNNER_TEMP/app.log" | tail -30 | tr '\r\n' ' |')"; exit 1; }
       - run: npx tauri build ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         with:

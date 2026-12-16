@@ -1303,10 +1303,16 @@ mod tests {
     fn gets_from_the_web() {
         let dir = std::env::temp_dir().join(format!("macdeck-test-{}", new_id()));
         let p = Plugins::new(dir.clone(), channel().0);
-        let (file, l) = p.get_from_web("https://github.com/elgatosf/streamdeck-cpu/releases/download/1.2/com.elgato.cpu.streamDeckPlugin").unwrap();
-        p.install(&file).unwrap();
-        println!("{} {}, {} actions", l.name, l.version, l.actions.len());
-        assert_eq!(p.listed().len(), 1);
+        let got = p.get_from_web("https://github.com/elgatosf/streamdeck-cpu/releases/download/1.2/com.elgato.cpu.streamDeckPlugin");
+        if cfg!(target_os = "linux") {
+            // there is no Linux version of it, and the app has to say so
+            assert_eq!(got.map(|_| ()).unwrap_err(), "it is not made for this kind of computer");
+        } else {
+            let (file, l) = got.unwrap();
+            p.install(&file).unwrap();
+            println!("{} {}, {} actions", l.name, l.version, l.actions.len());
+            assert_eq!(p.listed().len(), 1);
+        }
         p.get_node().unwrap();
         let v = std::process::Command::new(p.node()).arg("--version").output().unwrap();
         println!("node {}", String::from_utf8_lossy(&v.stdout));
