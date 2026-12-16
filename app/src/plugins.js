@@ -14,7 +14,7 @@ const pluginOf = (a) => plugins.find((p) => p.id === a.plugin);
 const pluginAction = (a) => ((pluginOf(a) || {}).actions || []).find((x) => x.id.toLowerCase() === a.action.toLowerCase());
 
 // Where a plugin action is: the spot of a key (see size.js), or DIAL + the number of a dial.
-const DIAL = 200;
+const DIAL = 3 * 76;   // as in plugins.rs: after the three actions of each of 76 places
 function pluginPicture(key, at) {
   const last = at && pluginPics.get(at);
   if (key.action.type !== 'plugin') return (last && drawnAs(key) && last.of === drawnAs(key) && last.url) || '';

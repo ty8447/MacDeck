@@ -139,7 +139,7 @@ class Sim:
             st = 0 if len(p) == 12 + w * h * 2 and x + w <= self.layout[4] and y + h <= self.layout[5] else 2
             self.anims[p[0], p[1]].append(p[2:])
         elif t == 0x13:
-            st = 0 if len(p) <= (16384 if KEYS > 15 else 8192) else 2
+            st = 0 if len(p) <= (32768 if KEYS > 32 else 16384 if KEYS > 15 else 8192) else 2
             if st == 0:
                 self.meta = bytes(p)
             note = f"{len(p)} bytes"
@@ -151,6 +151,7 @@ class Sim:
             self.live[p[0]] = p[6:]
             note = f"key {p[0] + 1}"
         elif t == 0x18:
+            assert len(p) == (9 if KEYS > 32 else 5 if KEYS > 16 else 3)
             note = f"page {p[0]} on: {[k + 1 for k in range(KEYS) if int.from_bytes(p[1:], 'little') >> k & 1]}"
         elif t in (0x0B, 6):
             note = p.hex(" ")

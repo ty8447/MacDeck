@@ -1,8 +1,8 @@
 // How many keys and dials the deck has. It says so itself when it connects, so nothing here knows a certain deck.
-// Each place on a deck of up to 8 x 8 keys has a fixed number, its spot, and pages list their keys by spot: see Grid in
+// Each place on a deck of up to 8 x 8 or 10 x 6 keys has a fixed number, its spot, and pages list their keys by spot: see Grid in
 // config.rs. With five columns or fewer rows a page stays the same, only more or less of it can be seen.
-const spotAt = (c, r) => (c < 5 ? r * 5 + c : 40 + r * 3 + c - 5);
-const cellOf = (spot) => (spot < 40 ? [spot % 5, Math.floor(spot / 5)] : [5 + (spot - 40) % 3, Math.floor((spot - 40) / 3)]);
+const spotAt = (c, r) => (c < 5 ? r * 5 + c : c < 8 ? 40 + r * 3 + c - 5 : 64 + r * 2 + c - 8);
+const cellOf = (spot) => (spot < 40 ? [spot % 5, Math.floor(spot / 5)] : spot < 64 ? [5 + (spot - 40) % 3, Math.floor((spot - 40) / 3)] : [8 + (spot - 64) % 2, Math.floor((spot - 64) / 2)]);
 const spotsOf = (g) => Array.from({ length: g.cols * g.rows }, (_, n) => spotAt(n % g.cols, Math.floor(n / g.cols)));
 
 // The size of the deck the window is about. While none is connected, of the last one.

@@ -362,7 +362,7 @@ impl Link {
             return Err(format!("the deck reports a key size of {}x{}", tile.0, tile.1));
         }
         let grid = crate::config::Grid { cols: p[1], rows: p[2], dials: p[3] };
-        if !(1..=8).contains(&p[1]) || !(1..=8).contains(&p[2]) || grid.keys() > 32 || p[3] as usize > crate::config::MAX_DIALS {
+        if !grid.possible() {
             return Err(format!("this app cannot use a deck with {} x {} keys and {} dials", p[1], p[2], p[3]));
         }
         Ok(Info {

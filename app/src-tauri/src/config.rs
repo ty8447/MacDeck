@@ -6,10 +6,11 @@ use std::path::{Path, PathBuf};
 /// A page has at least this many, also when it was only ever used with a smaller deck.
 pub const KEYS: usize = 15;
 pub const DIALS: usize = 2;
-pub const MAX_KEYS: usize = 64;
+/// Places for keys: 8 x 8, and two more columns on the first six rows.
+pub const MAX_KEYS: usize = 76;
 pub const MAX_DIALS: usize = 4;
 
-/// What a deck has. Each place on a deck of up to 8 x 8 keys has a fixed number, its spot, and a page lists its keys
+/// What a deck has. Each place on a deck of up to 8 x 8 or 10 x 6 keys has a fixed number, its spot, and a page lists its keys
 /// by spot. So the same page works on decks of any size: the top left corner is the top left corner everywhere.
 /// The first five columns are numbered row by row, so on a deck with five columns a spot is simply the key's number.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -29,10 +30,18 @@ impl Grid {
     pub fn keys(&self) -> u8 {
         self.cols * self.rows
     }
+    /// Up to 8 x 8, or 10 x 6.
+    pub fn possible(&self) -> bool {
+        (1..=10).contains(&self.cols) && (1..=if self.cols > 8 { 6 } else { 8 }).contains(&self.rows) && self.dials as usize <= MAX_DIALS
+    }
     /// The spot of the deck's n-th key.
     pub fn spot(&self, n: u8) -> u8 {
         let (c, r) = (n % self.cols, n / self.cols);
-        if c < 5 { r * 5 + c } else { 40 + r * 3 + c - 5 }
+        match c {
+            0..5 => r * 5 + c,
+            5..8 => 40 + r * 3 + c - 5,
+            _ => 64 + r * 2 + c - 8,
+        }
     }
     /// Which key of the deck is at a spot, if it has one there.
     pub fn key(&self, spot: u8) -> Option<u8> {
@@ -43,7 +52,11 @@ impl Grid {
 
 /// Column and row of a spot.
 pub fn cell(spot: u8) -> (u8, u8) {
-    if spot < 40 { (spot % 5, spot / 5) } else { (5 + (spot - 40) % 3, (spot - 40) / 3) }
+    match spot {
+        0..40 => (spot % 5, spot / 5),
+        40..64 => (5 + (spot - 40) % 3, (spot - 40) / 3),
+        _ => (8 + (spot - 64) % 2, (spot - 64) / 2),
+    }
 }
 pub const MAX_PAGES: usize = 64;
 
@@ -747,8 +760,9 @@ mod tests {
 
     #[test]
     fn spots_fit_every_deck() {
-        for (cols, rows) in (1..=8).flat_map(|c| (1..=8).map(move |r| (c, r))) {
-            let g = Grid { cols, rows, dials: 0 };
+        for g in (1..=12).flat_map(|cols| (1..=12).map(move |rows| Grid { cols, rows, dials: 0 })).filter(Grid::possible) {
+            let (cols, rows) = (g.cols, g.rows);
+            assert!(rows <= 8 && g.keys() <= 64);
             let mut all: Vec<u8> = (0..g.keys()).map(|n| g.spot(n)).collect();
             assert!((0..g.keys()).all(|n| g.key(g.spot(n)) == Some(n) && cell(g.spot(n)) == (n % cols, n / cols)));
             all.sort();
@@ -756,6 +770,8 @@ mod tests {
             assert_eq!(all.len(), g.keys() as usize);
             assert!(all.iter().all(|s| *s < MAX_KEYS as u8));
         }
+        assert!(Grid { cols: 10, rows: 6, dials: 2 }.possible() && Grid { cols: 8, rows: 8, dials: 4 }.possible());
+        assert!(!Grid { cols: 10, rows: 7, dials: 0 }.possible() && !Grid { cols: 5, rows: 3, dials: 5 }.possible());
         let (small, big) = (Grid::default(), Grid { cols: 5, rows: 5, dials: 2 });
         assert!((0..15).all(|n| small.spot(n) == n) && (0..25).all(|n| big.spot(n) == n));
         assert_eq!((small.key(15), small.key(40)), (None, None));

@@ -401,7 +401,7 @@ struct Deck {
     /// This app sent the deck an update.
     sent_update: bool,
     /// Slot -> bit per key of the deck, as last told to it.
-    masks: HashMap<u8, u32>,
+    masks: HashMap<u8, u64>,
     /// Key -> what its live text was drawn from.
     live_sent: HashMap<u8, String>,
     /// Keys have the colour of an album now.
@@ -558,17 +558,17 @@ fn part_length(work: u32, rest: u32, long: u32, part: usize) -> Duration {
     Duration::from_secs(min.clamp(1, 600) as u64 * 60)
 }
 
-/// Numbers in an `Origin`: 0-63 a key by its spot (see `config::Grid`), then its hold and double-press actions, then
+/// Numbers in an `Origin`: first a key by its spot (see `config::Grid`), then its hold and double-press actions, then
 /// the dials.
-const HOLD: u8 = 64;
-const DOUBLE: u8 = 128;
+const HOLD: u8 = config::MAX_KEYS as u8;
+const DOUBLE: u8 = 2 * HOLD;
 const DIAL: u8 = plugins::DIAL;
 
 fn key_of(n: u8) -> Option<u8> {
     match n {
         0..HOLD => Some(n),
         HOLD..DOUBLE => Some(n - HOLD),
-        DOUBLE..192 => Some(n - DOUBLE),
+        DOUBLE..DIAL => Some(n - DOUBLE),
         _ => None,
     }
 }
@@ -1188,10 +1188,10 @@ impl State {
             return;
         }
         let g = self.grid();
-        let mask = (0..g.keys()).filter(|n| page.keys.get(g.spot(*n) as usize).is_some_and(|key| self.is_on(g.spot(*n), key))).fold(0u32, |m, n| m | 1 << n);
+        let mask = (0..g.keys()).filter(|n| page.keys.get(g.spot(*n) as usize).is_some_and(|key| self.is_on(g.spot(*n), key))).fold(0u64, |m, n| m | 1 << n);
         let was = self.d.masks.get(&slot).copied().unwrap_or(0);
         let mut p = vec![slot];
-        p.extend(&mask.to_le_bytes()[..if g.keys() > 16 { 4 } else { 2 }]);
+        p.extend(&mask.to_le_bytes()[..match g.keys() { 0..=16 => 2, 17..=32 => 4, _ => 8 }]);
         if mask != was && link.request(msg::SET_STATES, &p).is_ok() {
             self.d.masks.insert(slot, mask);
             self.d.live_sent.retain(|k, _| g.key(*k).map_or(true, |n| (was ^ mask) >> n & 1 == 0)); // the deck drew these again
@@ -2656,7 +2656,7 @@ mod tests {
 
     #[test]
     fn manifest_round_trips_and_fits_when_full() {
-        for (keys, room) in [(config::KEYS as u8, 8192), (32, 16384)] { // META_MAX in the firmware's Config.h
+        for (keys, room) in [(config::KEYS as u8, 8192), (32, 16384), (64, 32768)] { // META_MAX in the firmware's Config.h
         let mut m = Manifest { actions: "0123456789abcdef".into(), settings: "0123456789abcdef".into(), ..Default::default() };
         for s in 0..config::MAX_PAGES as u8 {
             m.slots.insert(format!("{}{}", config::new_id(), s), s);

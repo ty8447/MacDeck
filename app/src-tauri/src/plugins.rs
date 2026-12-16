@@ -19,9 +19,9 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// Page id and number, as in `Origin`: 0-14 a key, `DIAL` and up a dial.
+/// Page id and number, as in `Origin`: first the keys, `DIAL` and up a dial.
 pub type At = (String, u8);
-pub const DIAL: u8 = 200;
+pub const DIAL: u8 = 3 * crate::config::MAX_KEYS as u8;
 
 fn context(at: &At) -> String {
     format!("{}.{}", at.0, at.1)

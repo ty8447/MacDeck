@@ -3,17 +3,17 @@
 
 // Pins, keys, dials and screen are in Board.h. This file works out the rest.
 #include "Board.h"
-#define FW_VERSION "0.7.0"
+#define FW_VERSION "0.8.0"
 #define PROTOCOL_VERSION 1
 
 const int COLS = sizeof PIN_COLS, ROWS = sizeof PIN_ROWS, KEYS = COLS * ROWS, DIALS = BOARD_DIALS;
-static_assert(COLS <= 8 && ROWS <= 8 && KEYS <= 32, "Board.h: at most 8 rows, 8 columns and 32 keys");
+static_assert(ROWS <= (COLS > 8 ? 6 : 8) && COLS <= 10, "Board.h: at most 8 columns and 8 rows, or 10 columns and 6 rows");
 static_assert(DIALS >= 0 && DIALS <= 4, "Board.h: at most 4 dials");
 const bool DIALS_PUSH = BOARD_DIAL_BUTTONS[0] != 'n';
 const int TILE = 160;                  // largest picture the buffers hold. What is drawn per key is in Layout
 // Action slots: the keys, then from 16 on (or after the last key) left and right of each dial, then their pushes.
 const int SLOT_DIAL0 = KEYS > 16 ? KEYS : 16, SLOT_DIAL_PRESS0 = SLOT_DIAL0 + DIALS * 2, SLOTS = SLOT_DIAL_PRESS0 + DIALS;
-const int META_MAX = KEYS > 15 ? 16384 : 8192;   // the app's list of what is on the deck grows with the keys
+const int META_MAX = KEYS > 32 ? 32768 : KEYS > 15 ? 16384 : 8192;   // the app's list of what is on the deck grows with the keys
 const int ACTION_MAX = 64;
 
 // RA8875 limits measured on this board: register reads fail above ~4 MHz, pixel writes are clean at the 24 MHz setting.

@@ -12,7 +12,7 @@
 // firmware only to decks called "Mac Deck V3", and that one would not work on different wiring.
 #define BOARD_MODEL "Mac Deck V3"
 
-// ---- keys: one pin per row and one per column, as many as you like, up to 8 x 8 and 32 keys ----
+// ---- keys: one pin per row and one per column, as many as you like, up to 8 columns and 8 rows or 10 columns and 6 rows ----
 // Each key connects its column to its row through a diode that points to the row.
 const uint8_t PIN_ROWS[] = {D7, D8, D9};
 const uint8_t PIN_COLS[] = {D2, D3, D4, D5, D6};

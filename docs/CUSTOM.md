@@ -3,17 +3,18 @@
 The deck does not have to be 5 x 3. You describe yours in one file, and the deck tells the app its rows, columns and dials when
 it connects. The app then draws your deck, and the setup guide checks every key and dial you have.
 
-**Tested sizes:** 5 x 3 on a real deck, and 5 x 5, 8 x 3 with three dials and 3 x 2 without dials on simulated ones.
+**Tested sizes:** 5 x 3 on a real deck, and 10 x 6, 8 x 8 with four dials, 5 x 5, 8 x 3 with three dials
+and 3 x 2 without dials on simulated ones.
 
 ## What is possible
 
 | | |
 |---|---|
-| Keys | up to 8 rows, 8 columns and 32 keys in all |
+| Keys | up to 8 columns and 8 rows, or 10 columns and 6 rows. Both need 16 wires |
 | Dials | 0 to 4, with or without push buttons |
 | Screen | RA8875, 800 x 480 or 480 x 272 |
 | A key on the screen | 40 to 160 pixels wide and high |
-| Pages | 64, as always. More keys use more of the 8 MB for pictures |
+| Pages | 64, as long as the pictures fit in 8 MB. 60 different pictures of 72 x 72 pixels take about 0.7 MB |
 
 ## 1. Count the pins
 
@@ -30,6 +31,7 @@ You need one pin per row, one per column, two per dial, and one more per dial if
 | D20, D21 (A6, A7) | nothing: they belong to the Wi-Fi chip | no |
 
 That makes 14 pins, or 15 with D10. A 5 x 5 needs 10 for the keys, which leaves 4: two dials without push buttons.
+10 x 6 and 8 x 8 need 16 for the keys alone, so they need a controller board with more pins than this one.
 
 ## 2. Wire it
 

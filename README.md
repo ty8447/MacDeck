@@ -1,7 +1,7 @@
 # Mac Deck
 
 An open source control deck that you build yourself. Every key is a small screen, the dials turn and push, and a light app for
-Windows, macOS and Linux decides what they do. One app and one firmware run every size, from a few keys up to 32.
+Windows, macOS and Linux decides what they do. One app and one firmware run every size, from a few keys up to 10 x 6 or 8 x 8.
 
 ![The example page](app/demo/preview.png)
 
@@ -19,8 +19,10 @@ The firmware describes the deck to the app, so the app needs no change for a new
 
 | Variant | Keys and dials | Status |
 |---|---|---|
-| [V3](hardware) | 5 x 3 keys, 2 dials, 5 inch screen, USB and Wi-Fi | Built and in use |
-| [Your own size](docs/CUSTOM.md) | up to 8 x 8 and 32 keys, 0 to 4 dials | Firmware and app ready, with a 5 x 5 example. You design the board and case |
+| [V3, the original](hardware/README.md#v3-the-original) | 5 x 3 real keys, 2 dials, USB and Wi-Fi | Built and in use |
+| [V4](hardware/README.md#v4) | 5 x 3 real keys, 2 push dials, battery, one slim board | Being designed |
+| [Touch edition](hardware/README.md#touch-edition) | A ready-made touch screen in a printed case, up to 4 plug-in dials | Planned. No firmware yet |
+| [Your own size](docs/CUSTOM.md) | up to 10 x 6 or 8 x 8 keys, 0 to 4 dials | Firmware and app ready, with a 5 x 5 example. You design the board and case |
 
 ## How it was tested
 
@@ -30,7 +32,7 @@ The firmware describes the deck to the app, so the app needs no change for a new
 | Firmware updates | On a V3 deck: normal updates, a version that freezes and one that crashes at start-up. The deck went back to the working version by itself both times |
 | Storage | On a V3 deck: 60 writes in a row with restarts, then everything read back |
 | Windows, macOS and Linux apps | Every change is built and tested on all three by [GitHub Actions](https://github.com/ty8447/MacDeck/actions), which also starts the app and has it fill a simulated deck |
-| Other sizes, several decks, the Wi-Fi link | With simulated decks: 5 x 5, 8 x 3 with three dials and 3 x 2 without dials |
+| Other sizes, several decks, the Wi-Fi link | With simulated decks: 10 x 6, 8 x 8 with four dials, 5 x 5, 8 x 3 with three dials and 3 x 2 without dials |
 
 You can run the same simulator without any hardware: see [app/README.md](app/README.md).
 

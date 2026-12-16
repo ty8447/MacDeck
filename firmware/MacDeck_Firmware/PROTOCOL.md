@@ -63,8 +63,8 @@ Every app-to-deck frame gets an `ACK` with the same `seq`. Wait for it before se
 | 0x10 | ANIM_BEGIN | page u8, key u8. Starts a new, empty animation for that key (replaces its icon) |
 | 0x11 | ANIM_FRAME | page u8, key u8, delay_ms u16, x u16, y u16, w u16, h u16, pixels. Appends one frame: only the rectangle that changed since the previous frame. Frame 0 must cover the whole image. Playback loops back to frame 1 |
 | 0x12 | ANIM_PLAY | none. Restarts the animations on the page being shown, e.g. after uploading one |
-| 0x13 | SET_META | up to 8 KB (16 KB on decks with more than 15 keys), stored as-is. The app keeps its sync manifest here (what is on the deck), so it never re-uploads unchanged icons |
-| 0x18 | SET_STATES | page u8, mask u16 or u32 (bit per key, u32 from firmware 0.7 on and needed above 16 keys). Keys with their bit set show their second look. Forgotten when the app disconnects |
+| 0x13 | SET_META | up to 8 KB (16 KB on decks with more than 15 keys, 32 KB with more than 32), stored as-is. The app keeps its sync manifest here (what is on the deck), so it never re-uploads unchanged icons |
+| 0x18 | SET_STATES | page u8, mask u16, u32 or u64 (bit per key: u32 from firmware 0.7 on and needed above 16 keys, u64 from 0.8 on and needed above 32). Keys with their bit set show their second look. Forgotten when the app disconnects |
 | 0x19 | FLASH | key u8, colour u16, ms u16 (max 3000). A coloured frame around the key, then it is drawn again from storage, unless the app drew it (IMAGE, FILL): then the app must send it again, as also after a key is released |
 | 0x1A | FW_BEGIN | size u32, CRC-32 u32. Starts a safe update (see Update.h) |
 | 0x1B | FW_DATA | offset u32, bytes. In order |
