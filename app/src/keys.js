@@ -1,5 +1,5 @@
 // Browser key codes -> USB HID keyboard usage codes, and names for showing them.
-const IS_MAC = /Mac/.test(navigator.userAgent);
+const IS_MAC = /Mac/.test(navigator.userAgent), IS_WIN = /Windows/.test(navigator.userAgent);   // else Linux
 
 const HID = (() => {
   const m = {};
@@ -33,7 +33,7 @@ const HID_NAME = (() => {
 })();
 
 const MOD_BITS = { ctrl: 1, shift: 2, alt: 4, meta: 8 };
-const MOD_NAMES = IS_MAC ? ['Ctrl', 'Shift', 'Option', 'Cmd'] : ['Ctrl', 'Shift', 'Alt', 'Win'];
+const MOD_NAMES = IS_MAC ? ['Ctrl', 'Shift', 'Option', 'Cmd'] : ['Ctrl', 'Shift', 'Alt', IS_WIN ? 'Win' : 'Super'];
 
 function comboName(mods, keys) {
   const parts = [];

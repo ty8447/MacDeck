@@ -227,7 +227,7 @@ function renderPages() {
 
 $('#pageName').oninput = (e) => { page().name = e.target.value; changed({ grid: false, pages: true }); };
 $('#pageApps').oninput = (e) => {
-  page().apps = e.target.value.split(',').map((x) => x.trim()).filter(Boolean).map((x) => (IS_MAC ? x.replace(/\.app$/i, '') : /\.exe$/i.test(x) ? x : x + '.exe'));
+  page().apps = e.target.value.split(',').map((x) => x.trim()).filter(Boolean).map((x) => (IS_MAC ? x.replace(/\.app$/i, '') : !IS_WIN || /\.exe$/i.test(x) ? x : x + '.exe'));
   changed({ grid: false });
 };
 $('#pageApps').onblur = () => renderPages();
@@ -235,7 +235,7 @@ $('#pickApp').onclick = async () => {
   const p = await invoke('pick_file', { images: false });
   if (!p) return;
   const exe = IS_MAC ? p.split('/').pop().replace(/\.app$/i, '') : p.split(/[\\/]/).pop();
-  if (!IS_MAC && !/\.exe$/i.test(exe)) return toast('Pick a program (.exe)', true);
+  if (IS_WIN && !/\.exe$/i.test(exe)) return toast('Pick a program (.exe)', true);
   if (!page().apps.includes(exe)) page().apps.push(exe);
   changed({ grid: false, pages: true });
 };
@@ -737,8 +737,8 @@ function renderDial(box, i) {
   preset('System volume', { type: 'media', usage: 0xEA }, { type: 'media', usage: 0xE9 });
   preset('Track skip', { type: 'media', usage: 0xB6 }, { type: 'media', usage: 0xB5 });
   preset('Zoom', { type: 'hotkey', mods: IS_MAC ? 8 : 1, keys: [0x2D] }, { type: 'hotkey', mods: IS_MAC ? 8 : 1, keys: [0x2E] });
-  if (!IS_MAC) {
-    preset('Active app volume', { type: 'app_volume', app: '', change: -4 }, { type: 'app_volume', app: '', change: 4 });
+  if (!IS_MAC) preset('Active app volume', { type: 'app_volume', app: '', change: -4 }, { type: 'app_volume', app: '', change: 4 });
+  if (IS_WIN) {
     preset('Scroll', { type: 'scroll', amount: 1, horizontal: false }, { type: 'scroll', amount: -1, horizontal: false });
   }
   preset('Brightness', { type: 'deck', op: 'dimmer', level: 4 }, { type: 'deck', op: 'brighter', level: 4 });
@@ -881,7 +881,7 @@ async function renderSettings(box) {
   pluginList(box);
   section(box, 'Music');
   box.append(check('Black keys take the colour of the album that is playing', !!config.album_colors, (v) => { config.album_colors = v; changed({ grid: false }); }));
-  box.append(el('p', 'hint', IS_MAC ? 'With Spotify. The colour goes away when the music stops.' : 'With every player that Windows knows. The colour goes away when the music stops.'));
+  box.append(el('p', 'hint', IS_MAC ? 'With Spotify. The colour goes away when the music stops.' : 'With every player that ' + (IS_WIN ? 'Windows' : 'playerctl') + ' knows. The colour goes away when the music stops.'));
   section(box, 'Calendar');
   const cal = el('input');
   Object.assign(cal, { type: 'password', value: config.calendar || '', placeholder: 'https://… .ics', autocomplete: 'off', spellcheck: false });
@@ -952,7 +952,7 @@ async function renderSettings(box) {
   auto.append(cb, el('span', '', 'Start with my computer (in the tray, no window)'));
   box.append(auto);
   box.append(el('p', 'hint', 'Closing this window keeps the deck working: Mac Deck stays in the tray and uses almost no CPU. Use the tray icon to open it again or to quit.'));
-  const about = el('p', 'hint', 'Mac Deck by ty8447 and contributors, github.com/ty8447/mac-deck. Free software under the GNU GPL 3, without any warranty: you may share and change it if you keep this notice and publish your changes under the same licence.');
+  const about = el('p', 'hint', 'Mac Deck by ty8447 and contributors, github.com/ty8447/MacDeck. Free software under the GNU GPL 3, without any warranty: you may share and change it if you keep this notice and publish your changes under the same licence.');
   box.append(about);
   window.__TAURI__.app.getVersion().then((v) => { about.textContent = about.textContent.replace('Mac Deck by', `Mac Deck ${v} by`); }).catch(() => {});
 }
@@ -960,7 +960,7 @@ async function renderSettings(box) {
 // ---------------- action editor ----------------
 const WINDOW_OPS = [
   ['minimize', 'Minimize'], ['maximize', IS_MAC ? 'Full screen, on / off' : 'Maximize / restore'], ['close', 'Close'],
-  ...(IS_MAC ? [] : [['top', 'Keep on top, on / off'], ['left', 'Move to the left half'], ['right', 'Move to the right half'], ['monitor', 'Move to the next screen']]),
+  ...(IS_WIN ? [['top', 'Keep on top, on / off']] : []), ...(IS_MAC ? [] : [['left', 'Move to the left half'], ['right', 'Move to the right half'], ['monitor', 'Move to the next screen']]),
   ['switch', 'Switch to the last window'], ['overview', 'Show all windows'], ['desktop', 'Show the desktop'], ['screenshot', 'Screenshot of an area'],
   ['lock', 'Computer: lock'], ['sleep', 'Computer: sleep'], ['shutdown', 'Computer: shut down'], ['restart', 'Computer: restart'],
 ];
@@ -974,7 +974,7 @@ const TYPES = [
   ['timer', 'Countdown timer'], ['focus', 'Focus timer with breaks'], ['stopwatch', 'Stopwatch'], ['reset', "Reset this key's timer"], ['join', 'Join the next meeting'],
   ['page', 'Go to a page'], ['deck', 'Deck brightness and sleep'], ['dial_next', "Switch a dial's function"],
   ['mic_mute', 'Mute the microphone'], ['sound', 'Play a sound'], ...(IS_MAC ? [] : [['app_volume', "One app's volume"], ['sound_device', 'Switch sound device']]),
-  ['window', 'Window and computer'], ...(IS_MAC ? [] : [['click', 'Mouse click'], ['scroll', 'Scroll']]),
+  ['window', 'Window and computer'], ...(IS_WIN ? [['click', 'Mouse click'], ['scroll', 'Scroll']] : []),
   ['multi', 'Multi-action (several steps)'], ['cycle', 'Alternate (next action each press)'], ['random', 'Random action'],
 ];
 const TYPE_GROUPS = [
@@ -1051,7 +1051,7 @@ function actionEditor(obj, prop, opts, onChange) {
       const row = el('div', 'inline');
       const t = el('input');
       t.value = a.target;
-      t.placeholder = IS_MAC ? '/Applications/Safari.app or https://…' : 'C:\\Games\\game.exe or https://…';
+      t.placeholder = IS_MAC ? '/Applications/Safari.app or https://…' : IS_WIN ? 'C:\\Games\\game.exe or https://…' : '/usr/bin/firefox or https://…';
       t.oninput = () => { a.target = t.value; onChange(); };
       const b = el('button', 'ghost fixed', 'Browse…');
       b.onclick = async () => { const p = await invoke('pick_file', { images: false }); if (p) { a.target = t.value = p; if (opts.key) await programIcon(obj, p); onChange(); if (opts.key) renderInspector(); } };
@@ -1084,16 +1084,16 @@ function actionEditor(obj, prop, opts, onChange) {
       const t = el('textarea');
       t.value = a.command;
       t.spellcheck = false;
-      t.placeholder = IS_MAC ? 'say hello' : 'ipconfig /flushdns';
+      t.placeholder = IS_MAC ? 'say hello' : IS_WIN ? 'ipconfig /flushdns' : 'notify-send hello';
       t.oninput = () => { a.command = t.value; onChange(); };
       field(wrap, 'Command', t);
-      if (!IS_MAC) wrap.append(check('Show its window', a.show, (v) => { a.show = v; onChange(); }));
+      if (IS_WIN) wrap.append(check('Show its window', a.show, (v) => { a.show = v; onChange(); }));
       wrap.append(el('p', 'hint', 'Runs as if you typed it in a command prompt in your user folder. The key flashes green if it worked and red if not.'));
     }
     if (a.type === 'close_app') {
       const row = el('div', 'inline'), t = el('input');
       t.value = a.app;
-      t.placeholder = IS_MAC ? 'Empty = the app in front, or e.g. Safari' : 'Empty = the app in front, or e.g. game.exe';
+      t.placeholder = IS_MAC ? 'Empty = the app in front, or e.g. Safari' : 'Empty = the app in front, or e.g. ' + (IS_WIN ? 'game.exe' : 'firefox');
       t.oninput = () => { a.app = t.value.trim(); onChange(); };
       const b = el('button', 'ghost fixed', 'Browse…');
       b.onclick = async () => { const p = await invoke('pick_file', { images: false }); if (p) { a.app = t.value = p.split(/[\\/]/).pop(); onChange(); } };
@@ -1228,7 +1228,7 @@ function actionEditor(obj, prop, opts, onChange) {
       md.value = a.mode || '';
       md.onchange = () => { setField(a, 'mode', md.value); onChange(); };
       field(wrap, 'Another press while it plays', md);
-      if (IS_MAC) return;
+      if (!IS_WIN) return;
       const fades = el('div', 'inline');
       for (const [f, x] of [['fade_in', 'in'], ['fade_out', 'out']]) {
         const n = el('input');
@@ -1246,7 +1246,7 @@ function actionEditor(obj, prop, opts, onChange) {
       ds.onchange = () => { setField(a, 'device', ds.value); setField(a, 'device_name', ds.value ? ds.selectedOptions[0].textContent : ''); onChange(); };
       field(wrap, 'Play it on', ds);
     }
-    if (a.type === 'mic_mute') wrap.append(el('p', 'hint', `Mutes your microphone in ${IS_MAC ? 'macOS' : 'Windows'}, so it works in every game and call app.`));
+    if (a.type === 'mic_mute') wrap.append(el('p', 'hint', `Mutes your microphone in ${IS_MAC ? 'macOS' : IS_WIN ? 'Windows' : 'the system'}, so it works in every game and call app.`));
     if (a.type === 'focus') {
       const row = el('div', 'inline');
       for (const [f, t] of [['work', 'work'], ['rest', 'break'], ['long', 'long break']]) {
@@ -1325,7 +1325,7 @@ function hotkeyEditor(a, onChange) {
     });
   };
   drawMods();
-  box.append(el('p', 'hint', 'Shortcuts the system grabs first (like ' + (IS_MAC ? 'Cmd+Tab' : 'Win+L') + ') can be set with the boxes:'), mods);
+  box.append(el('p', 'hint', 'Shortcuts the system grabs first (like ' + (IS_MAC ? 'Cmd+Tab' : IS_WIN ? 'Win+L' : 'Super+L') + ') can be set with the boxes:'), mods);
   return box;
 }
 

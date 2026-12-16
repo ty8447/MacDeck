@@ -6,7 +6,7 @@ const web = (target) => ({ type: 'open', target, again: false });
 const prog = (win, mac) => web(IS_MAC ? mac : win);
 const T = (title, icon, action, more) => ({ title, icon, action, ...more });
 const L = (live, title, more) => ({ live, title, ...more });        // shows something
-const W = (key) => (IS_MAC ? null : key);                           // only on Windows
+const W = (key) => (IS_WIN ? key : null);                           // only on Windows
 const turn = (left, right, press) => ({ left, right, press: press || { type: 'none' } });
 const MUTE = med(0xE2), PLAY = med(0xCD), NONE = { type: 'none' };
 const VOL = turn(med(0xEA), med(0xE9), MUTE), TRACKS = turn(med(0xB6), med(0xB5), PLAY);
@@ -27,7 +27,7 @@ const TEMPLATES = [
   { name: 'Calls and meetings', about: 'Your next meeting, joining it, microphone and camera', dials: [VOL, turn(NONE, NONE)], keys: [
     L('meeting', '', { action: { type: 'join' } }), T('Join', 'video', { type: 'join' }), MIC_KEY, MUTE_KEY, L('time24'),
     T('Teams mute', 'mic-off', hot(TC | SHIFT, 'KeyM')), T('Teams cam', 'video-off', hot(TC | SHIFT, 'KeyO')), T('Zoom mute', 'mic-off', hot(IS_MAC ? 10 : ALT, 'KeyA')), T('Zoom cam', 'video-off', hot(IS_MAC ? 10 : ALT, 'KeyV')), T('Meet mute', 'mic-off', hot(TC, 'KeyD')),
-    T('Share', 'screen-share', hot(IS_MAC ? 10 : ALT, 'KeyS')), T('Notes', 'notebook-pen', prog('notepad.exe', '/System/Applications/Notes.app')), T('Be back', 'coffee', { type: 'text', text: 'Be right back', enter: true }), FOCUS_KEY, L('date')] },
+    T('Share', 'screen-share', hot(IS_MAC ? 10 : ALT, 'KeyS')), IS_WIN || IS_MAC ? T('Notes', 'notebook-pen', prog('notepad.exe', '/System/Applications/Notes.app')) : null, T('Be back', 'coffee', { type: 'text', text: 'Be right back', enter: true }), FOCUS_KEY, L('date')] },
   { name: 'Computer monitor', about: 'Processor, memory, network, ping and weather at a glance', dials: [VOL, turn({ type: 'deck', op: 'dimmer', level: 4 }, { type: 'deck', op: 'brighter', level: 4 })], keys: [
     L('cpu'), W(L('gpu')), L('ram'), L('disk'), L('clock'), L('down'), L('up'), L('ping'), W(L('level')), W(L('lufs')),
     L('weather'), L('time24'), L('date'), T('Tasks', 'activity', IS_MAC ? web('/System/Applications/Utilities/Activity Monitor.app') : hot(3, 'Escape')), T('Lock', 'lock', { type: 'window', op: 'lock' })] },
@@ -39,7 +39,7 @@ const TEMPLATES = [
     T('Copy', 'copy', hot(TC, 'KeyC')), T('Paste', 'clipboard-paste', hot(TC, 'KeyV')), T('Cut', 'scissors', hot(TC, 'KeyX')), T('Undo', 'undo-2', hot(TC, 'KeyZ')), T('Redo', 'redo-2', IS_MAC ? hot(10, 'KeyZ') : hot(1, 'KeyY')),
     T('Save', 'save', hot(TC, 'KeyS')), T('Find', 'search', hot(TC, 'KeyF')), T('Print', 'printer', hot(TC, 'KeyP')), T('All', 'square-dashed', hot(TC, 'KeyA')), T('New', 'file-plus', hot(TC, 'KeyN')),
     T('Screenshot', 'crop', { type: 'window', op: 'screenshot' }), T('Desktop', 'monitor', { type: 'window', op: 'desktop' }), T('Windows', 'layout-grid', { type: 'window', op: 'overview' }), T('Switch', 'arrow-left-right', { type: 'window', op: 'switch' }), T('Lock', 'lock', { type: 'window', op: 'lock' })] },
-  { name: 'Browser', about: 'Tabs, reading and popular sites', dials: [IS_MAC ? VOL : turn({ type: 'scroll', amount: 1, horizontal: false }, { type: 'scroll', amount: -1, horizontal: false }), turn(hot(1 | SHIFT, 'Tab'), hot(1, 'Tab'))], keys: [
+  { name: 'Browser', about: 'Tabs, reading and popular sites', dials: [!IS_WIN ? VOL : turn({ type: 'scroll', amount: 1, horizontal: false }, { type: 'scroll', amount: -1, horizontal: false }), turn(hot(1 | SHIFT, 'Tab'), hot(1, 'Tab'))], keys: [
     T('Back', 'arrow-left', IS_MAC ? hot(8, 'BracketLeft') : hot(ALT, 'ArrowLeft')), T('Forward', 'arrow-right', IS_MAC ? hot(8, 'BracketRight') : hot(ALT, 'ArrowRight')), T('Reload', 'refresh-cw', hot(TC, 'KeyR')), T('New tab', 'plus', hot(TC, 'KeyT')), T('Close tab', 'x', hot(TC, 'KeyW')),
     T('Reopen', 'rotate-ccw', hot(TC | SHIFT, 'KeyT')), T('Find', 'search', hot(TC, 'KeyF')), T('Bookmark', 'star', hot(TC, 'KeyD')), T('Bigger', 'zoom-in', hot(TC, 'Equal')), T('Smaller', 'zoom-out', hot(TC, 'Minus')),
     T('YouTube', 'circle-play', web('https://www.youtube.com')), T('Mail', 'mail', web('https://mail.google.com')), T('Maps', 'map', web('https://maps.google.com')), T('Reddit', 'message-circle', web('https://www.reddit.com')), T('Full screen', 'maximize', IS_MAC ? hot(9, 'KeyF') : hot(0, 'F11'))] },
@@ -47,8 +47,8 @@ const TEMPLATES = [
     T('Play', 'play', hot(0, 'Space')), T('Cut here', 'scissors', hot(TC, 'KeyK')), T('Mark in', 'log-in', hot(0, 'KeyI')), T('Mark out', 'log-out', hot(0, 'KeyO')), T('Delete', 'trash', hot(0, 'Delete')),
     T('Undo', 'undo-2', hot(TC, 'KeyZ')), T('Redo', 'redo-2', hot(TC | SHIFT, 'KeyZ')), T('Save', 'save', hot(TC, 'KeyS')), T('Export', 'share', hot(TC, 'KeyM')), T('Snap', 'magnet', hot(0, 'KeyS')),
     T('Select', 'mouse-pointer', hot(0, 'KeyV')), T('Marker', 'map-pin', hot(0, 'KeyM')), T('Text', 'type', hot(0, 'KeyT')), L('cpu'), L('ram')] },
-  { name: 'Gaming', about: 'Voice, clips, ping and performance while you play', dials: [VOL, IS_MAC ? TRACKS : turn({ type: 'app_volume', app: 'Discord.exe', change: -4 }, { type: 'app_volume', app: 'Discord.exe', change: 4 }, { type: 'app_volume', app: 'Discord.exe', change: 0 })], keys: [
-    MIC_KEY, T('Deafen', 'headphones', hot(TC | SHIFT, 'KeyD')), W(T('Clip', 'clapperboard', hot(8 | ALT, 'KeyG'))), T('Screenshot', 'camera', IS_MAC ? hot(10, 'Digit3') : hot(8 | ALT, 'PrintScreen')), T('Discord', 'messages-square', prog('discord:', '/Applications/Discord.app')),
+  { name: 'Gaming', about: 'Voice, clips, ping and performance while you play', dials: [VOL, IS_MAC ? TRACKS : turn({ type: 'app_volume', app: IS_WIN ? 'Discord.exe' : 'Discord', change: -4 }, { type: 'app_volume', app: IS_WIN ? 'Discord.exe' : 'Discord', change: 4 }, { type: 'app_volume', app: IS_WIN ? 'Discord.exe' : 'Discord', change: 0 })], keys: [
+    MIC_KEY, T('Deafen', 'headphones', hot(TC | SHIFT, 'KeyD')), W(T('Clip', 'clapperboard', hot(8 | ALT, 'KeyG'))), T('Screenshot', 'camera', IS_MAC ? hot(10, 'Digit3') : IS_WIN ? hot(8 | ALT, 'PrintScreen') : hot(0, 'PrintScreen')), T('Discord', 'messages-square', prog('discord:', '/Applications/Discord.app')),
     L('ping'), W(L('gpu')), L('cpu'), L('ram'), L('value', 'Rank'),
     T('', 'skip-back', med(0xB6)), PLAY_KEY, T('', 'skip-forward', med(0xB5)), L('song'), L('time24')] },
 ];

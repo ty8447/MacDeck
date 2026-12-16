@@ -42,6 +42,7 @@ struct Manifest {
     category: String,
     code_path: String,
     code_path_mac: String,
+    code_path_lin: String,
     code_path_win: String,
     description: String,
     name: String,
@@ -156,8 +157,10 @@ impl Plugin {
     /// The program to start, if this plugin is for this computer.
     fn code(&self) -> Result<PathBuf, String> {
         let m = &self.manifest;
-        let (here, own) = if cfg!(windows) { ("windows", &m.code_path_win) } else { ("mac", &m.code_path_mac) };
-        if !m.os.is_empty() && !m.os.iter().any(|o| o.platform == here) {
+        let (here, own) = if cfg!(windows) { ("windows", &m.code_path_win) } else if cfg!(target_os = "macos") { ("mac", &m.code_path_mac) } else { ("linux", &m.code_path_lin) };
+        // Elgato's app does not exist for Linux, so plugins do not name it. One in JavaScript often runs there anyway.
+        let script = cfg!(target_os = "linux") && [own, &m.code_path].iter().any(|c| c.ends_with("js"));
+        if !script && own.is_empty() && !m.os.is_empty() && !m.os.iter().any(|o| o.platform == here) {
             return Err("it is not made for this kind of computer".into());
         }
         let code = if own.is_empty() { &m.code_path } else { own };
@@ -395,8 +398,8 @@ impl Plugins {
             if format!("{:x}", Sha256::digest(&got)) != sum {
                 return Err("the download of Node.js was damaged".to_string());
             }
-            if cfg!(target_os = "macos") {
-                let ok = std::process::Command::new("/usr/bin/tar").arg("-xzf").arg(&file).args(["--strip-components", "1", "-C"]).arg(&tmp).status();
+            if cfg!(not(windows)) {
+                let ok = std::process::Command::new("tar").arg("-xzf").arg(&file).args(["--strip-components", "1", "-C"]).arg(&tmp).status();
                 if !ok.is_ok_and(|s| s.success()) {
                     return Err("Node.js could not be unpacked".into());
                 }
@@ -621,7 +624,7 @@ fn github_project(url: &str) -> Option<String> {
 
 /// The plugin file in what GitHub says about a release.
 fn release_file(release: &Value) -> Option<String> {
-    let (here, others) = if cfg!(windows) { ("win", ["mac", "darwin", "osx", "linux"]) } else { ("mac", ["win", "windows", "linux", "ubuntu"]) };
+    let (here, others) = if cfg!(windows) { ("win", ["mac", "darwin", "osx", "linux"]) } else if cfg!(target_os = "macos") { ("mac", ["win", "windows", "linux", "ubuntu"]) } else { ("linux", ["win", "windows", "mac", "darwin"]) };
     let files = release["assets"].as_array()?.iter().filter_map(|a| Some((a["name"].as_str()?.to_ascii_lowercase(), a["browser_download_url"].as_str()?)));
     let files = files.filter(|(n, u)| u.starts_with("https://") && (n.ends_with(".streamdeckplugin") || n.ends_with(".zip") && (n.contains("plugin") || n.contains("streamdeck"))));
     // whole words only: "darwin" has "win" in it
@@ -636,7 +639,7 @@ fn release_file(release: &Value) -> Option<String> {
 /// The line for this computer in the list of checksums of a Node.js version: (checksum, file).
 fn node_file(sums: &str) -> Option<(String, String)> {
     let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
-    let want = if cfg!(windows) { format!("win-{arch}/node.exe") } else { format!("-darwin-{arch}.tar.gz") };
+    let want = if cfg!(windows) { format!("win-{arch}/node.exe") } else { format!("-{}-{arch}.tar.gz", if cfg!(target_os = "macos") { "darwin" } else { "linux" }) };
     let line = sums.lines().find(|l| l.ends_with(&want))?;
     let (sum, name) = line.split_once(char::is_whitespace)?;
     Some((sum.to_string(), name.trim().to_string()))
@@ -743,7 +746,7 @@ impl Plugin {
         json!({
             "application": {
                 "font": if cfg!(windows) { "Segoe UI" } else { "Arial" }, "language": "en",
-                "platform": if cfg!(windows) { "windows" } else { "mac" }, "platformVersion": "10",
+                "platform": if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "mac" } else { "linux" }, "platformVersion": "10",
                 // plugins compare this with the version of the message format they need, so it is that version
                 "version": "7.1.0.0",
             },

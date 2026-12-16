@@ -7,7 +7,7 @@ const LIVE = [
   ['date', 'Date', 'Time', 'day month calendar'], ['meeting', 'Next meeting', 'Time', 'calendar countdown call zoom teams'],
   ['song', 'Song and artist', 'Music', 'now playing title track'], ['cover', 'Album cover', 'Music', 'now playing art artwork picture'],
   ['volume', 'System volume', 'Sound', 'loud percent'],
-  ...(IS_MAC ? [] : [['level', 'Sound level meter', 'Sound', 'audio peak db vu meter decibel', 'sound'], ['lufs', 'Loudness (LUFS)', 'Sound', 'audio meter broadcast level', 'sound']]),
+  ...(!IS_WIN ? [] : [['level', 'Sound level meter', 'Sound', 'audio peak db vu meter decibel', 'sound'], ['lufs', 'Loudness (LUFS)', 'Sound', 'audio meter broadcast level', 'sound']]),
   ['cpu', 'Processor load', 'Computer', 'cpu usage metrics performance'], ...(IS_MAC ? [] : [['gpu', 'Graphics card load', 'Computer', 'gpu usage metrics performance']]),
   ['ram', 'Memory in use', 'Computer', 'ram usage metrics'], ['disk', 'Disk space', 'Computer', 'drive storage free', 'disk'],
   ['down', 'Download speed', 'Network', 'internet traffic'], ['up', 'Upload speed', 'Network', 'internet traffic'], ['ping', 'Ping', 'Network', 'latency lag connection', 'host'],
@@ -59,7 +59,7 @@ function liveEditor(key, changedNow) {
       hint('Programs are in this list once they have made a sound. Nothing is recorded.');
     }
     if (kind === 'host') { text('Computer to ping', '1.1.1.1', key.live_opt || '', put); hint('A game server, your router (often 192.168.1.1) or a website. Empty pings 1.1.1.1.'); }
-    if (kind === 'disk') text('Drive', IS_MAC ? '/' : 'C:', key.live_opt || '', put);
+    if (kind === 'disk') text('Drive', IS_WIN ? 'C:' : '/', key.live_opt || '', put);
     if (kind === 'place') {
       let [unit, place] = (key.live_opt || '').includes('|') ? key.live_opt.split('|') : ['C', key.live_opt || ''];
       const set = () => put(place ? unit + '|' + place : '');
@@ -75,7 +75,7 @@ function liveEditor(key, changedNow) {
       hint('Shows a text or number from a web address, read every 5 minutes: your rank in a game, followers, a price. It needs an address that answers with that value. If the address contains a secret key, do not share this page.');
     }
     if (key.live === 'meeting') hint(config.calendar ? 'To join with one press, set "When pressed" to "Join the next meeting".' : 'Add the address of your calendar under Deck settings > Calendar first.');
-    if (['song', 'cover'].includes(key.live)) hint(IS_MAC ? 'Works with Spotify and Music. macOS asks once whether Mac Deck may control them.' : 'Works with every player that shows in the Windows volume panel.');
+    if (['song', 'cover'].includes(key.live)) hint(IS_MAC ? 'Works with Spotify and Music. macOS asks once whether Mac Deck may control them.' : IS_WIN ? 'Works with every player that shows in the Windows volume panel.' : 'Works with most players. It needs the program playerctl.');
   };
   draw();
   return box;

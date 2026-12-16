@@ -15,7 +15,13 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "dmg", "app"],
+    "targets": ["nsis", "dmg", "app", "deb", "rpm", "appimage"],
+    "category": "Utility",
+    "shortDescription": "Control deck with screen keys",
+    "linux": {
+      "deb": { "depends": ["curl", "pulseaudio-utils", "iputils-ping"], "recommends": ["playerctl"], "files": { "/usr/lib/udev/rules.d/70-macdeck.rules": "linux/70-macdeck.rules" } },
+      "rpm": { "depends": ["curl", "pulseaudio-utils", "iputils"], "recommends": ["playerctl"], "files": { "/usr/lib/udev/rules.d/70-macdeck.rules": "linux/70-macdeck.rules" } }
+    },
     "macOS": { "signingIdentity": "-" },
     "license": "GPL-3.0-only",
     "icon": [

@@ -1,28 +1,40 @@
-# Tests and builds the app on Windows and macOS. A tag like v1.0.0 also makes a draft release with both installers.
+# Tests and builds the app. A tag like v1.0.0 also makes a draft release with all installers.
 name: Build
 on:
   push:
-    branches: [main, prototype-2]
+    branches: [main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   app:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, args: '', out: 'bundle/nsis/*.exe', dir: target/release }
-          - { os: macos-latest, args: '--target universal-apple-darwin --bundles dmg', out: 'bundle/dmg/*.dmg', dir: target/universal-apple-darwin/release }
+          - { name: Windows, os: windows-latest, args: '', dir: target/release }
+          - { name: macOS, os: macos-latest, args: '--target universal-apple-darwin --bundles dmg', dir: target/universal-apple-darwin/release }
+          # an older Ubuntu, so the app also runs on older systems
+          - { name: Linux, os: ubuntu-22.04, args: '', dir: target/release }
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    defaults: { run: { working-directory: app } }
+    timeout-minutes: 60
+    defaults: { run: { working-directory: app, shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - if: runner.os == 'macOS'
+      - if: matrix.name == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libxdo-dev patchelf rpm xvfb dbus-x11 pulseaudio-utils
       - run: npm ci
       - run: node --test tools/find.test.js
       - run: cargo test
@@ -30,11 +42,32 @@ jobs:
       # fetches an open plugin and Node.js for real
       - run: cargo test gets_from_the_web -- --ignored --nocapture
         working-directory: app/src-tauri
+      - if: matrix.name == 'macOS'
+        run: cargo test asks_this_mac -- --ignored --nocapture
+        working-directory: app/src-tauri
+      # starts the app with a pretend deck and waits until it has put pictures on it
+      - name: Try the app with a simulated deck
+        run: |
+          (cd src-tauri && cargo build --features sim)
+          touch "$RUNNER_TEMP/cmds"
+          python3 -u tools/sim_deck.py 7788 "$RUNNER_TEMP/cmds" 0.5.0 > "$RUNNER_TEMP/sim.log" 2>&1 &
+          sleep 2
+          start=; [ "$RUNNER_OS" = Linux ] && start="xvfb-run -a dbus-run-session --"
+          MACDECK_SIM=127.0.0.1:7788 $start ./src-tauri/target/debug/macdeck > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 60); do grep -aq SAVE_ICON "$RUNNER_TEMP/sim.log" && break; sleep 2; done
+          sleep 5
+          head -40 "$RUNNER_TEMP/sim.log"; tail -20 "$RUNNER_TEMP/app.log"
+          grep -aq SAVE_ICON "$RUNNER_TEMP/sim.log"
       - run: npx tauri build ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         with:
-          name: installer-${{ runner.os }}
-          path: app/src-tauri/${{ matrix.dir }}/${{ matrix.out }}
+          name: installer-${{ matrix.name }}
+          path: |
+            app/src-tauri/${{ matrix.dir }}/bundle/nsis/*.exe
+            app/src-tauri/${{ matrix.dir }}/bundle/dmg/*.dmg
+            app/src-tauri/${{ matrix.dir }}/bundle/deb/*.deb
+            app/src-tauri/${{ matrix.dir }}/bundle/rpm/*.rpm
+            app/src-tauri/${{ matrix.dir }}/bundle/appimage/*.AppImage
           if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -44,9 +77,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
+        with: { path: in }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          mkdir out && find in -type f -exec mv {} out/ \;
           cp app/src-tauri/firmware/deck.uf2 "out/MacDeck_Firmware_$(cat app/src-tauri/firmware/version.txt).uf2"
           cp hardware/button-board/button-board-gerber-v1.2.zip hardware/case/case.stl out/
           gh release create "$GITHUB_REF_NAME" --draft --title "Mac Deck $GITHUB_REF_NAME" --notes-file docs/RELEASE.md out/*

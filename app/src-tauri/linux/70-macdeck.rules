@@ -1,0 +1,2 @@
+# Lets the person at the computer use a Mac Deck without being an administrator.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2341", ATTRS{idProduct}=="005e|005f", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"

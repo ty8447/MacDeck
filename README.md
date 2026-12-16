@@ -1,6 +1,6 @@
 # Mac Deck
 
-A control deck you build yourself: 15 keys that are small screens, 2 dials, and a light app for Windows and macOS.
+A control deck you build yourself: 15 keys that are small screens, 2 dials, and a light app for Windows, macOS and Linux.
 
 ![The example page](app/demo/preview.png)
 
@@ -17,8 +17,9 @@ A control deck you build yourself: 15 keys that are small screens, 2 dials, and 
 This is version 1. It was built and used on one deck and one Windows 11 computer. Please know before you start:
 
 - Several decks at once, the live values and Wi-Fi were tested against a simulated deck, not yet with real ones. The plugins of other makers have not been tried one by one.
-- The **macOS** app is built and tested automatically, but nobody has used it with a real deck yet. Sound meters, graphics card
-  load, per-app volume, switching sound devices and mouse actions are Windows only.
+- The **macOS** and **Linux** apps are built and tested automatically, but nobody has used them with a real deck yet. Sound meters
+  and mouse actions are Windows only. The Mac also has no per-app volume, no switching of sound devices and no graphics card load;
+  on Linux that load shows for AMD cards.
 - The installers are not signed, so Windows and macOS warn you the first time. [How to install](docs/INSTALL.md).
 - The design files of the **main board** are not here yet. The [build guide](docs/BUILD.md) has its complete wiring.
 

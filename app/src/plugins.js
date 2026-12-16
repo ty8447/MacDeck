@@ -147,7 +147,7 @@ async function installPlugin(command, args) {
 }
 
 // Open plugins, fetched from their makers. Left out: ones for other systems and drivers for other decks.
-const NOT_HERE = new RegExp(`linux|pipewire|pulse.?audio|uinput|kde connect|openxlr|openwave|openlinkhub|devices? (support|plugin)|family devices|mirabox|ajazz|ulanzi|redragon|womier|touchy-pad|rivulus|${IS_MAC ? 'windows' : 'macos|finder tags|apple mail|xcode|osa script|amphetamine|airplane mode'}`, 'i');
+const NOT_HERE = new RegExp(`${!IS_WIN && !IS_MAC ? '' : 'linux|pipewire|pulse.?audio|uinput|kde connect|openxlr|openwave|openlinkhub|'}devices? (support|plugin)|family devices|mirabox|ajazz|ulanzi|redragon|womier|touchy-pad|rivulus|${IS_MAC ? '' : 'macos|finder tags|apple mail|xcode|osa script|amphetamine|airplane mode'}${IS_WIN ? '' : `${IS_MAC ? '' : '|'}windows`}`, 'i');
 async function pluginStore() {
   const [card, close] = dialog('narrow');
   const find = el('input'), list = el('div', 'actions store');

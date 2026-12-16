@@ -60,7 +60,7 @@ pub fn web(url: &str, post: bool, body: &str) -> Result<(), String> {
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return Err("the address must start with http:// or https://".into());
     }
-    let (curl, nowhere) = if cfg!(windows) { (format!(r"{}\System32\curl.exe", std::env::var("SystemRoot").unwrap_or(r"C:\Windows".into())), "NUL") } else { ("/usr/bin/curl".into(), "/dev/null") };
+    let (curl, nowhere) = if cfg!(windows) { (format!(r"{}\System32\curl.exe", std::env::var("SystemRoot").unwrap_or(r"C:\Windows".into())), "NUL") } else { (if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" }.into(), "/dev/null") };
     let mut c = Command::new(curl);
     c.args(["-q", "--globoff", "--silent", "--show-error", "--fail", "--location", "--proto", "=http,https", "--max-time", "15", "--output", nowhere]);
     if post {
@@ -100,7 +100,7 @@ fn curl(url: &str, more: &[&str]) -> Result<Vec<u8>, String> {
     if !(url.starts_with("http://") || url.starts_with("https://")) || url.contains(['"', '\\', '\n', '\r']) {
         return Err("bad address".into());
     }
-    let curl = if cfg!(windows) { format!(r"{}\System32\curl.exe", std::env::var("SystemRoot").unwrap_or(r"C:\Windows".into())) } else { "/usr/bin/curl".into() };
+    let curl = if cfg!(windows) { format!(r"{}\System32\curl.exe", std::env::var("SystemRoot").unwrap_or(r"C:\Windows".into())) } else { if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" }.into() };
     let mut c = Command::new(curl);
     c.args(["-q", "--globoff", "--silent", "--fail", "--location", "--compressed", "--config", "-"]).args(more);
     let mut p = hidden(&mut c).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
@@ -1234,7 +1234,7 @@ use win::{app_level, nudge_audio, strokes, Stroke};
 #[cfg(windows)]
 pub use win::{gpu_load, listen, peak_meter, ping, close_app, power, program_icon, running, Group, is_removable, type_keys, watch_media, idle, click, play, sound_devices, use_device, window, app_muted, app_volume, audio_apps, beep, scroll, toggle_mic, watch_audio, watch_foreground};
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 mod other {
     /// A program that ends when this is dropped.
     pub struct Group(u32);
@@ -1262,7 +1262,6 @@ mod other {
         ask("/usr/bin/osascript", &["-e", s])
     }
 
-    #[cfg(target_os = "macos")]
     mod mac {
         use objc2_app_kit::{NSRunningApplication, NSWorkspace};
         /// The name in the Dock.
@@ -1289,21 +1288,6 @@ mod other {
         pub fn idle() -> Option<std::time::Duration> {
             // any input, of the whole session
             std::time::Duration::try_from_secs_f64(unsafe { CGEventSourceSecondsSinceLastEventType(0, u32::MAX) }).ok()
-        }
-    }
-    #[cfg(not(target_os = "macos"))]
-    mod mac {
-        pub fn front() -> Option<String> {
-            None
-        }
-        pub fn running(_: &str) -> bool {
-            false
-        }
-        pub fn close(_: &str, _: bool) -> bool {
-            false
-        }
-        pub fn idle() -> Option<std::time::Duration> {
-            None
         }
     }
     pub use mac::idle;
@@ -1511,6 +1495,21 @@ mod other {
     pub fn beep() {
         let _ = Command::new("/usr/bin/afplay").arg("/System/Library/Sounds/Glass.aiff").spawn();
     }
+}
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod other;
+/// Undoes the %20 in the address of a file.
+#[cfg(target_os = "linux")]
+fn unescape(p: &str) -> String {
+    let b = p.as_bytes();
+    let (mut out, mut i) = (Vec::new(), 0);
+    while i < b.len() {
+        let code = (b[i] == b'%').then(|| p.get(i + 1..i + 3)).flatten().and_then(|h| u8::from_str_radix(h, 16).ok());
+        out.push(code.unwrap_or(b[i]));
+        i += if code.is_some() { 3 } else { 1 };
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 #[cfg(not(windows))]
 pub use other::{gpu_load, listen, peak_meter, ping, close_app, power, program_icon, running, Group, type_keys, watch_media, idle, click, play, sound_devices, use_device, window, app_muted, app_volume, audio_apps, beep, scroll, toggle_mic, watch_audio, watch_foreground};

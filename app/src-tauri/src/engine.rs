@@ -2322,7 +2322,7 @@ impl State {
                     let key = |mods, k| drop(tx.send(Cmd::Run(Action::Hotkey { mods, keys: vec![k] }, o.clone())));
                     match system::lend_clipboard(&text) {
                         Ok(old) => {
-                            key(if cfg!(windows) { 1 } else { 8 }, 0x19);
+                            key(if cfg!(target_os = "macos") { 8 } else { 1 }, 0x19);
                             std::thread::sleep(Duration::from_millis(250));
                             if enter {
                                 key(0, 0x28);
@@ -2465,6 +2465,22 @@ impl State {
                         "desktop" => Some((0, 0x44)),
                         "lock" => Some((9, 0x14)),
                         "screenshot" => Some((10, 0x21)),
+                        _ => None,
+                    }
+                } else if cfg!(target_os = "linux") {
+                    // as GNOME has them, and most of them also KDE
+                    match op.as_str() {
+                        "minimize" => Some((8, 0x0B)),
+                        "maximize" => Some((8, 0x52)),
+                        "close" => Some((4, 0x3D)),
+                        "left" => Some((8, 0x50)),
+                        "right" => Some((8, 0x4F)),
+                        "monitor" => Some((10, 0x4F)),
+                        "desktop" => Some((8, 0x07)),
+                        "switch" => Some((4, 0x2B)),
+                        "overview" => Some((8, 0x16)),
+                        "lock" => Some((8, 0x0F)),
+                        "screenshot" => Some((0, 0x46)),
                         _ => None,
                     }
                 } else {

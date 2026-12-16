@@ -2374,6 +2374,7 @@ dependencies = [
  "tungstenite",
  "windows",
  "windows-core",
+ "x11rb",
  "zip",
 ]
 

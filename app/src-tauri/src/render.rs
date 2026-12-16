@@ -207,8 +207,14 @@ pub fn system_font() -> Option<ab_glyph::FontVec> {
         let dir = std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap_or("C:\\Windows".into())).join("Fonts");
         [dir.join("seguisb.ttf"), dir.join("segoeui.ttf"), dir.join("arialbd.ttf")]
     };
-    #[cfg(not(windows))]
-    let files = ["/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"];
+    #[cfg(target_os = "macos")]
+    let files = ["/System/Library/Fonts/Supplemental/Arial Bold.ttf"];
+    // every Linux keeps its fonts somewhere else, but this always knows
+    #[cfg(target_os = "linux")]
+    let files = {
+        let o = std::process::Command::new("fc-match").args(["-f", "%{file}", "sans:bold:fontformat=TrueType"]).output();
+        [o.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default(), "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf".into()]
+    };
     files.iter().find_map(|f| ab_glyph::FontVec::try_from_vec(std::fs::read(f).ok()?).ok())
 }
 

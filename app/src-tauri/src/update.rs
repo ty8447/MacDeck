@@ -77,7 +77,11 @@ pub fn updater_drives() -> Vec<PathBuf> {
     #[cfg(windows)]
     let all = (b'D'..=b'Z').map(|c| PathBuf::from(format!("{}:\\", c as char))).filter(|d| crate::system::is_removable(d));
     #[cfg(not(windows))]
-    let all = std::fs::read_dir("/Volumes").into_iter().flatten().flatten().map(|e| e.path());
+    let all = {
+        let user = std::env::var("USER").unwrap_or_default();
+        let places = if cfg!(target_os = "macos") { vec!["/Volumes".to_string()] } else { vec![format!("/media/{user}"), format!("/run/media/{user}"), "/media".into()] };
+        places.into_iter().flat_map(|p| std::fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path()))
+    };
     all.filter(|d| std::fs::read_to_string(d.join("INFO_UF2.TXT")).is_ok_and(|t| t.contains("RPI-RP2"))).collect()
 }
 

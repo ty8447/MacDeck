@@ -1,6 +1,6 @@
 # Who made this, and what you may do with it
 
-Mac Deck, copyright (C) 2021-2026 ty8447 and contributors. Original project: https://github.com/ty8447/mac-deck
+Mac Deck, copyright (C) 2021-2026 ty8447 and contributors. Original project: https://github.com/ty8447/MacDeck
 
 | Part | Licence |
 |---|---|
@@ -18,6 +18,6 @@ Additional term under section 7(b) of the GPL: copies and modified versions must
 ty8447" with the address of the original project in their documentation and, if they have a window, where that window
 shows its legal notices (in this app: Deck settings > App).
 
-Source location of the hardware for the CERN licence: https://github.com/ty8447/mac-deck
+Source location of the hardware for the CERN licence: https://github.com/ty8447/MacDeck
 
 There is no warranty. Parts made by others are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
