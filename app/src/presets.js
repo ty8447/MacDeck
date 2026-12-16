@@ -106,6 +106,7 @@ const PRESETS = [
   ]],
   ['Several actions', FX.amber, [
     ['Several steps', 'multi action macro sequence', T('Steps', 'list-checks', { type: 'multi', steps: [] })], ['Switch between two actions', 'alternate toggle', T('Switch', 'repeat', { type: 'cycle', steps: [NONE, NONE] })], ['A random action', 'chance', T('Random', 'shuffle', { type: 'random', steps: [NONE, NONE] })],
+    ['Hold until the countdown ends', 'safe confirm delay long press guard hold ring cancel', T('Hold', 'timer', NONE, { more: { wait: 3 } })], ['Runs after a countdown', 'delay delayed later wait seconds', T('Later', 'hourglass', NONE, { more: { wait: 10, wait_free: true } })],
     ['Press, hold, double, triple', 'multi action multiaction several different long tap gesture', T('Multi', 'layers-2', NONE, { more: { hold: { type: 'none' } } })],
     IS_WIN && ['Mouse recording', 'macro record replay repeat loop auto clicker autoclick', T('Mouse', 'mouse-pointer-click', { type: 'mouse', id: '', times: 1, speed: 100, ms: 0, clicks: 0 })],
   ]],

@@ -391,6 +391,15 @@ pub fn clock(h: u32, m: u32) -> Reading {
     Reading { art, ..Default::default() }
 }
 
+/// A dark key with a ring of which `part` is left, 0 to 1.
+pub fn ring(part: f32) -> String {
+    let round = 2.0 * std::f32::consts::PI * 37.0;
+    format!(
+        r##"<rect width="100" height="100" fill="#000" fill-opacity=".74"/><g fill="none" stroke-width="8"><circle cx="50" cy="50" r="37" stroke="#fff" stroke-opacity=".16"/><circle cx="50" cy="50" r="37" stroke="#ffb020" stroke-linecap="round" stroke-dasharray="{:.1} {round:.1}" transform="rotate(-90 50 50)"/></g>"##,
+        round * part.clamp(0.0, 1.0)
+    )
+}
+
 /// The text at a place in JSON such as "data.0.rank", or the first line of a plain text.
 fn pick(body: &str, path: &str) -> Option<String> {
     let Ok(mut v) = serde_json::from_str::<serde_json::Value>(body) else {

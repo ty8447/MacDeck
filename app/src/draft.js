@@ -137,7 +137,8 @@ function wants(a) {
 function missing(key) {
   const live = key.live === 'weather' ? (blankText(placeOf(key.live_opt).place) ? ['place for the weather'] : [])
     : key.live === 'value' ? (blankText(key.live_opt) ? ['web address'] : []) : key.live === 'meeting' && !config.calendar ? ['calendar address (Deck settings)'] : [];
-  return [...new Set([...live, ...wants(key.action), ...wants(key.hold), ...wants(key.double), ...wants(key.triple)])];
+  const wait = key.wait && (key.action || {}).type === 'none' ? ['what it does'] : [];
+  return [...new Set([...live, ...wait, ...wants(key.action), ...wants(key.hold), ...wants(key.double), ...wants(key.triple)])];
 }
 const missingDial = (d) => [...new Set([d, ...(d.more || [])].flatMap((f) => [f.left, f.right, f.press, f.push_left, f.push_right]).flatMap(wants))];
 // A field that has to be filled in shows it with a red outline while it is not.

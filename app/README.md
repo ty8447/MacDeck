@@ -98,6 +98,8 @@ At power-on the deck shows the logo (`Boot.cpp`). `firmware/MacDeck_Firmware/too
   `Page::dress` hands each key its part. A key with its own background color hides it.
 - `rest_page` is the screen saver; `Dial::more` holds further functions of a dial.
 - Exported files carry sounds up to 20 MB each. Own buttons go into `.macbuttons` files, which are the same with one page.
+- `Key.wait` is the countdown before a key runs (`Wait` in engine.rs). The deck cannot do it alone, so such a key is not stored
+  among the actions it runs without the app.
 - `mouse.rs` records and replays the mouse (Windows). A recording is an asset with the ending `.mouse`. A `sim` build neither
   listens to the mouse nor moves it; `cargo test mouse_really_moves -- --ignored` does, so run it only where nobody is working.
 - A `Page` target of `profile-next`, `profile-prev` or `=` and a name opens the first page of that profile.

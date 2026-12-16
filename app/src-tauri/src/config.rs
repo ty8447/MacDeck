@@ -366,6 +366,12 @@ pub struct Key {
     pub double: Action,
     #[serde(skip_serializing_if = "Action::is_none")]
     pub triple: Action,
+    /// Seconds of a countdown on the key before `action` runs. 0: none. Instead of the gestures above.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub wait: u32,
+    /// The countdown goes on when the key is let go, and another press cancels it. Else it has to be held.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub wait_free: bool,
     /// Runs `action` again and again while the key is held.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub repeat: bool,
@@ -400,6 +406,8 @@ impl Default for Key {
             hold: Action::None,
             double: Action::None,
             triple: Action::None,
+            wait: 0,
+            wait_free: false,
             repeat: false,
             pinned: false,
             locked: false,
@@ -514,6 +522,10 @@ pub struct Page {
 pub struct Button {
     pub name: String,
     pub key: Key,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// The pictures a design uses.

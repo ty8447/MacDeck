@@ -419,6 +419,8 @@ struct Deck {
     /// A flash is on the screen. When it ends the deck draws the key from storage, without live text.
     flash_until: Option<Instant>,
     gestures: HashMap<u8, Gesture>,
+    /// Keys that count down before they do something.
+    waits: HashMap<(String, u8), Wait>,
     /// Held keys that repeat, and when they do next.
     repeats: HashMap<u8, (Action, Origin, Instant)>,
     /// Sounds that end when their key is let go.
@@ -458,6 +460,7 @@ impl Deck {
             tinted: false,
             flash_until: None,
             gestures: HashMap::new(),
+            waits: HashMap::new(),
             repeats: HashMap::new(),
             sounds_held: HashMap::new(),
             pushed: [None; config::MAX_DIALS],
@@ -613,6 +616,29 @@ struct Gesture {
     /// Released, and waiting for another press.
     up: bool,
     since: Instant,
+}
+
+/// A key with `Key::wait`, since it was pressed.
+struct Wait {
+    key: Key,
+    since: Instant,
+}
+
+impl Wait {
+    fn length(&self) -> Duration {
+        Duration::from_secs(self.key.wait.min(86_400) as u64)
+    }
+    fn end(&self) -> Instant {
+        self.since + self.length()
+    }
+    /// The seconds that are left, and a ring around them that closes.
+    fn reading(&self) -> Reading {
+        let left = self.end().saturating_duration_since(Instant::now());
+        // in steps, so a long one does not draw the same picture again and again
+        let part = (left.as_secs_f32() / self.length().as_secs_f32().max(0.1) * 120.0).ceil() / 120.0;
+        let secs = left.as_millis().div_ceil(1000) as u64;
+        Reading { text: if secs < 60 { secs.to_string() } else { countdown(secs) }, art: live::ring(part), ..Default::default() }
+    }
 }
 
 impl Gesture {
@@ -1379,7 +1405,8 @@ impl State {
     fn next_here(&self) -> Option<Duration> {
         let now = Instant::now();
         let keys = self.d.gestures.values().map(|g| g.decided_at()).chain(self.d.repeats.values().map(|r| r.2)).min();
-        let keys = keys.map(|t| t.saturating_duration_since(now));
+        let waits = self.d.waits.values().map(Wait::end).min();
+        let keys = keys.into_iter().chain(waits).min().map(|t| t.saturating_duration_since(now));
         let soon = self.d.draw_due.into_iter().chain(self.save_due).map(|t| t.saturating_duration_since(now));
         self.next_change().into_iter().chain(keys).chain(soon).chain(self.next_rest()).min()
     }
@@ -1472,6 +1499,11 @@ impl State {
             let left = end.saturating_duration_since(now);
             at.push(if *page == self.d.page_id || page.starts_with('*') { Duration::from_millis(left.as_millis() as u64 % 1000 + 1) } else { left });
         }
+        for ((page, k), w) in &self.d.waits {
+            if *page == self.d.page_id || *page == self.at(*k).0 {
+                at.push((w.length() / 120).clamp(Duration::from_millis(90), Duration::from_secs(1)));
+            }
+        }
         for r in self.runs.values().filter(|r| r.since.is_some()) {
             at.push(Duration::from_millis(1001 - r.passed().as_millis() as u64 % 1000));
         }
@@ -1526,7 +1558,8 @@ impl State {
         for n in 0..g.keys() {
             let k = g.spot(n);
             let Some(key) = page.keys.get(k as usize) else { continue };
-            if let Action::Plugin { .. } = key.action {
+            let wait = if self.d.waits.is_empty() { None } else { self.d.waits.get(&self.at(k)).map(Wait::reading) };
+            if let (Action::Plugin { .. }, None) = (&key.action, &wait) {
                 self.draw_plugin(&link, n, k, key, tile);
                 continue;
             }
@@ -1534,7 +1567,8 @@ impl State {
             let mut look = if alt { key.on.clone().unwrap() } else { key.look() };
             let moves = look.image.as_ref().is_some_and(|i| render::moves(i)) && !key.is_live();
             let tint = tint.as_ref().filter(|_| look.back.is_none() && !moves && look.bg.eq_ignore_ascii_case("#000000"));
-            let (reading, text) = if key.is_live() { (self.reading(k, key), self.live_text(k, key)) } else { (None, None) };
+            let waits = wait.is_some();
+            let (reading, text) = if waits { (wait, None) } else if key.is_live() { (self.reading(k, key), self.live_text(k, key)) } else { (None, None) };
             if tint.is_none() && reading.is_none() && text.is_none() {
                 continue;
             }
@@ -1559,11 +1593,11 @@ impl State {
             }
             let Some(font) = &self.font else { return };
             let mut img = match &self.media.cover {
-                Some(c) if key.live == "cover" => render::with_picture(&look, c, &self.paths, tile),
+                Some(c) if key.live == "cover" && !waits => render::with_picture(&look, c, &self.paths, tile),
                 _ => self.bases[&base].clone(),
             };
-            let title = look.overlay.is_some().then_some(look.title_pos.as_str());
-            let color = render::parse_color(&look.title_color);
+            let title = (look.overlay.is_some() && !waits).then_some(look.title_pos.as_str());
+            let color = if waits { render::parse_color("#ffffff") } else { render::parse_color(&look.title_color) };
             match (&reading, &text) {
                 (Some(r), _) => render::reading(&mut img, font, r, color, title),
                 (None, Some(t)) => render::draw_text(&mut img, font, t, color, title),
@@ -1576,7 +1610,7 @@ impl State {
             if link.request(msg::IMAGE, &p).is_ok() {
                 self.d.live_sent.insert(k, tag);
             }
-            if reading.is_some() {
+            if reading.is_some() && !waits {
                 self.untold.insert((self.d.page_id.clone(), k), img);
             }
         }
@@ -1971,6 +2005,10 @@ impl State {
                 self.handle(c, true);
                 self.tick();
             }
+            // a countdown goes on while pictures are sent
+            if self.all_decks().any(|d| !d.waits.is_empty()) {
+                self.tick();
+            }
             let tag = (*slot, *k);
             let result = match want {
                 None => link.request(msg::DELETE, &[*slot, *k]).map(|_| ()),
@@ -2007,8 +2045,9 @@ impl State {
         let (dials, dial0) = (g.dials as usize, (g.keys() as usize).max(16));
         let push0 = dial0 + dials * 2;
         let mut slots_blobs: Vec<Vec<u8>> = vec![vec![0]; if knows_push { push0 + dials } else { push0 }];
+        // the deck alone cannot count down, so such a key does nothing without the app
         for k in 0..g.keys() {
-            if let Some(b) = home.keys.get(g.spot(k) as usize).and_then(|key| deck_blob(&key.action)) {
+            if let Some(b) = home.keys.get(g.spot(k) as usize).filter(|key| key.wait == 0).and_then(|key| deck_blob(&key.action)) {
                 slots_blobs[k as usize] = b;
             }
         }
@@ -2188,7 +2227,24 @@ impl State {
         if self.d.testing {
             return;
         }
+        if down && k.wait > 0 && !k.action.is_none() {
+            // another press while it goes on by itself
+            if self.d.waits.remove(&at).is_some() {
+                return self.restore(&at);
+            }
+            self.d.live_sent.remove(&key);
+            self.d.waits.insert(at, Wait { key: k, since: Instant::now() });
+            return;
+        }
         if !down {
+            let gone: Vec<(String, u8)> = self.d.waits.iter().filter(|(at, w)| at.1 == key && !w.key.wait_free).map(|(at, _)| at.clone()).collect();
+            for at in &gone {
+                self.d.waits.remove(at);
+                self.restore(at);
+            }
+            if !gone.is_empty() {
+                return;
+            }
             match self.d.gestures.remove(&key) {
                 // let go before it counted as held
                 Some(g) if !g.up && g.presses == 1 && g.key.double.is_none() && g.key.triple.is_none() => self.tap_key(&g, key),
@@ -2215,6 +2271,41 @@ impl State {
             self.press_key(&k, at);
         } else {
             self.d.gestures.insert(key, Gesture { key: k, page: at.0, presses: 1, up: false, since: Instant::now() });
+        }
+    }
+
+    /// The key looks as before again. The deck does that after a flash, and this one is too short to see.
+    fn restore(&mut self, at: &(String, u8)) {
+        if self.has_states() {
+            self.flash_here(&Some(at.clone()), 0, 1);
+        } else if let (Some(l), Some(slot)) = (self.d.link.clone(), self.d.shown) {
+            let _ = l.request(msg::SHOW_PAGE, &[slot]);
+            self.d.live_sent.clear();
+        }
+    }
+
+    /// Runs the keys whose countdown is over, and forgets those that were changed meanwhile.
+    fn run_waits(&mut self) {
+        if self.d.waits.is_empty() {
+            return;
+        }
+        let cfg = self.config();
+        let now = Instant::now();
+        let same = |at: &(String, u8), w: &Wait| cfg.page_index(&at.0).map_or(at.0.starts_with('*'), |i| cfg.pages[i].keys.get(at.1 as usize).is_some_and(|k| k.wait == w.key.wait && k.action == w.key.action));
+        let over: Vec<(String, u8)> = self.d.waits.iter().filter(|(at, w)| w.end() <= now || !same(at, w)).map(|(at, _)| at.clone()).collect();
+        for at in over {
+            let w = self.d.waits.remove(&at).unwrap();
+            self.restore(&at);
+            if !same(&at, &w) {
+                continue;
+            }
+            // it may have been locked since the press
+            if self.may(&w.key.action, w.key.locked) {
+                self.flip_look(&w.key, &at);
+                self.tap(&w.key.action, &Some(at));
+            } else {
+                self.flash(&Some(at), RED, 300);
+            }
         }
     }
 
@@ -2278,12 +2369,14 @@ impl State {
 
     fn forget_presses(&mut self) {
         self.d.gestures.clear();
+        self.d.waits.clear();
         self.d.repeats.clear();
         self.d.pushed = Default::default();
     }
 
     /// Runs what was waiting for time to pass: hold, double-press that did not come, repeats.
     fn due(&mut self) {
+        self.run_waits();
         let now = Instant::now();
         let ready: Vec<u8> = self.d.gestures.iter().filter(|(_, g)| g.decided_at() <= now).map(|(k, _)| *k).collect();
         for k in ready {

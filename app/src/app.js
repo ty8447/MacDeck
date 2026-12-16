@@ -642,6 +642,31 @@ function renderKey(box, i) {
     // the texts above depend on the action, but a field being typed in must keep the cursor
     if (before() !== was && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) { was = before(); renderInspector(); }
   }));
+  // a countdown before it runs. It takes the place of hold and double-press.
+  if (whole.action.type !== 'none' || whole.wait) {
+    const cd = el('div');
+    const drawWait = () => {
+      const mode = !whole.wait ? 'off' : whole.wait_free ? 'free' : 'held';
+      cd.replaceChildren(el('label', '', 'Countdown before it runs'), seg([['off', 'None'], ['held', 'While held'], ['free', 'After a press']], mode, (v) => {
+        if (v === 'off') { delete whole.wait; delete whole.wait_free; }
+        else {
+          whole.wait = whole.wait || 3;
+          if (v === 'free') whole.wait_free = true; else delete whole.wait_free;
+          delete whole.hold; delete whole.double; delete whole.triple; delete whole.repeat;
+        }
+        changed();
+        renderInspector();
+      }));
+      if (mode === 'off') return;
+      const n = el('input');
+      Object.assign(n, { type: 'number', min: 1, max: 86400, value: whole.wait });
+      n.oninput = () => { whole.wait = Math.min(86400, Math.max(1, Math.round(+n.value) || 1)); changed(); };
+      field(cd, 'Seconds', n);
+      cd.append(el('p', 'hint', mode === 'held' ? 'Hold the key until the ring is empty. Letting go earlier cancels it. Without this app the key does nothing.' : 'One press starts the countdown and another one cancels it. Without this app the key does nothing.'));
+    };
+    drawWait();
+    box.append(cd);
+  }
   // hold and double-press: out of the way until they are used
   const none = { type: 'none' };
   const more = el('details', 'more');
@@ -671,7 +696,7 @@ function renderKey(box, i) {
     if (gestures() && !whole.repeat) inner.append(el('p', 'hint', 'The normal action now runs when you let go, and with a double-press or triple-press a quarter of a second later, because the deck first has to see which one you mean. Without this app the deck only runs the normal action.'));
   };
   drawMore();
-  box.append(more);
+  if (!whole.wait) box.append(more);
   if (config.locked !== 'all') box.append(check('Also works while the computer is locked', !!whole.locked, (v) => { if (v) whole.locked = true; else delete whole.locked; changed({ grid: false }); }));
   const tools = el('div', 'row');
   const test = el('button', 'ghost', 'Test');
