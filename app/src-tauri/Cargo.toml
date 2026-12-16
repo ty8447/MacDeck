@@ -1,0 +1,59 @@
+[package]
+name = "macdeck"
+version = "1.0.0"
+description = "Mac Deck companion app"
+license = "GPL-3.0-only"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serialport = "4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+sha2 = "0.10"
+base64 = "0.22"
+open = "5"
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+serial2 = "0.2"
+chacha20poly1305 = "0.10"
+hmac = "0.12"
+getrandom = "0.3"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts", "raster-images"] }
+ab_glyph = "0.2"
+arboard = "3"
+sysinfo = { version = "0.40", default-features = false, features = ["system", "network", "disk"] }
+rrule = "0.14"
+chrono-tz = "0.10"
+iana-time-zone = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62" # the implement macro names it
+windows = { version = "0.62", features = [
+  "Media_Control", "Media_Core", "Media_Playback", "Devices_Enumeration", "Foundation", "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_System_Power", "Win32_System_Diagnostics_ToolHelp", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_Security",
+  "Storage_Streams", "Win32_System_Performance", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com_StructuredStorage", "Win32_System_Diagnostics_Debug", "Win32_System_Variant", "Win32_System_SystemInformation", "Win32_Media_Multimedia", "Win32_UI_Shell_PropertiesSystem", "Win32_Devices_FunctionDiscovery", "Win32_System_Com", "Win32_System_Threading",
+  "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSEnumerator"] }
+
+[features]
+# Lets the app talk to tools/sim_deck.py (set MACDECK_SIM=127.0.0.1:port). Never in release builds.
+sim = []
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

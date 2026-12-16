@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+hardware/button-board/gerber-v1.2/** -text
+*.uf2 binary
+*.stl binary
+*.dwg binary
+*.macdeck -text

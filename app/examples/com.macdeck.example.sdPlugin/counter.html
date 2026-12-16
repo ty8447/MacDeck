@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 12px; font: 13px "Segoe UI", system-ui, sans-serif; color: #ddd; background: #2d2d2d; }
+  label { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  input { width: 90px; padding: 6px; color: #fff; background: #1d1f26; border: 1px solid #555; border-radius: 6px; }
+</style>
+<label>Count by <input id="step" type="number" value="1"></label>
+<script>
+  // The app calls this when the page has loaded.
+  window.connectElgatoStreamDeckSocket = (port, uuid, event, info, actionInfo) => {
+    let settings = JSON.parse(actionInfo).payload.settings;
+    const step = document.getElementById('step');
+    step.value = settings.step || 1;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+    ws.onopen = () => ws.send(JSON.stringify({ event, uuid }));
+    ws.onmessage = (m) => { const e = JSON.parse(m.data); if (e.event === 'didReceiveSettings') settings = e.payload.settings; };
+    step.oninput = () => {
+      settings = { ...settings, step: +step.value || 1 };
+      ws.send(JSON.stringify({ event: 'setSettings', context: uuid, payload: settings }));
+    };
+  };
+</script>

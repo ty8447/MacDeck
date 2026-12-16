@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>NSAppleEventsUsageDescription</key><string>To show what Spotify or Music is playing on your keys.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>To reach a Mac Deck over Wi-Fi.</string>
+</dict></plist>

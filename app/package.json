@@ -1,0 +1,14 @@
+{
+  "name": "macdeck-app",
+  "private": true,
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

@@ -1,0 +1,49 @@
+# Tests and builds the app on Windows and macOS. A tag like v1.0.0 also makes a draft release with both installers.
+name: Build
+on:
+  push:
+    branches: [main, prototype-2]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, args: '', out: 'bundle/nsis/*.exe', dir: target/release }
+          - { os: macos-latest, args: '--target universal-apple-darwin --bundles dmg', out: 'bundle/dmg/*.dmg', dir: target/universal-apple-darwin/release }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci
+      - run: node --test tools/find.test.js
+      - run: cargo test
+        working-directory: app/src-tauri
+      - run: npx tauri build ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ runner.os }}
+          path: app/src-tauri/${{ matrix.dir }}/${{ matrix.out }}
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: app
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp app/src-tauri/firmware/deck.uf2 "out/MacDeck_Firmware_$(cat app/src-tauri/firmware/version.txt).uf2"
+          cp hardware/button-board/button-board-gerber-v1.2.zip hardware/case/case.stl out/
+          gh release create "$GITHUB_REF_NAME" --draft --title "Mac Deck $GITHUB_REF_NAME" --notes-file docs/RELEASE.md out/*

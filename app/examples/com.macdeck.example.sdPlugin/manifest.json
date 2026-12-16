@@ -1,0 +1,29 @@
+{
+  "Name": "Example",
+  "Category": "Example plugin",
+  "Description": "A counter, and how busy this computer is. Small enough to read in five minutes and start your own from.",
+  "Author": "Mac Deck",
+  "UUID": "com.macdeck.example",
+  "Version": "1.0.0",
+  "CodePath": "plugin.js",
+  "SDKVersion": 2,
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }, { "Platform": "mac", "MinimumVersion": "12" }],
+  "Actions": [
+    {
+      "UUID": "com.macdeck.example.counter",
+      "Name": "Counter",
+      "Tooltip": "Counts presses. Hold to start again. On a dial, turn to count.",
+      "Icon": "counter",
+      "Controllers": ["Keypad", "Encoder"],
+      "PropertyInspectorPath": "counter.html",
+      "States": [{ "Image": "counter", "FontSize": 26, "TitleAlignment": "middle" }]
+    },
+    {
+      "UUID": "com.macdeck.example.load",
+      "Name": "Computer load",
+      "Tooltip": "Processor and memory in use",
+      "Icon": "load",
+      "States": [{ "Image": "load" }]
+    }
+  ]
+}

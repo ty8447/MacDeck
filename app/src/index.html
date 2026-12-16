@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mac Deck</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">Mac Deck</div>
+    <div id="status" class="pill">Looking for the deck…</div>
+    <select id="deckPick" title="Which deck you are setting up" hidden></select>
+    <div id="sync" class="sync" hidden><div class="bar"><span></span></div><em></em></div>
+    <div class="spacer"></div>
+    <button id="updateDeck" hidden></button>
+    <button id="undo" class="ghost icon" title="Undo (Ctrl+Z)" disabled>↶</button>
+    <button id="redo" class="ghost icon" title="Redo (Ctrl+Y)" disabled>↷</button>
+    <button id="settingsBtn" class="ghost">Deck settings</button>
+  </header>
+
+  <main>
+    <aside id="pages">
+      <input id="find" type="search" placeholder="Search keys (Ctrl+F)" spellcheck="false">
+      <div id="found" hidden></div>
+      <div id="pageTools">
+      <div class="inline" id="profileRow">
+        <select id="profile" title="Profile: a set of pages"></select>
+        <input id="profileName" spellcheck="false" hidden>
+        <button id="renameProfile" class="ghost fixed" title="Rename this profile">✎</button>
+      </div>
+      <ol id="pageList"></ol>
+      <div class="row">
+        <button id="addPage" title="Add a page, empty or from a template">+ Page</button>
+        <button id="dupPage" class="ghost" title="Duplicate this page">Duplicate</button>
+      </div>
+      <div class="row">
+        <button id="upPage" class="ghost" title="Move up">↑</button>
+        <button id="downPage" class="ghost" title="Move down">↓</button>
+        <button id="delPage" class="ghost danger" title="Delete this page">Delete</button>
+      </div>
+      <p class="hint">The first page is <b>Home</b>: the deck shows it at power-on and uses its keys and dials when this app isn't running.</p>
+      </div>
+    </aside>
+
+    <section id="center">
+      <div class="pagehead">
+        <input id="pageName" spellcheck="false" aria-label="Page name">
+        <button id="pagePicture" class="ghost" title="One picture behind all keys"></button>
+        <button id="showOnDeck" class="ghost">Show on deck</button>
+      </div>
+      <div class="pagehead apps" id="appsRow">
+        <span>Switch to this page for</span>
+        <input id="pageApps" spellcheck="false" placeholder="no program (e.g. game.exe, obs64.exe)" aria-label="Programs that switch to this page">
+        <button id="pickApp" class="ghost">Browse…</button>
+      </div>
+      <div class="device">
+        <div id="grid"></div>
+        <div class="dials">
+          <button class="dial" data-dial="0"><span>Dial 1</span><small></small></button>
+          <button class="dial" data-dial="1"><span>Dial 2</span><small></small></button>
+        </div>
+      </div>
+      <p class="hint center">Click a key or dial to edit it. Drag keys to swap them, or onto a page on the left to move them there (hold Ctrl to copy). Drop a picture on a key to use it.</p>
+    </section>
+
+    <aside id="inspector"></aside>
+  </main>
+
+  <div id="guide" hidden></div>
+  <div id="picker" hidden></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="keys.js"></script>
+  <script src="setup.js"></script>
+  <script src="find.js"></script>
+  <script src="extras.js"></script>
+  <script src="library.js"></script>
+  <script src="templates.js"></script>
+  <script src="plugins.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
