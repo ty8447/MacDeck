@@ -2,6 +2,12 @@
 
 A plugin is a small program that adds new kinds of keys. Mac Deck starts it, and the two talk over a WebSocket in JSON. The messages are the ones Elgato documents for [Stream Deck plugins](https://docs.elgato.com/streamdeck/sdk/references/websocket/plugin), so what you learn from that documentation applies here, and one plugin can serve both. Mac Deck is not made by or connected to Elgato, and contains none of its code.
 
+## Using plugins
+
+*Deck settings > Plugins > Get plugins* lists open plugins and installs them with one click. The list is the [catalogue of the OpenAction project](https://openactionapi.github.io/plugins/); the files come from each maker's GitHub page. You can also paste the GitHub address of any plugin there, or drop a `.streamDeckPlugin` file on the window. Plugins written in JavaScript need Node.js: the app offers to fetch it from nodejs.org and keeps it for plugins only.
+
+**The Elgato Marketplace:** Elgato encrypts the plugins it distributes there, so that other programs cannot run them. Mac Deck does not try to get around that. If you like a plugin from there, look whether its maker also publishes it on GitHub or their own page, or ask them to.
+
 ## Start from the example
 
 `examples/com.macdeck.example.sdPlugin` is a complete plugin without any libraries: a counter with a settings page that also works on a dial, and a key that draws processor and memory use. It needs [Node.js](https://nodejs.org) 22 or newer.

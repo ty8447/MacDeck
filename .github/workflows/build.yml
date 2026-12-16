@@ -27,6 +27,9 @@ jobs:
       - run: node --test tools/find.test.js
       - run: cargo test
         working-directory: app/src-tauri
+      # fetches an open plugin and Node.js for real
+      - run: cargo test gets_from_the_web -- --ignored --nocapture
+        working-directory: app/src-tauri
       - run: npx tauri build ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         with:

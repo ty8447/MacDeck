@@ -309,6 +309,11 @@ impl Plugins {
             unzip(file, &tmp)
         };
         let found = r.and_then(|_| {
+            // some are a plugin file in a zip
+            let inner = std::fs::read_dir(&tmp).into_iter().flatten().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("streamDeckPlugin")));
+            if let Some(f) = inner.filter(|f| f.is_file()) {
+                unzip(&f, &tmp)?;
+            }
             let mut roots = vec![tmp.clone()];
             roots.extend(std::fs::read_dir(&tmp).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir()));
             let root = roots.into_iter().find(|r| r.join("manifest.json").is_file()).ok_or("this is not a plugin: there is no manifest.json in it")?;
@@ -350,6 +355,59 @@ impl Plugins {
         let _ = std::fs::remove_dir_all(&tmp);
         self.reload();
         r.map_err(|e| format!("could not store the plugin: {e}"))
+    }
+
+    /// Fetches a plugin from where its maker publishes it. `from` is the address of a file or of a GitHub project.
+    pub fn get_from_web(&self, from: &str) -> Result<(PathBuf, Listed), String> {
+        let url = if from.to_ascii_lowercase().ends_with(".streamdeckplugin") {
+            from.to_string()
+        } else {
+            let project = github_project(from).ok_or("that is not the address of a plugin file or a GitHub project")?;
+            let answer = crate::system::fetch(&format!("https://api.github.com/repos/{project}/releases/latest")).map_err(|_| "GitHub has no finished file of it, or cannot be reached")?;
+            let answer: Value = serde_json::from_slice(&answer).map_err(|_| "GitHub gave an unexpected answer")?;
+            release_file(&answer).ok_or("its maker has not published a finished file for this computer")?
+        };
+        // the last download makes way for the next
+        let to = self.dir.join(".download.streamDeckPlugin");
+        crate::system::download(&url, &to, MAX_SIZE).map_err(|_| "the download failed")?;
+        let l = self.look_at(&to)?;
+        Ok((to, l))
+    }
+
+    /// The Node.js to run plugins with: our own if it was fetched, else the one on this computer.
+    fn node(&self) -> PathBuf {
+        let own = self.dir.join(if cfg!(windows) { ".node/node.exe" } else { ".node/bin/node" });
+        if own.is_file() { own } else { "node".into() }
+    }
+
+    /// Fetches Node.js from its makers, for plugins only. Nothing is installed on the computer.
+    pub fn get_node(&self) -> Result<(), String> {
+        use sha2::{Digest, Sha256};
+        const FROM: &str = "https://nodejs.org/dist/latest-v24.x/";
+        let sums = crate::system::fetch(&format!("{FROM}SHASUMS256.txt")).map_err(|_| "nodejs.org cannot be reached")?;
+        let (sum, name) = node_file(&String::from_utf8_lossy(&sums)).ok_or("nodejs.org has no file for this computer")?;
+        let tmp = self.dir.join(format!(".new-{}", new_id()));
+        std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+        let file = tmp.join(if cfg!(windows) { "node.exe" } else { "node.tar.gz" });
+        let r = (|| {
+            crate::system::download(&format!("{FROM}{name}"), &file, 200 * 1024 * 1024).map_err(|_| "the download of Node.js failed")?;
+            let got = std::fs::read(&file).map_err(|e| e.to_string())?;
+            if format!("{:x}", Sha256::digest(&got)) != sum {
+                return Err("the download of Node.js was damaged".to_string());
+            }
+            if cfg!(target_os = "macos") {
+                let ok = std::process::Command::new("/usr/bin/tar").arg("-xzf").arg(&file).args(["--strip-components", "1", "-C"]).arg(&tmp).status();
+                if !ok.is_ok_and(|s| s.success()) {
+                    return Err("Node.js could not be unpacked".into());
+                }
+                let _ = std::fs::remove_file(&file);
+            }
+            let to = self.dir.join(".node");
+            let _ = std::fs::remove_dir_all(&to);
+            retry(|| std::fs::rename(&tmp, &to)).map_err(|e| e.to_string())
+        })();
+        let _ = std::fs::remove_dir_all(&tmp);
+        r
     }
 
     pub fn remove(&self, id: &str) -> Result<(), String> {
@@ -550,6 +608,38 @@ fn unzip(file: &Path, to: &Path) -> Result<(), String> {
         left = left.checked_sub(n).ok_or("it is too large")?;
     }
     Ok(())
+}
+
+/// "owner/name" out of the address of a GitHub project.
+fn github_project(url: &str) -> Option<String> {
+    let rest = url.trim().strip_prefix("https://github.com/").or(url.trim().strip_prefix("github.com/"))?;
+    let mut parts = rest.split(['/', '?', '#']);
+    let (owner, name) = (parts.next()?, parts.next()?.trim_end_matches(".git"));
+    let fine = |s: &str| !s.is_empty() && !s.starts_with('.') && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"-._".contains(&c));
+    (fine(owner) && fine(name)).then(|| format!("{owner}/{name}"))
+}
+
+/// The plugin file in what GitHub says about a release.
+fn release_file(release: &Value) -> Option<String> {
+    let (here, others) = if cfg!(windows) { ("win", ["mac", "darwin", "osx", "linux"]) } else { ("mac", ["win", "windows", "linux", "ubuntu"]) };
+    let files = release["assets"].as_array()?.iter().filter_map(|a| Some((a["name"].as_str()?.to_ascii_lowercase(), a["browser_download_url"].as_str()?)));
+    let files = files.filter(|(n, u)| u.starts_with("https://") && (n.ends_with(".streamdeckplugin") || n.ends_with(".zip") && (n.contains("plugin") || n.contains("streamdeck"))));
+    // whole words only: "darwin" has "win" in it
+    let says = |n: &str, w: &str| n.split(|c: char| !c.is_ascii_alphabetic()).any(|p| p == w || p == format!("{w}os") || p == format!("{w}dows"));
+    files
+        .map(|(n, u)| (n.ends_with(".streamdeckplugin") as u8 * 2 + says(&n, here) as u8, others.iter().any(|o| says(&n, o)), u))
+        .filter(|(_, other, _)| !other)
+        .max_by_key(|(points, ..)| *points)
+        .map(|(_, _, u)| u.to_string())
+}
+
+/// The line for this computer in the list of checksums of a Node.js version: (checksum, file).
+fn node_file(sums: &str) -> Option<(String, String)> {
+    let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+    let want = if cfg!(windows) { format!("win-{arch}/node.exe") } else { format!("-darwin-{arch}.tar.gz") };
+    let line = sums.lines().find(|l| l.ends_with(&want))?;
+    let (sum, name) = line.split_once(char::is_whitespace)?;
+    Some((sum.to_string(), name.trim().to_string()))
 }
 
 fn random_id() -> Result<String, String> {
@@ -816,7 +906,7 @@ impl Host {
         let uuid = random_id()?;
         let js = code.extension().is_some_and(|e| ["js", "mjs", "cjs"].iter().any(|x| e.eq_ignore_ascii_case(x)));
         let mut c = if js {
-            let mut c = std::process::Command::new("node");
+            let mut c = std::process::Command::new(self.all.node());
             c.args(["--enable-source-maps", "--no-global-search-paths"]).arg(&code);
             c
         } else {
@@ -828,7 +918,7 @@ impl Host {
         self.all.guests.lock().unwrap().insert(uuid.clone(), Guest::Plugin(p.id.clone()));
         let started = crate::system::Group::start(&mut c);
         let (group, mut child) = started.map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound if js => "it needs Node.js, which is free at nodejs.org. Install it, then start Mac Deck again".to_string(),
+            std::io::ErrorKind::NotFound if js => "it needs Node.js. Press \"Get Node.js\" under Plugins in the deck settings".to_string(),
             _ => e.to_string(),
         })?;
         let (tx, id, u) = (self.all.tx.clone(), p.id.clone(), uuid.clone());
@@ -1186,6 +1276,37 @@ mod tests {
         }
         assert_eq!(decode_path("a%20b/c.html").unwrap(), "a b/c.html");
         assert_eq!(at_of(&context(&("ab12".into(), 101))), Some(("ab12".into(), 101)));
+    }
+
+    #[test]
+    fn finds_files_on_the_web() {
+        assert_eq!(github_project("https://github.com/a-b/c.d/releases"), Some("a-b/c.d".into()));
+        assert_eq!(github_project("https://github.com/a/b.git"), Some("a/b".into()));
+        for bad in ["https://github.com/a", "https://example.com/a/b", "https://github.com/../x", "http://github.com/a/b"] {
+            assert_eq!(github_project(bad), None, "{bad}");
+        }
+        let get = |names: &[&str]| release_file(&json!({ "assets": names.iter().map(|n| json!({ "name": n, "browser_download_url": format!("https://x/{n}") })).collect::<Vec<_>>() }));
+        let other = if cfg!(windows) { "a.b.mac.streamDeckPlugin" } else { "a.b.windows.streamDeckPlugin" };
+        assert_eq!(get(&[other, "a.b.streamDeckPlugin", "x.vsix", "plugin.zip"]), Some("https://x/a.b.streamDeckPlugin".into()));
+        assert_eq!(get(&["a.streamDeckPlugin.zip"]), Some("https://x/a.streamDeckPlugin.zip".into()));
+        assert_eq!(get(&[other, "source.zip"]), None);
+    }
+
+    /// Fetches Elgato's open processor example and Node.js, and only looks at them. Runs on GitHub's computers.
+    #[test]
+    #[ignore]
+    fn gets_from_the_web() {
+        let dir = std::env::temp_dir().join(format!("macdeck-test-{}", new_id()));
+        let p = Plugins::new(dir.clone(), channel().0);
+        let (file, l) = p.get_from_web("https://github.com/elgatosf/streamdeck-cpu/releases/download/1.2/com.elgato.cpu.streamDeckPlugin").unwrap();
+        p.install(&file).unwrap();
+        println!("{} {}, {} actions", l.name, l.version, l.actions.len());
+        assert_eq!(p.listed().len(), 1);
+        p.get_node().unwrap();
+        let v = std::process::Command::new(p.node()).arg("--version").output().unwrap();
+        println!("node {}", String::from_utf8_lossy(&v.stdout));
+        assert!(p.node().is_absolute() && v.status.success());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

@@ -111,19 +111,90 @@ function pluginList(box) {
     box.append(d);
   }
   const r = el('div', 'row'), add = el('button', 'ghost', 'Install a plugin…');
-  add.onclick = async () => {
+  add.onclick = () => installPlugin('pick_plugin');
+  const more = el('button', '', 'Get plugins…');
+  more.onclick = pluginStore;
+  r.append(more, add);
+  if (plugins.some((p) => p.error.includes('Node.js'))) {
+    const node = el('button', '', 'Get Node.js');
+    node.title = 'Fetches it from nodejs.org, only for plugins';
+    node.onclick = async () => {
+      node.disabled = true;
+      node.textContent = 'Fetching…';
+      try {
+        await invoke('get_node');
+        for (const p of plugins.filter((x) => x.error.includes('Node.js'))) await invoke('restart_plugin', { id: p.id });
+        toast('Node.js is ready');
+      } catch (e) { toast(String(e), true); renderInspector(); }
+    };
+    r.append(node);
+  }
+  box.append(r, el('p', 'hint', 'Or drop a .streamDeckPlugin file on this window. Plugins made for the Stream Deck work if they are not protected; what comes from the Elgato Marketplace today usually is.'));
+}
+
+// Fetches or picks a plugin, asks, and installs it. True if it was installed.
+async function installPlugin(command, args) {
     try {
-      const got = await invoke('pick_plugin');
-      if (!got) return;
+      const got = await invoke(command, args);
+      if (!got) return false;
       const [path, p] = got;
       const old = plugins.find((x) => x.id === p.id);
-      if (!confirm(`${old ? 'Replace' : 'Install'} "${p.name}"${p.version ? ' ' + p.version : ''}${p.author ? ' by ' + p.author : ''}?\n\n${p.description ? p.description + '\n\n' : ''}A plugin is a program: it can do everything on this computer that you can. Only install plugins you trust.`)) return;
+      if (!confirm(`${old ? 'Replace' : 'Install'} "${p.name}"${p.version ? ' ' + p.version : ''}${p.author ? ' by ' + p.author : ''}?\n\n${p.description ? p.description + '\n\n' : ''}A plugin is a program: it can do everything on this computer that you can. Only install plugins you trust.`)) return false;
       await invoke('install_plugin', { path });
       toast(`${p.name} is installed. Choose its actions under "When pressed".`);
-    } catch (e) { toast(String(e), true); }
+      return true;
+    } catch (e) { toast(String(e), true); return false; }
+}
+
+// Open plugins, fetched from their makers. Left out: ones for other systems and drivers for other decks.
+const NOT_HERE = new RegExp(`linux|pipewire|pulse.?audio|uinput|kde connect|openxlr|openwave|openlinkhub|devices? (support|plugin)|family devices|mirabox|ajazz|ulanzi|redragon|womier|touchy-pad|rivulus|${IS_MAC ? 'windows' : 'macos|finder tags|apple mail|xcode|osa script|amphetamine|airplane mode'}`, 'i');
+async function pluginStore() {
+  const [card, close] = dialog('narrow');
+  const find = el('input'), list = el('div', 'actions store');
+  Object.assign(find, { type: 'search', placeholder: 'Search, or paste the GitHub address of a plugin', spellcheck: false });
+  const foot = el('div', 'foot'), x = el('button', 'ghost', 'Close');
+  x.onclick = close;
+  foot.append(el('p', 'hint', 'Open plugins from the list of the OpenAction project. Their makers publish them on GitHub; nobody here has checked them, and not every one works with Mac Deck.'), el('span', 'spacer'), x);
+  card.append(el('h1', '', 'Get plugins'), find, list, foot);
+  list.append(el('p', 'hint', 'Loading the list…'));
+  find.focus();
+  let all = [], busy = false;
+  const row = (name, about, from, page, have) => {
+    const d = el('div', 'offer'), t = el('div'), src = el('button', 'ghost', 'About'), go = el('button', have ? 'ghost' : '', have ? 'Update' : 'Install');
+    t.append(el('b', '', name), el('small', '', about));
+    src.title = page;
+    src.onclick = () => invoke('open_page', { url: page }).catch((e) => toast(String(e), true));
+    go.onclick = async () => {
+      if (busy) return;
+      busy = true;
+      go.textContent = 'Fetching…';
+      const ok = await installPlugin('get_plugin', { from });
+      busy = false;
+      go.textContent = ok ? 'Installed' : have ? 'Update' : 'Install';
+    };
+    d.append(t, src, go);
+    list.append(d);
   };
-  r.append(add);
-  box.append(r, el('p', 'hint', 'Takes .streamDeckPlugin files, .zip files and the manifest.json of an unpacked plugin. Many plugins made for the Stream Deck work; protected ones from its store do not.'));
+  const draw = () => {
+    const text = find.value.trim();
+    list.replaceChildren();
+    if (/^(https:\/\/)?github\.com\/[^/]+\/[^/]+/i.test(text)) {
+      const url = text.startsWith('https') ? text : 'https://' + text;
+      return row(url.split('/').slice(3, 5).join('/'), 'The newest version from this project', url, url);
+    }
+    const hits = text ? search(text, all, (p) => [p.name, `${p.description || ''} ${p.author}`]) : all;
+    for (const p of hits.slice(0, 80)) row(p.name, [p.description, 'by ' + p.author].filter(Boolean).join(' · '), p.download_url || p.repository, p.repository, plugins.some((h) => h.id === p.id));
+    if (all.length && !hits.length) list.append(el('p', 'hint', 'Nothing fits. If the plugin has a project on GitHub, paste its address above.'));
+    if (hits.length > 80) list.append(el('p', 'hint', `And ${hits.length - 80} more: search to find them.`));
+  };
+  find.oninput = draw;
+  try {
+    const got = await invoke('plugin_catalogue');
+    all = Object.entries(got).map(([id, p]) => ({ ...p, id: id.toLowerCase() }))
+      .filter((p) => p.name && /^https:\/\/github\.com\//.test(p.repository) && !NOT_HERE.test(`${p.name} ${p.description || ''} ${p.author}`))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    draw();
+  } catch (e) { list.replaceChildren(el('p', 'hint', String(e))); }
 }
 
 async function startPlugins() {

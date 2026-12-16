@@ -1479,6 +1479,7 @@ async function init() {
     const p = e.payload.position;
     const t = document.elementFromPoint(p.x / devicePixelRatio, p.y / devicePixelRatio);
     const k = t && t.closest('#grid .key');
+    if (/\.streamDeckPlugin$/i.test(e.payload.paths[0] || '')) return installPlugin('look_at_plugin', { path: e.payload.paths[0] });
     if (!k || !e.payload.paths.length) return;
     if (/\.macdeck$/i.test(e.payload.paths[0])) return importPages(e.payload.paths[0]).catch((x) => toast(String(x), true));
     const i = +k.dataset.key;

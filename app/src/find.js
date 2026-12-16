@@ -70,7 +70,8 @@ function search(text, items, parts) {
   if (!q.length) return [...items];
   const scored = items.map((item, i) => {
     const [name, more] = parts(item).map((t) => wordsOf(t || ''));
-    const each = q.map((w) => Math.max(0, ...name.map((n) => fits(w, n)), ...(more || []).map((n) => fits(w, n) * 0.7)));
+    const joined = name.join('');   // homeassistant is Home Assistant
+    const each = q.map((w) => Math.max(w.length >= 5 && joined.includes(w) ? 0.9 : 0, ...name.map((n) => fits(w, n)), ...(more || []).map((n) => fits(w, n) * 0.7)));
     // among equals, the shorter name is the closer one
     return { item, i, hits: each.filter((x) => x > 0).length, score: each.reduce((a, b) => a + b, 0) - name.length * 0.01 };
   });

@@ -9,14 +9,14 @@ A control deck you build yourself: 15 keys that are small screens, 2 dials, and 
   weather, your next meeting with one press to join it, clocks, timers, a focus timer, or a value from any web address.
 - **Templates** for streaming, music, meetings, video editing and more, and you can make your own.
 - **Several decks** on one computer, by USB or by Wi-Fi.
-- **Plugins** in the Stream Deck format, as far as [this page](app/PLUGINS.md) says.
+- **Plugins:** install open Stream Deck plugins with one click. Protected ones from the Elgato Marketplace do not work ([why](app/PLUGINS.md)).
 - Made to stay out of the way: it sits in the tray, and the deck works as a normal USB keyboard even without the app.
 
 ## What has been tried
 
 This is version 1. It was built and used on one deck and one Windows 11 computer. Please know before you start:
 
-- Several decks at once, the live values and Wi-Fi were tested against a simulated deck, not yet with real ones.
+- Several decks at once, the live values and Wi-Fi were tested against a simulated deck, not yet with real ones. The plugins of other makers have not been tried one by one.
 - The **macOS** app is built and tested automatically, but nobody has used it with a real deck yet. Sound meters, graphics card
   load, per-app volume, switching sound devices and mouse actions are Windows only.
 - The installers are not signed, so Windows and macOS warn you the first time. [How to install](docs/INSTALL.md).

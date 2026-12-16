@@ -4,6 +4,8 @@
 |---|---|
 | [Lucide](https://lucide.dev) icons in `app/src/icons.json` | ISC, text in `app/src/icons-LICENSE.txt` |
 | Weather data of [Open-Meteo](https://open-meteo.com), read by the app when a weather key is used | CC BY 4.0, free for non-commercial use only |
+| [OpenAction plugin catalogue](https://github.com/OpenActionAPI/plugins), read by the app when you open *Get plugins*; nothing of it is included | no licence stated |
+| [Node.js](https://nodejs.org), fetched only if you ask for it | MIT and others |
 | [Tauri](https://tauri.app), the frame of the app | MIT or Apache-2.0 |
 | [arduino-pico](https://github.com/earlephilhower/arduino-pico) core, in the firmware file | LGPL-2.1 and others, see there |
 | [Adafruit RA8875](https://github.com/adafruit/Adafruit_RA8875), in the firmware file | BSD, see there |

@@ -161,3 +161,5 @@ button.picktype { width: 100%; display: flex; justify-content: space-between; al
 .gone { position: absolute; right: 8px; bottom: 8px; color: var(--dim); padding: 2px 6px; } .gone:hover { color: var(--danger); }
 #picker .checks { flex: 1; overflow-y: auto; } #picker .checks label { margin: 0; padding: 6px 2px; color: var(--text); } #picker .checks small { color: var(--dim); text-align: right; }
 #picker .foot { gap: 8px; }
+#picker .store .offer { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+#picker .store .offer small { display: block; white-space: normal; margin-top: 2px; overflow-wrap: anywhere; } #picker .store .offer button { display: block; }

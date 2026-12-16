@@ -83,6 +83,16 @@ pub fn web(url: &str, post: bool, body: &str) -> Result<(), String> {
 /// Reads a web page or file of up to 5 MB. The address goes in over stdin, because calendar addresses are
 /// secret and other programs can see how a program was started.
 pub fn fetch(url: &str) -> Result<Vec<u8>, String> {
+    curl(url, &["--max-time", "20", "--max-filesize", "5000000", "--proto", "=http,https"])
+}
+
+/// Saves a file from the web, over https only.
+pub fn download(url: &str, to: &std::path::Path, max: u64) -> Result<(), String> {
+    let (max, to) = (max.to_string(), to.to_string_lossy());
+    curl(url, &["--connect-timeout", "20", "--speed-limit", "1000", "--speed-time", "30", "--max-filesize", &max, "--proto", "=https", "--output", &to]).map(drop)
+}
+
+fn curl(url: &str, more: &[&str]) -> Result<Vec<u8>, String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
     let url = url.trim().replace("webcal://", "https://");
@@ -92,7 +102,7 @@ pub fn fetch(url: &str) -> Result<Vec<u8>, String> {
     }
     let curl = if cfg!(windows) { format!(r"{}\System32\curl.exe", std::env::var("SystemRoot").unwrap_or(r"C:\Windows".into())) } else { "/usr/bin/curl".into() };
     let mut c = Command::new(curl);
-    c.args(["-q", "--globoff", "--silent", "--fail", "--location", "--compressed", "--proto", "=http,https", "--max-time", "20", "--max-filesize", "5000000", "--config", "-"]);
+    c.args(["-q", "--globoff", "--silent", "--fail", "--location", "--compressed", "--config", "-"]).args(more);
     let mut p = hidden(&mut c).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
     if let Some(mut i) = p.stdin.take() {
         let _ = writeln!(i, "url = \"{url}\"");

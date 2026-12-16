@@ -240,6 +240,40 @@ async fn pick_plugin(app: AppHandle, eng: State<'_, Engine>) -> Result<Option<(S
     Ok(Some((p.to_string_lossy().into_owned(), l)))
 }
 
+/// What a plugin file is, when it was dropped on the window.
+#[tauri::command]
+async fn look_at_plugin(eng: State<'_, Engine>, path: String) -> Result<(String, plugins::Listed), String> {
+    let l = eng.plugins.look_at(std::path::Path::new(&path)).map_err(|e| format!("That plugin cannot be used: {e}"))?;
+    Ok((path, l))
+}
+
+/// The list of open plugins that the OpenAction project keeps.
+#[tauri::command]
+async fn plugin_catalogue() -> Result<serde_json::Value, String> {
+    let t = system::fetch("https://openactionapi.github.io/plugins/catalogue.json").map_err(|_| "The list of plugins cannot be reached. Is this computer online?")?;
+    serde_json::from_slice(&t).map_err(|_| "The list of plugins cannot be read".into())
+}
+
+/// Fetches a plugin, without installing it.
+#[tauri::command]
+async fn get_plugin(eng: State<'_, Engine>, from: String) -> Result<(String, plugins::Listed), String> {
+    let (p, l) = eng.plugins.get_from_web(&from).map_err(|e| format!("That plugin cannot be used: {e}"))?;
+    Ok((p.to_string_lossy().into_owned(), l))
+}
+
+#[tauri::command]
+async fn get_node(eng: State<'_, Engine>) -> Result<(), String> {
+    eng.plugins.get_node()
+}
+
+#[tauri::command]
+async fn open_page(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") {
+        return Err("bad address".into());
+    }
+    system::open(&url, false)
+}
+
 /// Stops a plugin and waits until it has, so its files can be replaced.
 fn stop_plugin(eng: &Engine, id: &str) {
     let (tx, rx) = std::sync::mpsc::channel();
@@ -447,6 +481,11 @@ fn main() {
             program_icon,
             list_plugins,
             pick_plugin,
+            look_at_plugin,
+            plugin_catalogue,
+            get_plugin,
+            get_node,
+            open_page,
             install_plugin,
             remove_plugin,
             restart_plugin,
