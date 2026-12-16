@@ -1,7 +1,7 @@
 # Mac Deck
 
-A control deck you build yourself: 15 keys that are small screens, 2 dials, and a light app for Windows, macOS and Linux.
-Or [another size](docs/CUSTOM.md), such as 5 x 5: you describe your deck in one file, and the app adapts.
+An open source control deck that you build yourself. Every key is a small screen, the dials turn and push, and a light app for
+Windows, macOS and Linux decides what they do. One app and one firmware run every size, from a few keys up to 32.
 
 ![The example page](app/demo/preview.png)
 
@@ -13,16 +13,39 @@ Or [another size](docs/CUSTOM.md), such as 5 x 5: you describe your deck in one 
 - **Plugins:** install open Stream Deck plugins with one click. Protected ones from the Elgato Marketplace do not work ([why](app/PLUGINS.md)).
 - Made to stay out of the way: it sits in the tray, and the deck works as a normal USB keyboard even without the app.
 
-## What has been tried
+## Hardware variants
 
-This is version 1. It was built and used on one deck and one Windows 11 computer. Please know before you start:
+The firmware describes the deck to the app, so the app needs no change for a new variant. Yours is one settings file away.
 
-- Other sizes than 5 x 3, several decks at once, the live values and Wi-Fi were tested against a simulated deck, not yet with real ones. Nor has firmware 0.7 been on a real deck yet. The plugins of other makers have not been tried one by one.
-- The **macOS** and **Linux** apps are built and tested automatically, but nobody has used them with a real deck yet. Sound meters
-  and mouse actions are Windows only. The Mac also has no per-app volume, no switching of sound devices and no graphics card load;
-  on Linux that load shows for AMD cards.
-- The installers are not signed, so Windows and macOS warn you the first time. [How to install](docs/INSTALL.md).
-- The design files of the **main board** are not here yet. The [build guide](docs/BUILD.md) has its complete wiring.
+| Variant | Keys and dials | Status |
+|---|---|---|
+| [V3](hardware) | 5 x 3 keys, 2 dials, 5 inch screen, USB and Wi-Fi | Built and in use |
+| [Your own size](docs/CUSTOM.md) | up to 8 x 8 and 32 keys, 0 to 4 dials | Firmware and app ready, with a 5 x 5 example. You design the board and case |
+
+## How it was tested
+
+| What | How |
+|---|---|
+| Keys, dials, screen, pictures, animations | On a V3 deck with Windows 11. Animations reach 108 frames per second in total with all 15 keys moving |
+| Firmware updates | On a V3 deck: normal updates, a version that freezes and one that crashes at start-up. The deck went back to the working version by itself both times |
+| Storage | On a V3 deck: 60 writes in a row with restarts, then everything read back |
+| Windows, macOS and Linux apps | Every change is built and tested on all three by [GitHub Actions](https://github.com/ty8447/MacDeck/actions), which also starts the app and has it fill a simulated deck |
+| Other sizes, several decks, the Wi-Fi link | With simulated decks: 5 x 5, 8 x 3 with three dials and 3 x 2 without dials |
+
+You can run the same simulator without any hardware: see [app/README.md](app/README.md).
+
+## What each system supports
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Shortcuts, text, programs, web, OBS, plugins, timers, now playing | yes | yes | yes |
+| System volume and mute | yes | yes | yes |
+| Volume per program, switching sound devices | yes | no | yes |
+| Sound meters (level and LUFS), mouse actions | yes | no | no |
+| Graphics card load | yes | no | AMD |
+| Shortcuts while the deck is on Wi-Fi without its cable | yes | no | no |
+
+The installers are not signed, so Windows and macOS ask for confirmation the first time: [how to install](docs/INSTALL.md).
 
 ## Where to start
 
@@ -34,8 +57,6 @@ This is version 1. It was built and used on one deck and one Windows 11 computer
 | I want to change the app | [app/README.md](app/README.md) |
 | I want to write a plugin | [app/PLUGINS.md](app/PLUGINS.md) |
 | I want to change the firmware or talk to the deck | [firmware/MacDeck_Firmware/PROTOCOL.md](firmware/MacDeck_Firmware/PROTOCOL.md) |
-
-The next hardware version is being made on the branch `prototype-2`.
 
 ## Licence
 

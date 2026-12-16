@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    paths-ignore: ['**.md', 'hardware/**']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -89,5 +90,5 @@ jobs:
         run: |
           mkdir out && find in -type f -exec mv {} out/ \;
           cp app/src-tauri/firmware/deck.uf2 "out/MacDeck_Firmware_$(cat app/src-tauri/firmware/version.txt).uf2"
-          cp hardware/button-board/button-board-gerber-v1.2.zip hardware/case/case.stl out/
+          cp hardware/v3/button-board/button-board-gerber-v1.2.zip hardware/v3/case/case.stl out/
           gh release create "$GITHUB_REF_NAME" --draft --title "Mac Deck $GITHUB_REF_NAME" --notes-file docs/RELEASE.md out/*

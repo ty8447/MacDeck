@@ -9,19 +9,19 @@ cut-out, so each key shows its part of the screen. An Arduino draws the pictures
 |---|---|---|
 | Arduino Nano RP2040 Connect | 1 | with headers; the firmware uses its 16 MB flash chip |
 | 5 inch TFT, 800x480, with an RA8875 driver board | 1 | connected by SPI, for example Adafruit's RA8875 board |
-| Button board | 1 | [Gerber files](../hardware/button-board), order as a 2-layer board |
+| Button board | 1 | [Gerber files](../hardware/v3/button-board), order as a 2-layer board |
 | Switch Omron B3U-1000P-B | 60 | 4 around each key, wired together |
 | Diode, SOD-523 | 15 | one per key |
 | Dial Bourns PEC12R-4215F-N0024 | 2 | without a push button. With one: PEC12R-4230F-S0024, see below |
 | Flat cable connector Würth 68611614422, 16 pins | 1 on each board | and a matching 16 pin flat cable |
-| Case | 1 | [STL file](../hardware/case): a tray and a front |
+| Case | 1 | [STL file](../hardware/v3/case): a tray and a front |
 | Key caps | 15 | clear. Their design is not in this repository yet |
 
 The numbers come from the 3D models of the boards. Check them against the board before you order.
 
 ## Wiring
 
-The main board only connects these parts, so you can also wire it by hand. Its design files are not published yet.
+The main board only connects these parts, so you can wire it by hand.
 
 | Arduino pin | Goes to |
 |---|---|

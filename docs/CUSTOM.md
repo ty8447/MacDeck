@@ -3,8 +3,7 @@
 The deck does not have to be 5 x 3. You describe yours in one file, and the deck tells the app its rows, columns and dials when
 it connects. The app then draws your deck, and the setup guide checks every key and dial you have.
 
-**What has been tried:** 5 x 3 on a real deck. 5 x 5, 8 x 3 with three dials and 3 x 2 without dials against a simulated deck only.
-If you build another size, please tell how it went.
+**Tested sizes:** 5 x 3 on a real deck, and 5 x 5, 8 x 3 with three dials and 3 x 2 without dials on simulated ones.
 
 ## What is possible
 
