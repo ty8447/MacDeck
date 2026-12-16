@@ -154,16 +154,17 @@ async function installPlugin(command, args) {
 // Open plugins, fetched from their makers. Left out: ones for other systems and drivers for other decks.
 const NOT_HERE = new RegExp(`${!IS_WIN && !IS_MAC ? '' : 'linux|pipewire|pulse.?audio|uinput|kde connect|openxlr|openwave|openlinkhub|'}devices? (support|plugin)|family devices|mirabox|ajazz|ulanzi|redragon|womier|touchy-pad|rivulus|${IS_MAC ? '' : 'macos|finder tags|apple mail|xcode|osa script|amphetamine|airplane mode'}${IS_WIN ? '' : `${IS_MAC ? '' : '|'}windows`}`, 'i');
 async function pluginStore() {
-  const [card, close] = dialog('narrow');
-  const find = el('input'), list = el('div', 'actions store');
+  let gone = null;
+  const [card, close] = dialog('store-card', () => gone && gone());
+  const find = el('input'), pills = el('div', 'pills'), list = el('div', 'actions store'), end = el('p', 'hint');
   Object.assign(find, { type: 'search', placeholder: 'Search, or paste the GitHub address of a plugin', spellcheck: false });
   const foot = el('div', 'foot'), x = el('button', 'ghost', 'Close');
   x.onclick = close;
   foot.append(el('p', 'hint', 'Open plugins from the list of the OpenAction project. Their makers publish them on GitHub; nobody here has checked them, and not every one works with Mac Deck.'), el('span', 'spacer'), x);
-  card.append(el('h1', '', 'Get plugins'), find, list, foot);
+  card.append(el('h1', '', 'Get plugins'), find, pills, list, foot);
   list.append(el('p', 'hint', 'Loading the list…'));
   find.focus();
-  let all = [], busy = false;
+  let all = [], busy = false, group = '', hits = [], shown = 0;
   const row = (name, about, from, page, have) => {
     const d = el('div', 'offer'), t = el('div'), src = el('button', 'ghost', 'About'), go = el('button', have ? 'ghost' : '', have ? 'Update' : 'Install');
     t.append(el('b', '', name), el('small', '', about));
@@ -180,22 +181,60 @@ async function pluginStore() {
     d.append(t, src, go);
     list.append(d);
   };
+  // The next ones are added when the end of the list comes near.
+  const more = () => {
+    const room = () => end.getBoundingClientRect().top < list.getBoundingClientRect().bottom + 300;
+    while (shown < hits.length && room()) {
+      for (const p of hits.slice(shown, shown + 20)) row(p.name, [p.description, 'by ' + p.author].filter(Boolean).join(' · '), p.download_url || p.repository, p.repository, plugins.some((h) => h.id === p.id));
+      shown = Math.min(hits.length, shown + 20);
+      list.append(end);
+      end.textContent = shown < hits.length ? `${shown} of ${hits.length}` : `${hits.length} plugin${hits.length === 1 ? '' : 's'}`;
+    }
+  };
+  list.onscroll = more;
+  window.addEventListener('resize', more);
+  gone = () => window.removeEventListener('resize', more);
+  const drawPills = (found) => {
+    pills.replaceChildren();
+    if (!all.length) return;
+    for (const g of [...PLUGIN_GROUPS.map((x) => x[0]), 'Other']) {
+      const n = found.filter((p) => p.groups.includes(g)).length, b = el('button', 'ghost' + (g === group ? ' on' : ''), g);
+      b.append(el('small', '', n));
+      b.disabled = !n && g !== group;
+      b.setAttribute('aria-pressed', g === group);
+      b.onclick = () => { group = g === group ? '' : g; draw(); };
+      pills.append(b);
+    }
+    if (group) {
+      const b = el('button', 'clear', 'Clear filter ✕');
+      b.onclick = () => { group = ''; draw(); };
+      pills.append(b);
+    }
+  };
   const draw = () => {
     const text = find.value.trim();
     list.replaceChildren();
+    list.scrollTop = 0;
+    pills.hidden = false;
     if (/^(https:\/\/)?github\.com\/[^/]+\/[^/]+/i.test(text)) {
+      pills.hidden = true;
+      hits = [];
       const url = text.startsWith('https') ? text : 'https://' + text;
       return row(url.split('/').slice(3, 5).join('/'), 'The newest version from this project', url, url);
     }
-    const hits = text ? search(text, all, (p) => [p.name, `${p.description || ''} ${p.author}`]) : all;
-    for (const p of hits.slice(0, 80)) row(p.name, [p.description, 'by ' + p.author].filter(Boolean).join(' · '), p.download_url || p.repository, p.repository, plugins.some((h) => h.id === p.id));
-    if (all.length && !hits.length) list.append(el('p', 'hint', 'Nothing fits. If the plugin has a project on GitHub, paste its address above.'));
-    if (hits.length > 80) list.append(el('p', 'hint', `And ${hits.length - 80} more: search to find them.`));
+    const found = text ? search(text, all, (p) => [p.name, `${p.description || ''} ${p.author}`]) : all;
+    drawPills(found);
+    hits = group ? found.filter((p) => p.groups.includes(group)) : found;
+    shown = 0;
+    list.append(end);
+    end.textContent = '';
+    more();
+    if (all.length && !hits.length) list.append(el('p', 'hint', group && found.length ? `Nothing in ${group} fits, but ${found.length} in other categories. Clear the filter to see them.` : 'Nothing fits. If the plugin has a project on GitHub, paste its address above.'));
   };
   find.oninput = draw;
   try {
     const got = await invoke('plugin_catalogue');
-    all = Object.entries(got).map(([id, p]) => ({ ...p, id: id.toLowerCase() }))
+    all = Object.entries(got).map(([id, p]) => ({ ...p, id: id.toLowerCase(), groups: pluginGroups(p) }))
       .filter((p) => p.name && /^https:\/\/github\.com\//.test(p.repository) && !NOT_HERE.test(`${p.name} ${p.description || ''} ${p.author}`))
       .sort((a, b) => a.name.localeCompare(b.name));
     draw();

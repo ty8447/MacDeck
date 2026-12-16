@@ -105,3 +105,4 @@ To test Wi-Fi and updates without hardware, give `sim_deck.py` a third argument 
 - `src/design.js`: a design is a list of layers with effects or key frames, kept in `design` of the key (a few hundred bytes). The
   editor draws its frames, and `render::animation` makes one animated PNG of them that holds only what changes from frame to frame.
   The deck gets the same kind of animation as from a GIF.
+- `src/categories.js` sorts the plugins of "Get plugins" into categories by the words in their name and description, because the list itself has none.
