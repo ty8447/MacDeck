@@ -55,6 +55,7 @@ fn data_url(bytes: &[u8], id: &str) -> String {
     let mime = match ext.as_str() {
         "png" => "image/png",
         "gif" => "image/gif",
+        "apng" => "image/apng",
         "webp" => "image/webp",
         "bmp" => "image/bmp",
         _ => "image/jpeg",
@@ -170,11 +171,30 @@ fn test_action(eng: State<Engine>, action: Action, at: Option<(String, u8)>) {
     send_here(&eng, Cmd::Run(action, at));
 }
 
-/// Cuts a picture into a part for each key of the deck. Returns the stored original and the parts.
+fn from_data_url(s: &str) -> Result<Vec<u8>, String> {
+    base64::engine::general_purpose::STANDARD.decode(s.split_once(',').map_or(s, |x| x.1)).map_err(|e| e.to_string())
+}
+
+/// Stores what the icon editor drew, frame by frame, as one animated picture.
 #[tauri::command]
-async fn split_picture(eng: State<'_, Engine>, path: String) -> Result<(Asset, Vec<Asset>), String> {
-    let first = import_image(eng.clone(), path)?;
-    let img = image::open(eng.paths.asset(&first.id)).map_err(|e| e.to_string())?.to_rgba8();
+async fn save_animation(eng: State<'_, Engine>, frames: Vec<String>, delay_ms: u16) -> Result<Asset, String> {
+    let frames = frames
+        .iter()
+        .take(render::MAX_FRAMES)
+        .map(|f| image::load_from_memory(&from_data_url(f)?).map(|i| i.to_rgba8()).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, String>>()?;
+    let bytes = render::animation(&frames, delay_ms.clamp(20, 10_000))?;
+    let id = store_asset(&eng, &bytes, "apng")?;
+    Ok(Asset { url: data_url(&bytes, &id), id })
+}
+
+/// Cuts a page's picture, drawn by the editor, into a part for each key of the deck. Returns the stored picture and the parts.
+#[tauri::command]
+async fn split_picture(eng: State<'_, Engine>, png_base64: String) -> Result<(Asset, Vec<Asset>), String> {
+    let bytes = from_data_url(&png_base64)?;
+    let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?.to_rgba8();
+    let id = store_asset(&eng, &bytes, "png")?;
+    let first = Asset { url: data_url(&bytes, &id), id };
     let s = eng.shared.lock().unwrap().status();
     let parts = render::split(&img, s.caps.as_ref().map(|c| c.layout).unwrap_or_default(), s.grid()).iter().map(|p| store_picture(&eng, p)).collect::<Result<_, String>>()?;
     Ok((first, parts))
@@ -476,6 +496,7 @@ fn main() {
             update_deck,
             repair_deck,
             split_picture,
+            save_animation,
             select_deck,
             identify_deck,
             program_icon,

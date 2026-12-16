@@ -2,7 +2,7 @@
 //! image, or for an animated GIF a list of frames that each hold only the rectangle that changed.
 //! This runs only when a key is edited, never while you play.
 use crate::config::{Key, Look, Paths};
-use image::codecs::gif::GifDecoder;
+use image::codecs::{gif::GifDecoder, png::PngDecoder};
 use image::imageops::{self, FilterType};
 use image::{AnimationDecoder, Rgba, RgbaImage};
 use sha2::{Digest, Sha256};
@@ -12,7 +12,7 @@ use std::io::BufReader;
 const CANVAS: u32 = 160;
 /// Size of one key on the deck's screen, in pixels.
 pub type Tile = (u32, u32);
-const MAX_FRAMES: usize = 150;
+pub const MAX_FRAMES: usize = 150;
 
 pub struct Frame {
     pub delay_ms: u16,
@@ -409,7 +409,67 @@ fn draw_lines(img: &mut RgbaImage, font: &ab_glyph::FontVec, text: &str, color: 
     }
 }
 
-/// `moving` is false for keys with live text: those keep the first frame of a GIF.
+/// Whether a picture may be animated: a GIF, or what the icon editor makes.
+pub fn moves(id: &str) -> bool {
+    let id = id.to_ascii_lowercase();
+    id.ends_with(".gif") || id.ends_with(".apng")
+}
+
+/// Puts frames of the same size into one animated PNG that repeats. Each frame only holds what changed.
+pub fn animation(frames: &[RgbaImage], delay_ms: u16) -> Result<Vec<u8>, String> {
+    let (w, h) = frames.first().ok_or("no frames")?.dimensions();
+    let mut parts: Vec<(u32, u32, RgbaImage, u16)> = Vec::new();
+    for (i, f) in frames.iter().enumerate() {
+        if f.dimensions() != (w, h) {
+            return Err("the frames have different sizes".into());
+        }
+        let rect = if i == 0 { Some((0, 0, w, h)) } else {
+            let diff = |x: u32, y: u32| f.get_pixel(x, y) != frames[i - 1].get_pixel(x, y);
+            let (mut a, mut b, mut c, mut d) = (w, h, 0, 0);
+            for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).filter(|(x, y)| diff(*x, *y)) {
+                (a, b, c, d) = (a.min(x), b.min(y), c.max(x), d.max(y));
+            }
+            (a < w).then(|| (a, b, c - a + 1, d - b + 1))
+        };
+        match (rect, parts.last_mut()) {
+            (Some((x, y, w, h)), _) => parts.push((x, y, imageops::crop_imm(f, x, y, w, h).to_image(), delay_ms)),
+            (None, Some(last)) => last.3 = last.3.saturating_add(delay_ms),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    let mut write = || -> Result<(), png::EncodingError> {
+        let mut e = png::Encoder::new(&mut out, w, h);
+        e.set_color(png::ColorType::Rgba);
+        e.set_depth(png::BitDepth::Eight);
+        e.set_compression(png::Compression::High);
+        e.set_animated(parts.len() as u32, 0)?;
+        e.set_blend_op(png::BlendOp::Source)?;
+        let mut o = e.write_header()?;
+        for (x, y, p, delay) in &parts {
+            o.reset_frame_position()?;
+            o.set_frame_dimension(p.width(), p.height())?;
+            o.set_frame_position(*x, *y)?;
+            o.set_frame_delay(*delay, 1000)?;
+            o.write_image_data(p)?;
+        }
+        o.finish()
+    };
+    write().map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+fn frames_of(path: &std::path::Path) -> Result<Vec<image::Frame>, String> {
+    let file = BufReader::new(std::fs::File::open(path).map_err(|e| e.to_string())?);
+    let frames = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("gif")) {
+        GifDecoder::new(file).map(|d| d.into_frames())
+    } else {
+        PngDecoder::new(file).and_then(|d| d.apng()).map(|d| d.into_frames())
+    };
+    Ok(frames.map_err(|e| e.to_string())?.take(MAX_FRAMES).filter_map(Result::ok).collect())
+}
+
+/// `moving` is false for keys with live text: those keep the first frame of an animation.
 pub fn render(key: &Look, moving: bool, paths: &Paths, tile: Tile) -> Result<Rendered, String> {
     if !moving {
         return still(key, paths, tile).map(|c| Rendered::Still(to_rgb565(&c, 0, 0, tile.0, tile.1)));
@@ -426,10 +486,8 @@ pub fn render(key: &Look, moving: bool, paths: &Paths, tile: Tile) -> Result<Ren
         return Ok(Rendered::Still(to_rgb565(&c, 0, 0, tile.0, tile.1)));
     };
     let path = paths.asset(id);
-    if id.to_ascii_lowercase().ends_with(".gif") {
-        let file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
-        let decoder = GifDecoder::new(BufReader::new(file)).map_err(|e| e.to_string())?;
-        let frames: Vec<_> = decoder.into_frames().take(MAX_FRAMES).filter_map(Result::ok).collect();
+    if moves(id) {
+        let frames = frames_of(&path)?;
         if frames.len() > 1 {
             let mut out: Vec<Frame> = Vec::new();
             let mut prev: Option<RgbaImage> = None;
@@ -491,6 +549,28 @@ mod tests {
     const TILE: u32 = 100;
 
     /// Plays a GIF the way the deck does (frame 0 once, then 1..n forever) and checks every picture.
+    #[test]
+    fn animations_keep_every_frame() {
+        let frame = |i: u32| RgbaImage::from_fn(160, 160, |x, y| if x / 16 == i && y / 16 == 4 { Rgba([255, 80, 0, 255]) } else { Rgba([0, 0, 0, 0]) });
+        // the third frame is the same as the second
+        let frames: Vec<_> = [0, 1, 1, 2, 3].map(frame).into();
+        let bytes = animation(&frames, 50).unwrap();
+        let dir = std::env::temp_dir().join(format!("macdeck-apng-{}", std::process::id()));
+        let paths = Paths::new(&dir);
+        std::fs::write(paths.asset("ab.apng"), &bytes).unwrap();
+        let back = frames_of(&paths.asset("ab.apng")).unwrap();
+        assert_eq!(back.len(), 4);
+        assert!(back.iter().zip([0, 1, 2, 3]).all(|(f, i)| *f.buffer() == frame(i)));
+        assert_eq!(back[1].delay().numer_denom_ms(), (100, 1));
+        let key = Key { image: Some("ab.apng".into()), bg: "#102030".into(), ..Default::default() };
+        let Rendered::Anim(f) = render(&key.look(), true, &paths, (100, 100)).unwrap() else { panic!("it stands still") };
+        assert_eq!(f.len(), 5); // and one back to the start
+        assert!(f[1].pixels.len() < 2500, "{}", f[1].pixels.len());
+        assert!(matches!(render(&key.look(), false, &paths, (100, 100)).unwrap(), Rendered::Still(_)));
+        assert!(bytes.len() < 3000, "{}", bytes.len());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn gif_loops_without_leftovers() {
         let dir = std::env::temp_dir().join(format!("macdeck-test-{}", std::process::id()));

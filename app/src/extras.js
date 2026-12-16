@@ -43,6 +43,7 @@ function liveEditor(key, changedNow) {
     const text = (label, example, value, f) => {
       const i = el('input');
       Object.assign(i, { value, placeholder: example, spellcheck: false });
+      i.oninput = () => { i.stillNeeds = () => !i.value.trim(); markNeeds(); };
       i.onchange = () => f(i.value.trim());
       return field(box, label, i);
     };
@@ -65,14 +66,14 @@ function liveEditor(key, changedNow) {
     if (kind === 'place') {
       let [unit, place] = (key.live_opt || '').includes('|') ? key.live_opt.split('|') : ['C', key.live_opt || ''];
       const set = () => put(place ? unit + '|' + place : '');
-      text('Place', 'For example Chicago', place, (v) => { place = v; set(); });
+      needs(text('Place', 'For example Chicago', place, (v) => { place = v; set(); }), () => !place);
       box.append(el('label', '', 'Unit'), seg([['C', 'Celsius'], ['F', 'Fahrenheit']], unit, (v) => { unit = v; set(); }));
       hint('Weather data by Open-Meteo.com. Only the place you type here is sent there.');
     }
     if (kind === 'value') {
       let [path, url] = (key.live_opt || '').includes('\n') ? key.live_opt.split('\n') : ['', key.live_opt || ''];
       const set = () => put(url ? (path ? path + '\n' : '') + url : '');
-      text('Web address', 'https://…', url, (v) => { url = v; set(); });
+      needs(text('Web address', 'https://…', url, (v) => { url = v; set(); }), () => !url);
       text('Where the value is, if the answer is JSON', 'For example data.0.rank', path, (v) => { path = v; set(); });
       hint('Shows a text or number from a web address, read every 5 minutes: your rank in a game, followers, a price. It needs an address that answers with that value. If the address contains a secret key, do not share this page.');
     }
@@ -114,9 +115,16 @@ function actionItems(opts) {
 }
 
 // A window in the window. Returns its card and a function that closes it.
-function dialog(cls) {
+function dialog(cls, closed) {
   const box = $('#picker'), card = el('div', 'card ' + (cls || ''));
-  const close = () => { box.hidden = true; window.removeEventListener('keydown', esc, true); };
+  let open = true;
+  const close = () => {
+    if (!open) return;
+    open = false;
+    if (box.contains(card)) { box.hidden = true; box.replaceChildren(); }
+    window.removeEventListener('keydown', esc, true);
+    if (closed) closed();
+  };
   const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   box.replaceChildren(card);
   box.onclick = (e) => { if (e.target === box) close(); };
@@ -181,7 +189,7 @@ function dialTools(i) {
   const b = (t, tip, f) => { const x = el('button', 'ghost', t); x.title = tip; x.onclick = f; r.append(x); };
   b('Copy', 'Copy this dial with all its functions', () => { dialClip = { dial: clone(page().dials[i]), from: i }; toast('Dial copied. Open any dial and choose Paste.'); renderInspector(); });
   if (dialClip) b('Paste', 'Replace this dial with the copied one', () => { page().dials[i] = dialFor(dialClip.dial, dialClip.from, i); sel.fn = 0; changed(); renderInspector(); });
-  if (config.pages.length > 1) b('Use on other pages…', 'Copy the dials of this page to other pages', () => spreadDials(i));
+  if (config.pages.length > 1) b('Use on other pages…', 'Copy the dials of this page to other pages', () => guarded(() => spreadDials(i)));
   return r;
 }
 function spreadDials(i) {
@@ -199,6 +207,7 @@ function spreadDials(i) {
   all.onclick = () => { const on = boxes.some((b) => !b[0].checked); boxes.forEach((b) => (b[0].checked = on)); };
   x.onclick = close;
   go.onclick = () => {
+    letGo();
     const to = boxes.filter((b) => b[0].checked).map((b) => b[1]);
     for (const p of to) for (const n of which) p.dials[n] = clone(page().dials[n]);
     close();
@@ -235,6 +244,7 @@ async function selectDeck(no, told) {
   const s = decks.find((d) => d.no === no);
   if (!s) return;
   status = s;
+  if (dirty()) return renderAll();   // the key being edited stays open
   if (status.connected && status.page < config.pages.length) pageIdx = status.page;
   editOn = false;
   if (sel.kind !== 'settings') sel = { kind: 'key', index: 0 };

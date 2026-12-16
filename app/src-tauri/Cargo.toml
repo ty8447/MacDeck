@@ -1,6 +1,6 @@
 [package]
 name = "macdeck"
-version = "1.1.0"
+version = "1.2.0"
 description = "Mac Deck companion app"
 license = "GPL-3.0-only"
 edition = "2021"
@@ -17,6 +17,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serialport = "4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+png = "0.18"
 sha2 = "0.10"
 base64 = "0.22"
 open = "5"

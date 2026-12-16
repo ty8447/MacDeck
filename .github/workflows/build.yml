@@ -37,7 +37,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libxdo-dev patchelf rpm xvfb dbus-x11 pulseaudio-utils
       - run: npm ci
-      - run: node --test tools/find.test.js tools/size.test.js
+      - run: node --test tools/find.test.js tools/size.test.js tools/design.test.js
       - run: cargo test
         working-directory: app/src-tauri
       # fetches an open plugin and Node.js for real

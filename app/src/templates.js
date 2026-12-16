@@ -57,14 +57,21 @@ async function keyFrom(t) {
   const key = blankKey();
   if (!t) return key;
   Object.assign(key, { title: t.title || '', title_size: 26, action: clone(t.action || NONE) });
-  if (t.icon) Object.assign(key, { icon: t.icon, icon_color: '#ffffff' });
+  if (t.bg) key.bg = t.bg;
+  if (t.icon) Object.assign(key, { icon: t.icon, icon_color: t.color || '#ffffff' });
   if (t.live) key.live = t.live;
+  if (t.live_opt) key.live_opt = t.live_opt;
   if (t.hold) key.hold = clone(t.hold);
+  Object.assign(key, t.more);
   await makeOverlay(key);
+  if (t.fx) await animateIcon(key, t.fx);
   if (t.on !== undefined) {
     const r = readyLook(key.action) || [];
     key.on = { ...clone(lookOf(key)), title: t.on, icon: t.onIcon || r[1] || t.icon, bg: t.onBg || (r[2] && r[2] !== '#000000' ? r[2] : '#1f4e8c') };
+    delete key.on.design;
+    if (key.on.icon) key.on.icon_color = '#ffffff';
     await makeOverlay(key.on);
+    if (t.onFx && key.on.icon) await animateIcon(key.on, t.onFx);
   }
   return key;
 }

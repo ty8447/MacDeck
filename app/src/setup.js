@@ -305,6 +305,7 @@ const DRAW = {
       x.onclick = async () => {
         const key = Object.assign(blankKey(), { bg, title: t, title_pos: 'middle', action });
         await makeOverlay(key);
+        letGo();
         config.pages[0].keys[free] = key;
         guide.made = { index: free, pressed: false };
         await save();

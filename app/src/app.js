@@ -2,7 +2,7 @@
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
-let config = null;        // the whole setup, saved on every change (debounced)
+let config = null;        // the whole setup. Changes are saved shortly after, those to a key or dial with Save: see draft.js
 let status = {};          // deck connection, from the engine
 let pageIdx = 0;          // page shown in the editor
 let sel = { kind: 'key', index: 0 };   // 'key' | 'dial' | 'settings'
@@ -20,7 +20,7 @@ const page = () => config.pages[pageIdx];
 const newId = () => Date.now().toString(16) + Math.random().toString(16).slice(2, 8);
 const blankKey = () => ({ bg: '#000000', image: null, fit: 'contain', padding: 0, title: '', title_color: '#ffffff', title_size: 30, title_pos: 'bottom', overlay: null, action: { type: 'none' } });
 const volumeDial = () => ({ left: { type: 'media', usage: 0xEA }, right: { type: 'media', usage: 0xE9 }, press: { type: 'media', usage: 0xE2 } });
-const LOOK = ['bg', 'image', 'fit', 'padding', 'title', 'title_color', 'title_size', 'title_pos', 'title_font', 'title_style', 'overlay', 'icon', 'icon_color'];
+const LOOK = ['bg', 'image', 'fit', 'padding', 'title', 'title_color', 'title_size', 'title_pos', 'title_font', 'title_style', 'overlay', 'icon', 'icon_color', 'design'];
 const lookOf = (key) => Object.fromEntries(LOOK.filter((f) => key[f] !== undefined).map((f) => [f, key[f]]));
 let editOn = false;       // the inspector shows the key's second look
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -38,17 +38,23 @@ function toast(text, err) {
 let saveTimer = null;   // set while there are unsaved changes
 function changed(opts = {}) {
   clearTimeout(saveTimer);
-  syncPinned();
+  if (!dirty()) syncPinned();
   saveTimer = setTimeout(save, 350);
   if (opts.grid !== false) renderGrid();
   if (opts.pages) renderPages();
+  drawSaveBar();
 }
+let lastSaved = '';
 async function save() {
   clearTimeout(saveTimer);
   saveTimer = null;
   record();
+  const now = { ...config, pages: settled() }, text = JSON.stringify(now);
+  if (text === lastSaved) return;
   try {
-    await invoke('save_config', { config });
+    await invoke('save_config', { config: now });
+    lastSaved = text;
+    renderMissing();
   } catch (e) {
     toast('Could not save: ' + e, true);
   }
@@ -65,7 +71,7 @@ async function assetUrl(id) {
 // ---------------- titles: drawn here with system fonts, stored as a transparent PNG ----------------
 let titleTimer = null;   // a title being typed, not drawn yet
 async function makeOverlay(key) {
-  if (key.icon) await makeIcon(key);   // it makes room for the title
+  if (key.design) await fitDesign(key); else if (key.icon) await makeIcon(key);   // they make room for the title
   if (!key.title.trim()) { key.overlay = null; return; }
   const c = document.createElement('canvas');
   c.width = c.height = 160;
@@ -149,6 +155,7 @@ function readyLook(a) {
 }
 async function useReadyLook(key) {
   const [off, on, bg] = readyLook(key.action);
+  delete key.design;
   key.icon = off;
   key.icon_color = key.icon_color || '#ffffff';
   await makeIcon(key);
@@ -216,7 +223,8 @@ function renderPages() {
     li.onclick = () => { editOn = false; pageIdx = i; if (sel.kind === 'settings') sel = { kind: 'key', index: 0 }; renderAll(); };
     ol.append(li);
   }
-  $('#pagePicture').textContent = page().picture ? 'Page picture ▾' : 'Page picture…';
+  $('#pagePicture').textContent = 'Page background…';
+  renderMissing();
   if (document.activeElement !== $('#pageName')) $('#pageName').value = page().name;
   const ap = $('#pageApps');
   if (document.activeElement !== ap) ap.value = (page().apps || []).join(', ');
@@ -239,11 +247,7 @@ $('#pickApp').onclick = async () => {
   if (!page().apps.includes(exe)) page().apps.push(exe);
   changed({ grid: false, pages: true });
 };
-$('#pagePicture').onclick = async (e) => {
-  e.stopPropagation();
-  if (page().picture) return pictureMenu(e);
-  await choosePagePicture();
-};
+$('#pagePicture').onclick = () => editBackground();
 $('#addPage').onclick = () => newPage();
 $('#deckPick').onchange = (e) => selectDeck(+e.target.value);
 $('#dupPage').onclick = () => {
@@ -399,6 +403,7 @@ function renderGrid() {
     if (key.on) d.append(el('span', 'two'));
     if (key.pinned) d.append(el('span', 'pin', '📌'));
     if (sm && !pluginPicture(key, `${page().id}.${i}`) && !key.title.trim() && !liveSample(key) && !key.image) d.append(el('span', 'tag', sm));
+    if (missing(key).length) { const w = el('span', 'lacks', '!'); w.title = 'Still needed: ' + missing(key).join(', '); d.append(w); }
     if (sel.kind === 'key' && sel.index === i) d.classList.add('sel');
     d.onclick = () => { if (sel.index !== i) editOn = false; sel = { kind: 'key', index: i }; renderAll(); };
     d.oncontextmenu = (e) => { e.preventDefault(); keyMenu(e, i); };
@@ -437,10 +442,13 @@ function keyMenu(e, i) {
   m.replaceChildren();
   const item = (t, f) => { const b = el('button', '', t); b.onclick = () => { m.hidden = true; f(); }; m.append(b); };
   item('Copy', () => { clip = clone(page().keys[i]); toast('Key copied'); });
-  if (clip) item('Paste', () => { page().keys[i] = clone(clip); changed(); renderInspector(); });
+  if (clip) item('Paste', () => pasteKey(i));
+  item('Premade button…', () => { editOn = false; sel = { kind: 'key', index: i }; renderAll(); choosePreset(i); });
+  if (!isEmpty(page().keys[i])) item('Keep as my own button', () => keepButton(i));
+  if (!isEmpty(page().keys[i])) item('Use its style on this page', () => spreadStyle(i));
   item('Make a folder here', () => makeFolder(i));
   if (page().keys[i].pinned) item('Only on this page', () => unpin(i)); else item('Show on every page', () => pin(i));
-  item('Clear', () => { if (page().keys[i].pinned) unpin(i); page().keys[i] = blankKey(); changed(); renderInspector(); });
+  item('Clear', () => clearKey(i));
   m.style.left = e.clientX + 'px';
   m.style.top = e.clientY + 'px';
   m.hidden = false;
@@ -482,8 +490,9 @@ function renderInspector() {
   const box = $('#inspector');
   box.replaceChildren();
   if (sel.kind === 'settings') return renderSettings(box);
-  if (sel.kind === 'dial') return renderDial(box, sel.index);
-  renderKey(box, sel.index);
+  hold();
+  if (sel.kind === 'dial') renderDial(box, sel.index); else renderKey(box, sel.index);
+  saveBar(box);
 }
 
 function renderKey(box, i) {
@@ -491,6 +500,7 @@ function renderKey(box, i) {
   if (!whole.on) editOn = false;
   const key = editOn ? whole.on : whole;   // both have the same look fields
   box.append(el('h2', '', `Key ${keyNo(i)}`));
+  if (!editOn) presetHead(box, whole, i);
   const prev = el('div', 'preview');
   const drawPrev = () => prev.replaceChildren(keyView(editOn ? { ...key, action: { type: 'none' } } : key, 160, liveSample(whole), `${page().id}.${i}`, partOf(i)));
   drawPrev();
@@ -510,12 +520,15 @@ function renderKey(box, i) {
     if (path) await setPicture(i, path);
   };
   pic.append(choose);
-  const ic = el('button', 'ghost', key.icon ? 'Change icon…' : 'Choose icon…');
-  ic.onclick = () => pickIcon(key, () => { changed(); renderInspector(); });
-  pic.append(ic);
+  const ic = el('button', 'ghost', key.icon || key.design ? 'Change icon…' : 'Choose icon…'), looked = () => { changed(); renderInspector(); };
+  ic.onclick = () => pickIcon(key, looked);
+  const ed = el('button', 'ghost', 'Edit icon…');
+  ed.title = 'Layers, effects and key frames';
+  ed.onclick = () => editIcon(key, looked);
+  pic.append(ic, ed);
   if (key.image) {
     const rm = el('button', 'ghost danger', 'Remove');
-    rm.onclick = () => { key.image = null; delete key.icon; delete key.icon_color; changed(); renderInspector(); };
+    rm.onclick = () => { key.image = null; delete key.icon; delete key.icon_color; delete key.design; changed(); renderInspector(); };
     pic.append(rm);
   }
   box.append(pic);
@@ -525,7 +538,15 @@ function renderKey(box, i) {
     c.value = key.icon_color || '#ffffff';
     c.oninput = () => { key.icon_color = c.value; retitle(); };
     field(box, 'Icon colour', c);
-  } else if (key.image) {
+  }
+  if (key.icon || simpleDesign(key.design)) {
+    const fx = el('select');
+    fx.append(...EFFECTS.filter((e) => e[0] !== 'keys').map(([v, t]) => option(v, t)));
+    fx.value = key.design ? key.design.layers[0].fx || '' : '';
+    fx.onchange = () => animateIcon(key, fx.value).then(looked);
+    field(box, 'Movement', fx);
+  }
+  if (!key.icon && !key.design && key.image) {
     box.append(el('label', '', 'Picture'), seg([['contain', 'Fit'], ['cover', 'Fill']], key.fit, (v) => { key.fit = v; redraw(); }));
     field(box, 'Border', range(0, 40, key.padding, (v) => { key.padding = v; redraw(); }));
   }
@@ -644,14 +665,18 @@ function renderKey(box, i) {
   test.title = 'Runs the action now';
   test.onclick = () => invoke('test_action', { action: whole.action, at: whole.action.type === 'plugin' ? [page().id, i] : null });
   const clear = el('button', 'ghost danger', 'Clear key');
-  clear.onclick = () => { if (whole.pinned) unpin(i); page().keys[i] = blankKey(); changed(); renderInspector(); };
+  clear.onclick = () => { page().keys[i] = { ...blankKey(), ...(whole.pinned ? { pinned: true } : {}) }; changed(); renderInspector(); };
   const fold = el('button', 'ghost', 'Make a folder');
   fold.title = 'Adds a page that this key opens, with a Back key on it';
-  fold.onclick = () => makeFolder(i);
+  fold.onclick = () => guarded(() => makeFolder(i));
   if (whole.action.type === 'none') tools.append(fold);
   const pb = el('button', 'ghost', whole.pinned ? 'Only on this page' : 'Show on every page');
   pb.title = 'Keeps this key in the same place on every page of the profile';
-  pb.onclick = () => (whole.pinned ? unpin(i) : pin(i));
+  pb.onclick = () => guarded(() => (whole.pinned ? unpin(i) : pin(i)));
+  const mine = el('button', 'ghost', 'Keep as my own button');
+  mine.title = 'Puts it in the list of premade buttons';
+  mine.onclick = () => guarded(() => keepButton(i));
+  if (!isEmpty(whole)) tools.append(mine);
   if (whole.action.type !== 'none' || whole.pinned) tools.append(pb);
   tools.append(test, clear);
   box.append(tools);
@@ -666,6 +691,7 @@ async function setPicture(i, path) {
     look.image = a.id;
     delete look.icon;
     delete look.icon_color;
+    delete look.design;
     changed();
     if (sel.kind === 'key' && sel.index === i) renderInspector();
   } catch (e) {
@@ -674,7 +700,10 @@ async function setPicture(i, path) {
 }
 
 async function importPages(path) {
+  if (!(await ask())) return;
   await save();
+  letGo();
+  lastSaved = '';
   const first = config.pages.length;
   config = await invoke('import_pages', { path });
   record();
@@ -720,13 +749,13 @@ function renderDial(box, i) {
     const all = config.pages[pageIdx].keys.some((k) => [k.action, k.hold, k.double].some((x) => x && x.type === 'dial_next' && x.dial === i));
     if (more.length && !hasPush() && !all) {
       const b = el('button', 'ghost', 'Make a key that switches it');
-      b.onclick = async () => {
+      b.onclick = () => guarded(() => {
         const at = spots().find((s) => isEmpty(page().keys[s]));
         if (at === undefined) return toast('This page has no empty key', true);
         page().keys[at] = { ...blankKey(), live: 'dial' + (i + 1), action: { type: 'dial_next', dial: i } };
         changed(); renderInspector();
         toast(`Key ${keyNo(at)} now switches dial ${i + 1} and shows what it does`);
-      };
+      });
       const r = el('div', 'row');
       r.append(b);
       box.append(r);
@@ -946,6 +975,7 @@ async function renderSettings(box) {
       if (!confirm(`Replace all pages with the backup "${s.value}"? Undo brings your current pages back.`)) return;
       try {
         await save();
+        letGo();
         config.pages = await invoke('read_backup', { name: s.value });
         pageIdx = 0;
         await save();
@@ -1057,6 +1087,7 @@ function actionEditor(obj, prop, opts, onChange) {
       t.value = a.text;
       t.placeholder = 'Text the deck types for you';
       t.oninput = () => { a.text = t.value; onChange(); };
+      needs(t, () => !a.text);
       const l = field(wrap, a.paste ? 'Text' : 'Text (US keyboard characters)', t).previousSibling;
       wrap.append(el('label', '', 'How'), seg([[false, 'Type it'], [true, 'Paste it']], !!a.paste, (v) => { if (v) a.paste = true; else delete a.paste; l.textContent = v ? 'Text' : 'Text (US keyboard characters)'; onChange(); }));
       wrap.append(check('Press Enter after it', !!a.enter, (v) => { if (v) a.enter = true; else delete a.enter; onChange(); }));
@@ -1071,6 +1102,7 @@ function actionEditor(obj, prop, opts, onChange) {
       const b = el('button', 'ghost fixed', 'Browse…');
       b.onclick = async () => { const p = await invoke('pick_file', { images: false }); if (p) { a.target = t.value = p; if (opts.key) await programIcon(obj, p); onChange(); if (opts.key) renderInspector(); } };
       row.append(t, b);
+      needs(t, () => blankText(a.target));
       field(wrap, 'Program, file, folder or link', row);
       const l = el('label', 'inline');
       const cb = el('input');
@@ -1086,7 +1118,7 @@ function actionEditor(obj, prop, opts, onChange) {
       t.value = a.url;
       t.placeholder = 'https://…';
       t.oninput = () => { a.url = t.value.trim(); onChange(); };
-      field(wrap, 'Address', t);
+      field(wrap, 'Address', needs(t, () => blankText(a.url)));
       const b = el('textarea');
       b.value = a.body;
       b.placeholder = 'Text or JSON to send (may stay empty)';
@@ -1101,7 +1133,7 @@ function actionEditor(obj, prop, opts, onChange) {
       t.spellcheck = false;
       t.placeholder = IS_MAC ? 'say hello' : IS_WIN ? 'ipconfig /flushdns' : 'notify-send hello';
       t.oninput = () => { a.command = t.value; onChange(); };
-      field(wrap, 'Command', t);
+      field(wrap, 'Command', needs(t, () => blankText(a.command)));
       if (IS_WIN) wrap.append(check('Show its window', a.show, (v) => { a.show = v; onChange(); }));
       wrap.append(el('p', 'hint', 'Runs as if you typed it in a command prompt in your user folder. The key flashes green if it worked and red if not.'));
     }
@@ -1148,7 +1180,7 @@ function actionEditor(obj, prop, opts, onChange) {
         t.setAttribute('list', dl.id);
         invoke('obs_lists').then((l) => l[a.op === 'scene' ? 'scenes' : 'inputs'].forEach((n) => { const o = el('option'); o.value = n; dl.append(o); })).catch(() => {});
         t.oninput = () => { a.name = t.value; onChange(); };
-        field(wrap, a.op === 'scene' ? 'Scene' : 'Audio source', t);
+        field(wrap, a.op === 'scene' ? 'Scene' : 'Audio source', needs(t, () => blankText(a.name)));
         wrap.append(dl);
       }
       wrap.append(el('p', 'hint', 'Needs a one-time setup under Deck settings > OBS Studio.'));
@@ -1193,7 +1225,7 @@ function actionEditor(obj, prop, opts, onChange) {
       for (const p of config.pages) { const o = el('option', '', '→ ' + (profiles().length > 1 ? profileName(p.profile) + ': ' : '') + (p.name || 'Untitled')); o.value = p.id; s.append(o); }
       s.value = a.target;
       s.onchange = () => { a.target = s.value; onChange(); };
-      field(wrap, 'Page', s);
+      field(wrap, 'Page', needs(s, () => wants(a).length > 0));
       const ids = Object.keys(config.decks).filter((id) => id !== 'unknown');
       if (ids.length > 1 || a.deck) {
         const d = el('select');
@@ -1236,6 +1268,7 @@ function actionEditor(obj, prop, opts, onChange) {
       const b = el('button', 'ghost fixed', 'Browse…');
       b.onclick = async () => { const p = await invoke('pick_file', { images: false, sounds: true }); if (p) { a.path = t.value = p; onChange(); } };
       row.append(t, b);
+      needs(t, () => wants(a).length > 0);
       field(wrap, 'Sound file', row);
       field(wrap, 'Volume', range(0, 100, a.volume, (v) => { a.volume = v; onChange(); }));
       const md = el('select');
@@ -1324,7 +1357,7 @@ function hotkeyEditor(a, onChange) {
     rec.textContent = 'Press the shortcut…';
     window.addEventListener('keydown', onKey, true);
   };
-  field(box, 'Shortcut (click, then press it)', rec);
+  field(box, 'Shortcut (click, then press it)', needs(rec, () => wants(a).length > 0));
   const mods = el('div', 'row');
   const drawMods = () => {
     mods.replaceChildren();
@@ -1429,9 +1462,9 @@ function showSize() {
 }
 
 function renderAll() {
-  const same = JSON.stringify(config.pages) === savedPages;
+  const same = JSON.stringify(settled()) === savedPages;
   config.pages.forEach(makeRoom);
-  if (same) savedPages = JSON.stringify(config.pages);   // room for more keys is nothing to undo
+  if (same) savedPages = JSON.stringify(settled());   // room for more keys is nothing to undo
   renderDecks();
   renderPages();
   renderGrid();
@@ -1467,8 +1500,13 @@ async function init() {
   });
   listen('deck-selected', (e) => selectDeck(e.payload, true));
   // Closing within the save delay must not lose the last edit.
-  window.__TAURI__.window.getCurrentWindow().onCloseRequested(async () => {
+  window.__TAURI__.window.getCurrentWindow().onCloseRequested(async (e) => {
     if (titleTimer) await titleTimer.flush();
+    if (dirty()) {
+      e.preventDefault();
+      if (await ask()) window.__TAURI__.window.getCurrentWindow().destroy();
+      return;
+    }
     if (saveTimer) await save();
   });
   listen('brightness', (e) => {
@@ -1509,6 +1547,7 @@ async function init() {
     if (!k || !e.payload.paths.length) return;
     if (/\.macdeck$/i.test(e.payload.paths[0])) return importPages(e.payload.paths[0]).catch((x) => toast(String(x), true));
     const i = +k.dataset.key;
+    if ((sel.kind !== 'key' || sel.index !== i) && !(await ask())) return;
     if (sel.index !== i) editOn = false;
     sel = { kind: 'key', index: i };
     await setPicture(i, e.payload.paths[0]);

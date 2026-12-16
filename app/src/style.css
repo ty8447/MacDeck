@@ -164,3 +164,30 @@ button.picktype { width: 100%; display: flex; justify-content: space-between; al
 #picker .foot { gap: 8px; }
 #picker .store .offer { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 #picker .store .offer small { display: block; white-space: normal; margin-top: 2px; overflow-wrap: anywhere; } #picker .store .offer button { display: block; }
+
+/* saving, what is missing, premade buttons */
+.savebar { position: sticky; bottom: -14px; z-index: 3; display: flex; align-items: center; gap: 8px; margin: 18px -14px -14px; padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--line); }
+.savebar p { flex: 1; margin: 0; font-size: 12px; line-height: 1.35; } .savebar .miss, #missing { color: var(--danger); }
+.savebar .save { padding: 9px 22px; font-weight: 650; background: #3a3e4a; color: #a9aebb; transition: background .15s, box-shadow .15s; }
+.savebar.on { border-top-color: var(--accent); } .savebar.on .save { background: var(--accent); color: #fff; box-shadow: 0 0 0 3px #4f8cff40; } .savebar.on .save:hover { background: #6a9dff; }
+.need, .need:focus { border-color: var(--danger) !important; box-shadow: 0 0 0 1px var(--danger); }
+.key .lacks { position: absolute; right: 5px; bottom: 5px; width: 17px; height: 17px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+#missing { width: 100%; margin-bottom: 8px; }
+button.preset { margin-bottom: 10px; } button.ghost.preset.first { background: var(--accent2); border-color: var(--accent); color: #fff; } button.preset.first small { color: #fffc; }
+#picker .ask { width: 430px; height: auto; } #picker .ask label { margin: 0; color: var(--text); }
+#picker .presets { width: 900px; height: 720px; } #picker .studio { width: 1010px; height: 760px; }
+#picker .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 170px 1fr; gap: 16px; } #picker .cols > * { min-height: 0; overflow-y: auto; }
+#picker .groups { display: grid; gap: 3px; align-content: start; } #picker .groups button { text-align: left; background: transparent; } #picker .groups button:hover { background: var(--panel2); } #picker .groups .on { background: #26324d; }
+#picker .buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 8px; align-content: start; } #picker .buttons .wide { grid-column: 1 / -1; margin: 10px 0 0; } #picker .buttons h3.wide:first-child { margin: 0; }
+#picker .buttons .offer { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; background: transparent; border: 1px solid transparent; color: var(--text); } #picker .buttons .offer:hover { background: var(--panel2); border-color: var(--accent); } #picker .buttons .offer small { font-size: 11px; color: var(--dim); line-height: 1.25; }
+#picker .buttons .key { width: 72px; height: 72px; pointer-events: none; } #picker .buttons .gone { right: 2px; top: 2px; bottom: auto; }
+.pk { width: 72px; height: 72px; border-radius: 10px; background: #000; box-shadow: inset 0 0 0 1px #2c303b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; } .pk em { font-style: normal; font-size: 10.5px; font-weight: 600; } .pk .sample { white-space: pre; font-weight: 650; font-size: 15px; line-height: 1.15; text-align: center; }
+.badge { position: absolute; top: 5px; right: 5px; font-style: normal; font-size: 9px; font-weight: 700; color: #06251a; background: var(--ok); border-radius: 4px; padding: 0 4px; }
+
+/* the icon editor and the page background */
+#picker .icons.moving { grid-template-columns: repeat(auto-fill, 78px); grid-auto-rows: 78px; } #picker .icons.moving canvas { width: 64px; height: 64px; }
+#picker .icons.few { flex: none; grid-template-columns: repeat(auto-fill, 38px); grid-auto-rows: 38px; margin: 8px 0; max-height: 380px; }
+#picker .studio .cols { grid-template-columns: 232px 1fr 270px; } #picker .studio .cols.two { grid-template-columns: 1fr 330px; } #picker .studio .props { padding: 0 6px 6px 0; }
+#picker .cols .stage { overflow-x: hidden; } .stage canvas { display: block; margin: 0 auto 12px; border-radius: 22px; cursor: move; touch-action: none; box-shadow: 0 0 0 1px var(--line); } .two .stage canvas { width: 100%; border-radius: 12px; cursor: default; }
+.layers h3 { margin-top: 0; } .layer { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 7px; background: var(--panel2); margin-bottom: 5px; cursor: pointer; } .layer b { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .layer.on { box-shadow: 0 0 0 2px var(--accent); } .layer.off b { opacity: .45; } .layer button { padding: 2px 6px; background: transparent; }
+.timeline { position: relative; padding-bottom: 16px; } .marks { position: absolute; left: 8px; right: 8px; bottom: 0; height: 14px; } .mark { position: absolute; width: 11px; height: 11px; padding: 0; margin-left: -5px; transform: rotate(45deg); border-radius: 2px; background: var(--warn); } .mark.on { background: #fff; }

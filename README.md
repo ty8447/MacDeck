@@ -8,7 +8,11 @@ Windows, macOS and Linux decides what they do. One app and one firmware run ever
 - **Keys that do things:** shortcuts, text, programs, websites, media, sounds, OBS, several steps in a row, folders, profiles per program.
 - **Keys that show things:** what is playing with its cover, processor, memory, network, ping, sound level and loudness (LUFS),
   weather, your next meeting with one press to join it, clocks, timers, a focus timer, or a value from any web address.
-- **Templates** for streaming, music, meetings, video editing and more, and you can make your own.
+- **More than 200 premade buttons**, with live ones among them. What a button still needs is outlined in red, and your own buttons go in the same list.
+- **Templates** for whole pages: streaming, music, meetings, video editing and more, and you can make your own.
+- **Moving icons:** about 70 ready ones, and an icon editor with layers, effects and key frames. Open an icon again later and change it.
+- **Page backgrounds** with colours, a picture or a watermark behind all keys.
+- **Nothing changes by accident:** a key goes to the deck when you press Save, Cancel takes your changes back, and there is undo.
 - **Several decks** on one computer, by USB or by Wi-Fi.
 - **Plugins:** install open Stream Deck plugins with one click. Protected ones from the Elgato Marketplace do not work ([why](app/PLUGINS.md)).
 - Made to stay out of the way: it sits in the tray, and the deck works as a normal USB keyboard even without the app.

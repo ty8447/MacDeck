@@ -243,6 +243,9 @@ pub struct Look {
     pub icon: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub icon_color: String,
+    /// Layers, effects and key frames from the icon editor. `image` is made from it, so only the editor needs it.
+    #[serde(skip_serializing_if = "serde_json::Value::is_null")]
+    pub design: serde_json::Value,
 }
 
 impl Default for Look {
@@ -279,6 +282,12 @@ pub struct Key {
     pub icon: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub icon_color: String,
+    /// Layers, effects and key frames from the icon editor. `image` is made from it, so only the editor needs it.
+    #[serde(skip_serializing_if = "serde_json::Value::is_null")]
+    pub design: serde_json::Value,
+    /// The ready-made button it was made from, see presets.js.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub made_from: String,
     pub action: Action,
     /// The look while what the key controls is on: muted, recording, the current scene ...
     /// An action whose state nobody can know switches looks with every press.
@@ -318,6 +327,8 @@ impl Default for Key {
             overlay: None,
             icon: String::new(),
             icon_color: String::new(),
+            design: serde_json::Value::Null,
+            made_from: String::new(),
             action: Action::None,
             on: None,
             live: String::new(),
@@ -354,6 +365,7 @@ impl Key {
             overlay: self.overlay.clone(),
             icon: self.icon.clone(),
             icon_color: self.icon_color.clone(),
+            design: self.design.clone(),
         }
     }
 
@@ -426,6 +438,22 @@ pub struct Page {
     pub picture: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<String>,
+    /// What the editor made that picture from: colours, a picture, a watermark.
+    #[serde(skip_serializing_if = "serde_json::Value::is_null")]
+    pub design: serde_json::Value,
+}
+
+/// A button the user keeps to use again.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Button {
+    pub name: String,
+    pub key: Key,
+}
+
+/// The pictures a design uses.
+fn design_images(d: &serde_json::Value) -> impl Iterator<Item = String> + '_ {
+    let layers = d["layers"].as_array().into_iter().flatten().map(|l| &l["image"]);
+    layers.chain([&d["image"], &d["mark"]["image"]]).filter_map(|v| v.as_str()).filter(|s| !s.is_empty()).map(str::to_string)
 }
 
 impl Page {
@@ -476,6 +504,7 @@ impl Default for Page {
             parent: String::new(),
             picture: String::new(),
             parts: Vec::new(),
+            design: serde_json::Value::Null,
         }
     }
 }
@@ -504,6 +533,8 @@ pub struct Config {
     pub album_colors: bool,
     /// Pages to make new ones from.
     pub templates: Vec<Page>,
+    /// Keys to make new ones from.
+    pub buttons: Vec<Button>,
     /// The secret ICS address of a calendar. Never exported.
     pub calendar: String,
     pub obs: Obs,
@@ -528,7 +559,7 @@ impl Default for Config {
     fn default() -> Self {
         let mut home = Page::default();
         home.name = "Home".into();
-        Config { version: 1, pages: vec![home], brightness: 255, dial_invert: 0, highlight: true, dim_after: 0, off_after: 0, rest_after: 0, rest_page: String::new(), album_colors: false, templates: Vec::new(), calendar: String::new(), obs: Obs::default(), decks: Default::default() }
+        Config { version: 1, pages: vec![home], brightness: 255, dial_invert: 0, highlight: true, dim_after: 0, off_after: 0, rest_after: 0, rest_page: String::new(), album_colors: false, templates: Vec::new(), buttons: Vec::new(), calendar: String::new(), obs: Obs::default(), decks: Default::default() }
     }
 }
 
@@ -621,6 +652,13 @@ impl Bundle {
         for id in pages.iter().flat_map(|p| &p.keys).flat_map(Key::assets).chain(more) {
             if !b.assets.contains_key(id) {
                 b.assets.insert(id.clone(), base64::engine::general_purpose::STANDARD.encode(std::fs::read(paths.asset(id))?));
+            }
+        }
+        // only for changing a design again: one that is gone does not stop the export
+        let designs = pages.iter().flat_map(|p| p.keys.iter().flat_map(|k| [Some(&k.design), k.on.as_ref().map(|o| &o.design)]).flatten().chain([&p.design]));
+        for id in designs.flat_map(design_images) {
+            if let (false, Ok(bytes)) = (b.assets.contains_key(&id), std::fs::read(paths.asset(&id))) {
+                b.assets.insert(id, base64::engine::general_purpose::STANDARD.encode(bytes));
             }
         }
         Ok(b)
@@ -815,6 +853,9 @@ mod tests {
         p[0].keys[0].image = Some("ab12.gif".into());
         p[0].keys[2].on = Some(Look { image: Some("cd34.gif".into()), ..Default::default() });
         std::fs::write(from.asset("cd34.gif"), b"second").unwrap();
+        std::fs::write(from.asset("ef56.png"), b"layer").unwrap();
+        p[0].keys[0].design = serde_json::json!({ "layers": [{ "kind": "icon", "icon": "star" }, { "kind": "image", "image": "ef56.png" }, { "kind": "image", "image": "gone.png" }] });
+        p[0].design = serde_json::json!({ "color": "#000000", "image": "", "mark": { "kind": "", "image": "ef56.png" } });
         p[0].keys[1].action = Action::Multi { steps: vec![Step { action: Action::Page { target: p[1].id.clone(), deck: String::new() }, delay_ms: 0 }] };
         let file = serde_json::to_vec(&Bundle::of(&p, &from).unwrap()).unwrap();
         let got = serde_json::from_slice::<Bundle>(&file).unwrap().unpack(&to).unwrap();
@@ -822,6 +863,7 @@ mod tests {
         assert_eq!(got[0].keys[1].action, Action::Multi { steps: vec![Step { action: Action::Page { target: got[1].id.clone(), deck: String::new() }, delay_ms: 0 }] });
         assert_eq!(std::fs::read(to.asset("ab12.gif")).unwrap(), b"picture");
         assert_eq!(std::fs::read(to.asset("cd34.gif")).unwrap(), b"second");
+        assert_eq!(std::fs::read(to.asset("ef56.png")).unwrap(), b"layer");
         let mut bad = Bundle::of(&p, &from).unwrap();
         bad.assets.insert("../x.png".into(), String::new());
         assert!(bad.unpack(&to).is_err());

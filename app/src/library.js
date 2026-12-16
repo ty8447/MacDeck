@@ -4,7 +4,7 @@
 const past = [], future = [];
 let savedPages = '';      // the pages as last recorded
 function record() {
-  const now = JSON.stringify(config.pages);
+  const now = JSON.stringify(settled());
   if (now === savedPages) return;
   past.push(savedPages);
   if (past.length > 100) past.shift();
@@ -14,8 +14,10 @@ function record() {
 }
 async function travel(from, to) {
   if (titleTimer) await titleTimer.flush();
+  if (!(await ask())) return;
   if (saveTimer) await save();
   if (!from.length) return;
+  letGo();
   const here = page().id;
   to.push(savedPages);
   savedPages = from.pop();
@@ -67,49 +69,12 @@ async function makeIcon(look) {
   Object.assign(look, { image: id, fit: 'contain', padding: 0 });
 }
 
-async function pickIcon(look, done) {
-  const all = await loadIcons();
-  const box = $('#picker');
-  box.replaceChildren();
-  const card = el('div', 'card');
-  const find = el('input');
-  find.placeholder = 'Search icons, for example music, camera, game';
-  const grid = el('div', 'icons');
-  const note = el('p', 'hint');
-  const close = () => { box.hidden = true; window.removeEventListener('keydown', esc, true); };
-  const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-  const draw = () => {
-    const hits = (find.value.trim() ? search(find.value, all, (i) => [i[0], i[1]]) : all).map((i) => [i]);
-    grid.replaceChildren();
-    for (const [i] of hits.slice(0, 240)) {
-      const b = el('button', 'ghost' + (i[0] === look.icon ? ' on' : ''));
-      b.title = i[0].replace(/-/g, ' ');
-      b.innerHTML = iconSvg(i[2], 'currentColor', 28);   // our own bundled file, never user text
-      b.onclick = async () => { look.icon = i[0]; look.icon_color = look.icon_color || '#ffffff'; await makeIcon(look); close(); done(); };
-      grid.append(b);
-    }
-    note.textContent = hits.length > 240 ? `${hits.length} icons. Type to narrow them down.` : hits.length ? `${hits.length} icons` : 'Nothing found. Try another word.';
-  };
-  find.oninput = draw;
-  const foot = el('div', 'foot');
-  const x = el('button', 'ghost', 'Cancel');
-  x.onclick = close;
-  foot.append(note, el('span', 'spacer'), x);
-  card.append(find, grid, foot);
-  box.append(card);
-  box.onclick = (e) => { if (e.target === box) close(); };
-  box.hidden = false;
-  window.addEventListener('keydown', esc, true);
-  draw();
-  find.focus();
-}
-
 // ---------------- dragging keys: swap, or copy with Ctrl, also onto other pages ----------------
 // Pointer events, because the window hands real drag and drop to the program for pictures from outside.
 let drag = null;
 document.addEventListener('pointerdown', (e) => {
   const cell = e.button === 0 && e.target.closest('#grid .key');
-  if (cell) drag = { page: page().id, index: +cell.dataset.key, x: e.clientX, y: e.clientY, ghost: null };
+  if (cell && !dirty()) drag = { page: page().id, index: +cell.dataset.key, x: e.clientX, y: e.clientY, ghost: null };
 });
 const pageById = (id) => config.pages.find((p) => p.id === id);
 function endDrag() {
@@ -157,6 +122,7 @@ document.addEventListener('pointerup', (e) => {
   if (!cell || !from) return;
   const to = page(), j = +cell.dataset.key;
   if (to === from && i === j) return;
+  letGo();
   if (e.ctrlKey || e.metaKey) to.keys[j] = clone(from.keys[i]);
   else if (from.keys[i].pinned || to.keys[j].pinned) return toast('A key that shows on every page stays in its place. Right-click it to change that', true);
   else [from.keys[i], to.keys[j]] = [to.keys[j], from.keys[i]];
@@ -225,6 +191,7 @@ function listed(profile) {
 const isEmpty = (k) => k.action.type === 'none' && !k.image && !k.title.trim() && !k.live && !k.on && k.bg.toLowerCase() === '#000000';
 const sameProfile = (p) => config.pages.filter((x) => (x.profile || '') === (p.profile || ''));
 function pin(i) {
+  letGo();
   const key = page().keys[i];
   key.pinned = true;
   let kept = 0;
@@ -233,6 +200,7 @@ function pin(i) {
   toast(kept ? `Shown on every page where this place was free. ${kept} page${kept > 1 ? 's keep their' : ' keeps its'} own key there.` : 'This key is now on every page of the profile');
 }
 function unpin(i) {
+  letGo();
   const key = page().keys[i];
   for (const p of sameProfile(page())) if (p !== page() && p.keys[i].pinned) p.keys[i] = blankKey();
   delete key.pinned;
@@ -248,35 +216,7 @@ function bringPinned(to) {
   for (const p of sameProfile(to)) if (p !== to) p.keys.forEach((key, i) => { if (key.pinned && isEmpty(to.keys[i])) to.keys[i] = clone(key); });
 }
 
-// ---------------- one picture behind all keys ----------------
 const partOf = (i) => (page().parts || [])[i];
-async function choosePagePicture() {
-  const path = await invoke('pick_file', { images: true });
-  if (path) await setPagePicture(path);
-}
-async function setPagePicture(path) {
-  const p = page();
-  try {
-    const [whole, parts] = await invoke('split_picture', { path });
-    for (const a of [whole, ...parts]) urls.set(a.id, a.url);
-    p.picture = whole.id;
-    p.parts = [];
-    spots().forEach((s, n) => (p.parts[s] = parts[n].id));
-    p.parts = Array.from(p.parts, (x) => x || '');   // places this deck does not have
-    changed({ pages: true }); renderInspector();
-    toast('The picture shows behind every key that has no background colour of its own');
-  } catch (e) { toast(String(e), true); }
-}
-function pictureMenu(e) {
-  const m = $('#menu');
-  m.replaceChildren();
-  const item = (t, f) => { const b = el('button', '', t); b.onclick = () => { m.hidden = true; f(); }; m.append(b); };
-  item('Choose another picture…', choosePagePicture);
-  item('Remove the page picture', () => { delete page().picture; delete page().parts; changed({ pages: true }); renderInspector(); });
-  m.style.left = e.clientX - 120 + 'px';
-  m.style.top = e.clientY + 8 + 'px';
-  m.hidden = false;
-}
 
 const FONTS = IS_MAC ? ['Helvetica Neue', 'Avenir Next', 'Futura', 'Georgia', 'Menlo', 'Impact', 'Marker Felt', 'Times New Roman', 'Courier New'] : ['Arial', 'Arial Black', 'Bahnschrift', 'Calibri', 'Comic Sans MS', 'Consolas', 'Courier New', 'Georgia', 'Impact', 'Ink Free', 'Segoe Print', 'Segoe Script', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
 const functionName = (d, n) => d.name || dialSummary({ ...d, more: undefined, plugin: undefined }) || `Function ${n + 1}`;
@@ -292,6 +232,7 @@ async function programIcon(key, path) {
 
 async function makeFolder(i) {
   if (config.pages.length >= 64) return toast('The deck holds up to 64 pages', true);
+  letGo();
   const here = page(), key = here.keys[i], blank = !key.image && !key.title.trim() && key.bg.toLowerCase() === '#000000';
   if (blank) Object.assign(key, { title: 'Folder', icon: 'folder', icon_color: '#ffc95c', title_size: 26 });
   const back = Object.assign(blankKey(), { icon: 'arrow-left', title: 'Back', title_size: 26, action: { type: 'page', target: 'back' } });

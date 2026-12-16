@@ -1473,7 +1473,7 @@ impl State {
             }
             let alt = self.is_on(k, key) && self.has_states();
             let mut look = if alt { key.on.clone().unwrap() } else { key.look() };
-            let moves = look.image.as_ref().is_some_and(|i| i.to_ascii_lowercase().ends_with(".gif")) && !key.is_live();
+            let moves = look.image.as_ref().is_some_and(|i| render::moves(i)) && !key.is_live();
             let tint = tint.as_ref().filter(|_| look.back.is_none() && !moves && look.bg.eq_ignore_ascii_case("#000000"));
             let (reading, text) = if key.is_live() { (self.reading(k, key), self.live_text(k, key)) } else { (None, None) };
             if tint.is_none() && reading.is_none() && text.is_none() {

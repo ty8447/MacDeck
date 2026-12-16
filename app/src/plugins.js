@@ -58,6 +58,9 @@ function pluginSettings(a, n) {
   if (!p) { box.append(el('p', 'hint', 'This key needs a plugin that is not installed. Install it under Deck settings > Plugins.')); return box; }
   if (p.error) box.append(el('p', 'hint', `The plugin is not running: ${p.error}.`));
   if (!act || !act.settings) return box;
+  // the engine only knows what is saved
+  const was = held && (held.kind === 'dial' ? held.before.plugin : held.before.action);
+  if (held && !(was && was.type === 'plugin' && was.plugin === a.plugin && was.action === a.action)) { box.append(el('p', 'hint', `Save to open the settings of ${a.name}.`)); return box; }
   if (!status.connected || status.page !== pageIdx) box.append(el('p', 'hint', 'The plugin sees this key once its page is showing on the deck.'));
   const f = el('iframe', 'plugin');
   f.sandbox = 'allow-scripts allow-same-origin allow-forms';   // no moving this window elsewhere, no pop-ups
@@ -84,6 +87,7 @@ function pluginChanged(pid, n, settings) {
     if (a && a.type === 'plugin') a.settings = clone(settings);
   };
   put(config.pages);
+  if (held && held.page === pid) put([{ id: pid, [held.kind === 'dial' ? 'dials' : 'keys']: { [held.index]: held.before }, [held.kind === 'dial' ? 'keys' : 'dials']: {} }]);
   const old = JSON.parse(savedPages);
   put(old);
   savedPages = JSON.stringify(old);

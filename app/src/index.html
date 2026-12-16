@@ -24,6 +24,7 @@
       <input id="find" type="search" placeholder="Search keys (Ctrl+F)" spellcheck="false">
       <div id="found" hidden></div>
       <div id="pageTools">
+      <button id="missing" class="ghost" hidden></button>
       <div class="inline" id="profileRow">
         <select id="profile" title="Profile: a set of pages"></select>
         <input id="profileName" spellcheck="false" hidden>
@@ -46,7 +47,7 @@
     <section id="center">
       <div class="pagehead">
         <input id="pageName" spellcheck="false" aria-label="Page name">
-        <button id="pagePicture" class="ghost" title="One picture behind all keys"></button>
+        <button id="pagePicture" class="ghost" title="Colours, a picture or a watermark behind all keys"></button>
         <button id="showOnDeck" class="ghost">Show on deck</button>
       </div>
       <div class="pagehead apps" id="appsRow">
@@ -74,8 +75,12 @@
   <script src="setup.js"></script>
   <script src="find.js"></script>
   <script src="extras.js"></script>
+  <script src="draft.js"></script>
   <script src="library.js"></script>
+  <script src="design.js"></script>
+  <script src="background.js"></script>
   <script src="templates.js"></script>
+  <script src="presets.js"></script>
   <script src="plugins.js"></script>
   <script src="app.js"></script>
 </body>

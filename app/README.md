@@ -78,7 +78,7 @@ To test Wi-Fi and updates without hardware, give `sim_deck.py` a third argument 
 - Sounds play through Windows' MediaPlayer, which gives looping, fades and a chosen output.
 - A pinned key is a copy on every page of the profile. The editor keeps the copies equal (`syncPinned`); the engine shares
   their state (`State::at`).
-- A page picture is cut into 15 parts by `render::split`, using the deck's own layout so it runs on behind the frame.
+- What is behind a page (colours, picture, watermark) is drawn by `src/background.js` and cut into a part for each key by `render::split`, using the deck's own layout so it runs on behind the frame.
   `Page::dress` hands each key its part. A key with its own background colour hides it.
 - `rest_page` is the screen saver; `Dial::more` holds further functions of a dial.
 - Exported files carry sounds up to 20 MB each.
@@ -91,6 +91,17 @@ To test Wi-Fi and updates without hardware, give `sim_deck.py` a third argument 
 - `live::Hub` measures only what is on a screen right now and stops when the key goes away. Loudness follows ITU-R BS.1770. Programs
   are listened to with all channels of the output, because Windows lowers surround sound when it makes stereo of it.
 - The calendar address is a secret: it stays in `config.json` and is never exported.
-- `src/templates.js` holds the ready-made pages, `src/find.js` the search (`node --test tools/find.test.js tools/size.test.js`).
+- `src/templates.js` holds the ready-made pages, `src/find.js` the search (tests of the editor: `node --test tools/*.test.js`).
 - To type-check the macOS code on another system: `cargo check --target aarch64-apple-darwin`. It needs any program as `CC_aarch64_apple_darwin`
   that writes an empty file to the path after `-o`.
+
+## Drafts, premade buttons and the icon editor (1.2)
+
+- `src/draft.js`: the key or dial in the inspector is changed in place, and `held.before` keeps it as it was saved. Saving, undo and the
+  deck get `settled()`, which puts that back in. So code that changes a key only has to call `changed()`; what should take effect at
+  once calls `letGo()` first. `wants()` lists what an action still needs, `needs()` gives its field the red outline.
+- `src/presets.js` holds the premade buttons in the short form of `templates.js`. `made_from` names the button a key came from, and
+  `isPreset` tells whether it is still the same.
+- `src/design.js`: a design is a list of layers with effects or key frames, kept in `design` of the key (a few hundred bytes). The
+  editor draws its frames, and `render::animation` makes one animated PNG of them that holds only what changes from frame to frame.
+  The deck gets the same kind of animation as from a GIF.
