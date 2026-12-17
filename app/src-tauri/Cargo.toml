@@ -1,6 +1,6 @@
 [package]
 name = "macdeck"
-version = "1.6.0"
+version = "1.6.1"
 description = "Mac Deck companion app"
 license = "GPL-3.0-only"
 edition = "2021"
