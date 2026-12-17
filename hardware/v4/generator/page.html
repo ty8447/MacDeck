@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mac Deck V4 board maker</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#1c2638;--soft:#5c6980;--line:#d5dce8;--accent:#1f5fd0}
+@media(prefers-color-scheme:dark){:root{--bg:#12161e;--card:#1b212c;--ink:#e8edf6;--soft:#9aa7bd;--line:#303a4a;--accent:#5b93ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:1100px;margin:0 auto;padding:28px 16px 48px}
+h1{margin:0 0 4px;font-size:1.7rem}p{margin:0 0 18px;color:var(--soft)}fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:600;margin-bottom:8px;padding:0}
+#count{margin:8px 0 0}[hidden]{display:none!important}.row{display:flex;flex-wrap:wrap;gap:8px}.row label{cursor:pointer}.row input{position:absolute;opacity:0}.row span{display:block;padding:8px 14px;border:1px solid var(--line);border-radius:99px;background:var(--card)}
+.row input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff}.row input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-weight:600;padding:11px 20px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}dialog{margin:auto;width:min(460px,92vw);padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 20px 70px #0008}dialog::backdrop{background:#0009}dialog h2{margin:0 0 10px}dialog .row{justify-content:flex-end;margin-top:4px}button.quiet{background:none;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}button:disabled{opacity:.55;cursor:default}
+#say{margin:12px 0 18px;min-height:1.5em;white-space:pre-line}.pics{display:grid;gap:16px}figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}figcaption{font-weight:600;margin-bottom:6px}svg{display:block;width:100%;height:auto}
+
+#stage{position:relative;height:min(62vh,600px);border:1px solid var(--line);border-radius:14px;background:radial-gradient(circle at 50% 35%,#f2f5fa,#c4ccd9);margin:0 0 16px;overflow:hidden}
+#stage canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none;border-radius:14px}#stage canvas:active{cursor:grabbing}#stage canvas:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+#views{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px}#views button{padding:6px 12px;font-size:.9rem;border-radius:99px;background:#1c2638;color:#fff}#views button[aria-pressed=false]{background:#fff;color:#1c2638}
+#layers{display:flex;gap:2px;padding:2px;border-radius:99px;background:#ffffffb0}#layers::before{content:'Show';align-self:center;padding:0 4px 0 10px;font-size:.9rem;color:#1c2638}#layers [aria-pressed=false]{text-decoration:line-through;opacity:.75}#pull{display:flex;align-items:center;gap:8px;padding:4px 12px;font-size:.9rem;border-radius:99px;background:#fff;color:#1c2638}#pull input{width:110px;accent-color:#1f5fd0}
+#how{position:absolute;left:14px;bottom:10px;margin:0;padding:2px 10px;border-radius:99px;background:#f2f5fadd;font-size:.85rem;color:#35415a;pointer-events:none}
+#tip{position:fixed;z-index:5;display:flex;gap:12px;align-items:center;width:max-content;max-width:min(390px,94vw);padding:10px 12px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 8px 28px #0005;pointer-events:none;font-size:.9rem;line-height:1.4}
+.pic{flex:none;display:grid;place-items:center;width:112px;height:84px;border-radius:8px;background:#dfe4ec}.pic img{max-width:104px;max-height:78px}#tip b,td b{overflow-wrap:anywhere}#tip span,td span{display:block;color:var(--soft)}
+h2{margin:28px 0 4px;font-size:1.25rem}.wide{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}table{border-collapse:collapse;width:100%;min-width:640px}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}tr:last-child td{border-bottom:0}th{font-size:.85rem;color:var(--soft)}
+td .pic{width:72px;height:54px}td .pic img{max-width:68px;max-height:50px}#total{margin:12px 0 0;color:var(--ink)}#total small{display:block;color:var(--soft);font-size:.85rem}td:nth-child(3),th:nth-child(3),td:nth-child(4),th:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}td:nth-child(4){white-space:nowrap}td:nth-child(5){font-size:.85rem;color:var(--soft);max-width:240px}tbody tr:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}tbody tr.on{background:color-mix(in srgb,var(--accent) 26%,transparent);box-shadow:inset 5px 0 var(--accent)}a{color:var(--accent)}
+#tip.open{position:absolute;display:block;width:min(430px,94vw);max-width:none;padding:14px;pointer-events:auto;max-height:min(560px,80vh);overflow:auto}#tip .top{display:flex;gap:12px;align-items:center;padding-right:34px}#tip .shut{position:absolute;right:8px;top:8px;width:32px;height:32px;padding:0;font-size:1.2rem;line-height:1;background:none;color:var(--ink);box-shadow:none}
+#tip dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:12px 0 0}#tip dt{color:var(--soft)}#tip dd{margin:0}#tip .turn{margin:8px 0 0;color:var(--ink)}#tip .hint{margin:10px 0 0;color:var(--ink)}#tip .acts{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:12px 0 0}#tip button,td button.see{padding:6px 12px;font-size:.85rem;border-radius:99px;white-space:nowrap}
+#tip h3{margin:14px 0 4px;font-size:.95rem}#tip h3 span{display:inline;font-weight:400}#tip svg.pins{width:100%;max-height:250px;background:#15171b;border-radius:8px}#tip table{min-width:0;font-size:.82rem;margin-top:8px}#tip th,#tip td{padding:4px 6px;text-align:left;white-space:normal;max-width:none;color:var(--ink);vertical-align:top}#tip td span{font-size:.95em}#tip tbody tr.on{box-shadow:none}
+.gnd{--pin:#8d96a5}.power{--pin:#ff7a6b}.signal{--pin:#5fb2ff}.free{--pin:#555c68}#tip td:first-child{white-space:nowrap}#tip td:first-child::before{content:'';display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:var(--pin)}svg.pins rect.pad{fill:var(--pin)}svg.pins .on rect.pad{fill:#fff}svg.pins text{fill:#e8edf6;text-anchor:middle;dominant-baseline:central;font-family:inherit}
+#tip .top{cursor:move;touch-action:none;user-select:none}#tip tr[data-net]{cursor:pointer}#tip svg.pins g[data-net]{cursor:pointer}#tip tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}#tip tr.hot{background:#ff303033}#tip tr.hot td:first-child::before,svg.pins .hot rect.pad{background:#ff3030;fill:#ff3030}#lit{margin:8px 0 0;color:var(--ink)}svg .way{stroke:#ff3030;fill:none;stroke-linecap:round}svg .way.full{fill:#ff3030;stroke:none}svg .way.guess{stroke-dasharray:1.1 1}
+#review{margin:0 0 16px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}#review h2{margin:0 0 4px}#review p{margin:0 0 10px;font-size:.95rem}#review .row{align-items:center}#review button{padding:8px 14px}#review select{font:inherit;max-width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}#review #which{margin:12px 0 4px;color:var(--ink)}#review dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 14px;margin:0;font-size:.92rem}#review dt{color:var(--soft)}#review dd{margin:0;overflow-wrap:anywhere}#review #far-off{margin:10px 0 0}#limits table{min-width:700px}#limits td,#limits th{text-align:left;white-space:normal;max-width:none;font-size:.92rem;color:var(--ink)}
+.name{display:flex;align-items:center;justify-content:space-between;gap:14px}#live{margin:14px 0 0;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}#live p{margin:0 0 10px;font-size:.9rem}#live .row{align-items:center}#live input[type=password]{position:static;opacity:1;font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:min(330px,100%)}#live input[type=checkbox]{position:static;opacity:1}#live button{padding:9px 16px}#live #got{margin:10px 0 0;color:var(--ink)}#live #got:empty{display:none}
+</style></head><body><main>
+<h1>Mac Deck V4 board maker</h1><p>Pick the size of your keys, how many you want and the dials. The keys always keep their size: the page picks the smallest screen that reaches behind all of them and makes two boards to match. The button board goes in front of the screen. The main board goes behind it, and the cable of the screen folds around to it. Every key has four switches around it, so it works wherever you press it. Where the screen has room left beside or above the keys, the button board gets extra cutouts for information, so the keys do not have to show it. They sit next to the dials where they can, to show what the dials do. These boards are a draft that nobody has built yet.</p>
+<fieldset><legend>Keys</legend><div class="row" id="keys"></div></fieldset><fieldset><legend>Columns</legend><div class="row" id="cols"></div></fieldset><fieldset><legend>Rows</legend><div class="row" id="rows"></div><p id="count" role="status"></p></fieldset><fieldset><legend>Push dials</legend><div class="row" id="dials"></div></fieldset>
+<div class="row"><button id="go">Make the files</button><button id="print" class="quiet">Only the 3D models to print</button></div><div id="say" role="status"></div>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="The two boards and the screen in 3D. Turn it with the arrow keys, plus and minus change the size."></canvas><div id="views"><button data-look="front">Front</button><button data-look="back">Back</button><span id="layers" role="group" aria-label="Show or hide"><button data-layer="0" aria-pressed="true">Button board</button><button data-layer="1" aria-pressed="true">Screen</button><button data-layer="2" aria-pressed="true">Main board</button></span><label id="pull">Pull apart <input type="range" id="far" min="0" max="100" value="50"></label><button id="lights" hidden></button></div><p id="how">Drag to turn, scroll to zoom, right-drag to move. Point at a part to see what it is, click it for its pins and more.</p></div>
+<section id="review" aria-labelledby="reviewhead" hidden><h2 id="reviewhead">Review the traces</h2><p>Every wire of both boards, one at a time, in red. The 3D view shows the board it is on, and the pictures below show both sides. <b>Looks good</b> remembers it until you close the page or change the board.</p><div class="row"><button id="first">Start</button><button id="back" class="quiet" hidden>Previous</button><button id="next" class="quiet" hidden>Next</button><button id="good" hidden>Looks good, next one</button><select id="nets" aria-label="Pick a trace" hidden></select><button id="leave" class="quiet" hidden>Stop</button></div><div id="one" aria-live="polite"></div><p id="far-off"></p></section>
+<div id="tip" hidden></div>
+<dialog id="warn" aria-labelledby="warnhead"><h2 id="warnhead">Review the board before you order it</h2><p>Not all board configurations have been physically tested, and this version has not been built at all yet. Please look over the boards, the parts and the sizes yourself before you send anything out to be made.</p><p>A print of the 3D models shows you if everything fits.</p><div class="row"><button class="quiet" id="stop">Cancel</button><button id="sure">I understand, make the files</button></div></dialog>
+<div class="pics"><figure><figcaption>Button board, front</figcaption><div id="side0"></div></figure><figure><figcaption>Button board, back</figcaption><div id="side1"></div></figure><figure><figcaption>Main board, front (looks at the screen)</figcaption><div id="side2"></div></figure><figure><figcaption>Main board, back</figcaption><div id="side3"></div></figure></div>
+<h2>Parts for one Mac Deck</h2><p>A first list to plan with, so check it before you order. <b>View on Board</b> goes up to the 3D view, close to the first of those parts, and lights up all of them, even through the boards.</p>
+<div class="wide"><table><thead><tr><th scope="col">Picture</th><th scope="col">Part</th><th scope="col">Qty</th><th scope="col">Cost</th><th scope="col">Where</th><th scope="col">Find it</th></tr></thead><tbody id="bom"></tbody></table></div><p id="total"></p>
+<form id="live"><p><b>Latest prices.</b> Mouser gives its prices to this page when you have a key. The key is free: make a My Mouser account and ask for a <a href="https://www.mouser.com/api-search/" target="_blank" rel="noreferrer noopener">Search API key</a>. This page sends it to Mouser and nobody else.</p><div class="row"><input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="Your Mouser key" aria-label="Your Mouser key"><button id="ask">Get the latest prices</button><label><input type="checkbox" id="keep"> Remember the key in this browser</label></div><p id="got" role="status"></p></form>
+<section id="limits"><h2>Can a board maker make it?</h2><p>The boards are drawn for the standard service of JLCPCB and PCBWay, and the page stops if anything is below their limits. Once the files are made, your two boards are in this list too. All sizes are in mm.</p><div class="wide"><table><thead id="limhead"></thead><tbody id="limbody"></tbody></table></div><p id="limnote" style="margin-top:10px;font-size:.9rem"></p></section>
+<p style="margin-top:10px;font-size:.85rem">Pictures: drawn from the 3D models of the KiCad libraries (CC BY-SA 4.0). Where KiCad has no model, the page shows a similar part or draws its own.</p>
+</main>
+<script id="lib" type="text/plain">/*LIB*/</script>
+<script>/*VIEW*/</script>
+<script>
+const ART = /*ART*/;
+const lib = document.getElementById('lib').textContent, load = new Function(lib + '\nreturn need;')(), { preview } = load('./files'), O = load('./out'), COST = load('./cost'), INFO = load('./info'), TRACE = load('./trace'), LIM = load('./limits'), $ = (i) => document.getElementById(i);
+const WORDS = { none: 'None', '2-sides': '2: left and right', '4-sides': '4: 2 left, 2 right', '6-sides': '6: 3 left, 3 right', '2-bottom': '2 at the bottom', '4-bottom': '4 at the bottom', '6-bottom': '6 at the bottom' };
+const pills = (id, all, on, word) => { $(id).innerHTML = all.map((v) => `<label><input type="radio" name="${id}" value="${v}"${v === on ? ' checked' : ''}><span>${word(v)}</span></label>`).join(''); };
+const D = load('./design'), { MIN, MAX, mostRows } = D, SIZES = { normal: 'Normal, 12.7 mm', large: 'Large, 17 mm' }, span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+pills('keys', Object.keys(SIZES), 'normal', (v) => SIZES[v]); pills('cols', span(MIN.cols, MAX.cols), '5', (v) => v); pills('rows', span(MIN.rows, MAX.rows), '3', (v) => v); pills('dials', Object.keys(WORDS), '4-sides', (v) => WORDS[v]);
+const on = (name) => document.querySelector(`[name=${name}]:checked`).value, pick = () => ({ keys: on('keys'), grid: `${on('cols')}x${on('rows')}`, dials: on('dials') });
+// only the columns and rows that there is a screen for
+function only(name, most) {
+  if (+on(name) > most) document.querySelector(`[name=${name}][value="${most}"]`).checked = true;
+  for (const r of document.querySelectorAll(`[name=${name}]`)) { r.disabled = +r.value > most; r.parentElement.hidden = r.disabled; }
+}
+function fit() {
+  const k = on('keys'); only('cols', Math.max(...span(MIN.cols, MAX.cols).map(Number).filter((c) => mostRows(c, k)))); only('rows', mostRows(+on('cols'), k));
+  const ok = D.dialsFor(+on('cols'), +on('rows'), k); if (!ok.includes(on('dials'))) document.querySelector(`[name=dials][value="${on('dials').replace('6', '4')}"]`).checked = true;
+  for (const r of document.querySelectorAll('[name=dials]')) { r.disabled = !ok.includes(r.value); r.parentElement.hidden = r.disabled; }
+  $('count').textContent = `${on('cols')} × ${on('rows')} = ${on('cols') * on('rows')} keys`;
+}
+let worker = null, turn = 0, now = null, made = null, step = -1, nets = [], fine = new Set(), kinds = [], picked = -1;
+const pictures = (list) => list.forEach((t, i) => { $('side' + i).innerHTML = t; });
+const sides = (all, f) => all.boards.flatMap((b) => ['T', 'B'].map((l) => f(b, l)));
+const safe = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+// ---- pictures of parts: from KiCad, or drawn here from the size of the part
+function art(fp) {
+  if (ART[fp]) return `<div class="pic"><img src="${ART[fp].src}" alt=""></div>`;
+  const f = D.FP[fp]; if (!f) return '<div class="pic"></div>';
+  const [w, h, cx = 0, cy = 0] = f.body, [cw, ch] = f.court;
+  return `<div class="pic"><svg viewBox="${cx - cw / 2} ${cy - ch / 2} ${cw} ${ch}" style="width:80%;height:80%"><rect x="${cx - cw / 2}" y="${cy - ch / 2}" width="${cw}" height="${ch}" rx=".4" fill="#15171b"/>${f.pads.map(([, x, y, a, b]) => `<rect x="${x - a / 2}" y="${y - b / 2}" width="${a}" height="${b}" fill="#e2bd62"/>`).join('')}<rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx=".3" fill="${fp === 'PEC11R' ? '#b9c0ca' : '#34373e'}"/>${fp === 'PEC11R' ? '<circle r="3.4" fill="#8d95a2"/><circle r="2.9" fill="#d5dae1"/>' : ''}</svg></div>`;
+}
+const like = (fp) => ART[fp] && ART[fp].like ? '<span>Picture of a similar part</span>' : '';
+const number = (g) => g.small && g.part ? `<span>For example ${g.part}</span>` : '';
+const price = (c) => c ? `${c.guess ? '~' : ''}$${c.sum.toFixed(2)}${c.shop && c.shop !== 'DigiKey' ? `<span>${safe(c.shop)}${c.live ? ' today' : ''}</span>` : ''}${c.live && !c.stock ? '<span>None in stock</span>' : ''}` : '';
+const see = (kind, name) => view && kind !== '' ? `<button class="see quiet" aria-label="View ${safe(name)} on the board">View on Board</button>` : '';
+function bom(d) {
+  kinds = O.groups(d); const asia = /^(TS-1088|XTSD|FNR)/, shop = (g) => g.part ? `<a href="${asia.test(g.part) ? 'https://www.lcsc.com/search?q=' : 'https://www.digikey.com/en/products/result?keywords='}${encodeURIComponent(g.part)}" target="_blank" rel="noreferrer noopener">${asia.test(g.part) ? 'LCSC' : 'DigiKey'}</a>` : '';
+  // long lists as from SW1 to SW60
+  const refs = (r) => { const s = []; for (const q of r) { const [, a, n] = /^(\D+)(\d+)$/.exec(q), l = s[s.length - 1]; if (l && l.a === a && l.to === n - 1) l.to = +n; else s.push({ a, from: +n, to: +n }); } return s.map((l) => l.to - l.from > 1 ? `${l.a}${l.from} to ${l.a}${l.to}` : l.to > l.from ? `${l.a}${l.from}, ${l.a}${l.to}` : l.a + l.from).join(', '); };
+  $('bom').innerHTML = kinds.map((g, i) => `<tr data-kind="${i}"><td>${art(g.fp)}</td><td><div class="name"><div><b>${safe(g.value)}</b><span>${safe(g.about)}</span>${number(g)}${like(g.fp)}</div>${see(i, g.value)}</div></td><td>${g.qty}</td><td>${price(COST.part(g))}</td><td>${d.boards.map((b) => [b.title, g.refs.filter((q) => b.parts.some((p) => p.ref === q))]).filter(([, l]) => l.length).map(([n, l]) => `${n}: ${refs(l)}`).join('<br>')}</td><td>${shop(g)}</td></tr>`).join('')
+    + O.extras(d).map((g, i) => `<tr${i ? '' : ' id="lcd"'}${{ 0: ` data-kind="${view ? view.SCREEN : ''}"`, 1: ` data-kind="${view ? view.RIBBON : ''}"` }[i] || ''}><td></td><td><div class="name"><div><b>${safe(g.value)}</b><span>${safe(g.about)}</span></div>${i < 2 ? see(i, g.value) : ''}</div></td><td>${g.qty}</td><td>${price(COST.extra(g, d.screen)) || 'optional'}</td><td></td><td></td></tr>`).join('');
+  const costs = [...kinds.map(COST.part), ...O.extras(d).map((g) => COST.extra(g, d.screen))].filter(Boolean), sum = costs.reduce((s, c) => s + c.sum, 0), lcd = COST.extra(O.extras(d)[0], d.screen).sum;
+  $('total').innerHTML = `<b>About $${sum.toFixed(0)} in US dollars, $${lcd.toFixed(0)} of it for the screen.</b><small>This is a rough estimate. It leaves out shipping, taxes, the two empty boards and the battery. Parts can usually be found much cheaper elsewhere, for example at LCSC or AliExpress, or when you buy more at once. ${costs.some((c) => c.live) ? `The prices with the word today are from Mouser just now, the others are mostly DigiKey's from ${COST.date}.` : `The prices are mostly DigiKey's, as listed by a search engine on ${COST.date}.`} A ~ marks a typical price for that kind of part.</small>`;
+}
+$('bom').addEventListener('mouseover', (e) => { const r = e.target.closest('tr'); if (view) r && r.dataset.kind && +r.dataset.kind !== picked ? view.mark(+r.dataset.kind) : view.mark(picked, true); });
+$('bom').addEventListener('mouseleave', () => view && view.mark(picked, true));
+$('bom').addEventListener('click', (e) => { const r = e.target.closest('tr'); if (r && e.target.closest('.see')) pickLine(r); });
+/** The buttons follow what the 3D view shows. */
+function layers() { const on = view.layers(); for (const b of document.querySelectorAll('[data-layer]')) b.setAttribute('aria-pressed', on[+b.dataset.layer]); }
+const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+function chosen(kind, row) { picked = kind; for (const r of document.querySelectorAll('#bom tr.on')) r.classList.remove('on'); if (row) row.classList.add('on'); $('lights').hidden = !row; $('lights').textContent = row ? `Lit up: ${row.querySelector('b').textContent} \u00d7` : ''; if (view) view.mark(kind, true); }
+/** Goes up to the 3D view and lights up all parts of that line, seen from the side that most of them are on. */
+function pickLine(row) {
+  if (!view) return; const kind = +row.dataset.kind, g = kinds[kind];
+  chosen(kind, row); shut(); if (g) view.focus(kind); else { view.look(kind === view.RIBBON ? 'back' : 'front'); for (const n of kind === view.RIBBON ? [0, 2] : [1]) view.layer(n, true); } layers();
+  $('stage').scrollIntoView({ block: 'center', behavior: smooth() });
+}
+
+// ---- the board to turn around
+let open = false;
+let held = null, about = null;                          // where the box was put by hand, and the part it is about
+const place = (x, y) => { const t = $('tip'); t.style.left = '0'; const b = t.getBoundingClientRect(), wide = document.documentElement.clientWidth, px = open ? scrollX : 0, py = open ? scrollY : 0; t.style.left = px + Math.max(6, Math.min(x + 16, wide - b.width - 6)) + 'px'; t.style.top = py + (y + 18 + b.height > innerHeight ? Math.max(6, open ? innerHeight - b.height - 6 : y - b.height - 12) : y + 18) + 'px'; };
+function tip(p, x, y) {
+  if (open) return; const t = $('tip'); t.hidden = !p; if (!p) return;
+  const g = kinds.find((k) => k.value === p.value && k.fp === p.fp); t.innerHTML = `${art(g.fp)}<div><b>${safe(g.value)}</b><span>${safe(g.about)}</span>${number(g)}<span>${p.ref} · Qty ${g.qty}</span>${like(g.fp)}</div>`;
+  place(x, y);
+}
+const shut = () => { if (open) relight(); open = false; held = null; $('tip').classList.remove('open'); $('tip').hidden = true; };
+/** The pads of a part from above, in the colors of their wires. */
+function pinout(fp, pins) {
+  const f = D.FP[fp], of = new Map(pins.map((p) => [p.n, p])), list = f.pads.filter(([n]) => n), [bw, bh, cx = 0, cy = 0] = f.body, edge = INFO.turn(fp, 0).reach || [cx, cy, cx, cy], xs = list.flatMap(([, x, , w]) => [x - w / 2, x + w / 2]).concat(cx - bw / 2, cx + bw / 2, edge[0], edge[2]), ys = list.flatMap(([, , y, , h]) => [y - h / 2, y + h / 2]).concat(cy - bh / 2, cy + bh / 2, edge[1], edge[3]);
+  const near = list.reduce((m, a, i) => Math.min(m, ...list.slice(i + 1).map((b) => Math.hypot(a[1] - b[1], a[2] - b[2]))), 9), tall = Math.max(...ys) - Math.min(...ys), wide = Math.max(...xs) - Math.min(...xs), px = Math.min(390 / (wide + 3), 240 / (tall + 3)), size = Math.min(1.3, near * 0.72), all = size * px > 6.5, s = all ? size : 8 / px, m = s * 2;
+  const x0 = Math.min(...xs) - m, y0 = Math.min(...ys) - m, seen = new Set();
+  return `<svg class="pins" viewBox="${x0} ${y0} ${wide + 2 * m} ${tall + 2 * m}" role="img" aria-label="Where the pins are, from above"><rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx=".3" fill="#2a2e36" stroke="#59606c" stroke-width="${1 / px}"/>${list.map(([n, x, y, w, h]) => {
+    const p = of.get(n), side = Math.abs(x - cx) / (wide || 1) > Math.abs(y - cy) / (tall || 1) && w >= h, big = w > 1.4 * s * n.length && h > 1.3 * s, show = !seen.has(n) && (all || n === '1' || +n % 10 === 0); seen.add(n);
+    return `<g data-n="${n}"${p.net ? ` data-net="${safe(p.net)}"` : ''} class="${p.kind}"><title>${safe(`${n}${p.name ? ', ' + p.name : ''}${p.net ? ': ' + p.net : ''}`)}</title><rect class="pad" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx=".08"/>${show ? `<text x="${big ? x : side ? x + Math.sign(x - cx) * (w / 2 + s * 0.85) : x}" y="${big ? y : side ? y : y + (Math.sign(y - cy) || 1) * (h / 2 + s * 0.8)}" font-size="${s}"${big ? ' style="fill:#10131a"' : ''}>${n}</text>` : ''}</g>`; }).join('')}${INFO.turn(fp, 1 / px).draw}</svg><p class="turn">${safe(INFO.turn(fp, 0).say)}</p>`;
+}
+/** A click in the 3D view: the box stays open and says more. q: {p} a part, {screen} the screen, nothing beside everything. */
+function tell(q, x, y) {
+  const stay = held; shut(); if (!q) return; const t = $('tip'), p = q.p, link = (u, w) => `<a href="${safe(u)}" target="_blank" rel="noreferrer noopener">${w}</a>`; let h;
+  const acts = (more) => `<div class="acts"><button id="tolist">Show in the parts list</button>${more}</div>`, list = (f) => f.length ? `<dl>${f.map(([a, b]) => `<dt>${safe(a)}</dt><dd>${safe(b)}</dd>`).join('')}</dl>` : '';
+  if (p) {
+    const g = kinds.find((k) => k.value === p.value && k.fp === p.fp), i = INFO.about(p, now), c = COST.part(g), few = /^[RCL]/.test(p.ref) && i.pins.length === 2, maker = i.maker ? [['Maker', i.maker]] : [], cost = c ? [['Price', `${c.guess ? 'About ' : ''}$${c.each.toFixed(2)} each, ${g.qty} in this deck`]] : [];
+    h = `<div class="top">${art(g.fp)}<div><b>${safe(g.value)}</b><span>${safe(g.about)}</span>${number(g)}<span>${p.ref}${p.label ? `, marked ${safe(p.label)}` : ''}</span>${like(g.fp)}</div></div>${acts(i.sheet ? link(i.sheet, /lcsc|hirose|te\.com|littelfuse/.test(i.sheet) ? 'Product page' : 'Data sheet') : '')}${list([...maker, ...i.facts, ...cost])}${i.tip ? `<p class="hint">${safe(i.tip)}</p>` : ''}`
+      + `<h3>Pins <span>${few ? '' : 'from above'}</span></h3><p id="lit">Click a pin to see where its wire goes.</p>${few ? '<p class="turn">It fits either way round.</p>' : pinout(p.fp, i.pins)}<table><thead><tr><th>Pin</th>${few ? '' : '<th>Name</th>'}<th>On this board</th><th>Goes to</th></tr></thead><tbody>${i.pins.map((k) => `<tr data-n="${k.n}"${k.net ? ` data-net="${safe(k.net)}" tabindex="0" aria-label="Pin ${k.n}, show the wire ${safe(k.net)}"` : ''} class="${k.kind}"><td>${k.n}</td>${few ? '' : `<td>${safe(k.name)}</td>`}<td>${safe(k.net || 'Not used')}${k.use ? `<span>${safe(k.use)}</span>` : ''}</td><td>${k.net === 'GND' || k.net === '3V3' ? (k.net === 'GND' ? 'Ground' : 'The 3.3 V supply') : k.to.slice(0, 5).join(', ') + (k.to.length > 5 ? ` and ${k.to.length - 5} more` : '')}</td></tr>`).join('')}</tbody></table>`;
+  } else {
+    const s = now.screen, g = O.extras(now)[0], c = COST.extra(g, s);
+    h = `<div class="top"><div><b>${safe(g.value)}</b><span>${safe(g.about)}</span></div></div>${acts(link('https://www.google.com/search?q=' + encodeURIComponent(s.name.split(' (')[0] + ' datasheet'), 'Look for its data sheet'))}${list([['Picture', `${s.px[0]} × ${s.px[1]} pixels, ${s.active[2]} × ${s.active[3]} mm`], ['Thickness', `${s.t} mm`], ['Cable', `${s.plug} wires, 0.5 mm apart, to J2 on the main board`], ['Price', `About $${c.sum.toFixed(2)}`]])}<p class="hint">Click its socket J2 on the back of the main board to see what each wire does. Compare the pins with the data sheet of the screen you buy: screens of the same size can differ.</p>`;
+  }
+  t.innerHTML = `<button class="shut" aria-label="Close">×</button>${h}`; open = true; t.classList.add('open'); t.hidden = false; t.scrollTop = 0; place(x, y); if (stay) { held = stay; t.style.left = stay[0] + 'px'; t.style.top = stay[1] + 'px'; } about = p || null;
+  t.querySelector('.shut').onclick = shut; t.querySelector('#tolist').onclick = () => find(p || null);
+}
+$('tip').addEventListener('mouseover', (e) => { if (!open) return; const r = e.target.closest('[data-n]'), n = r && r.dataset.n; for (const k of $('tip').querySelectorAll('[data-n]')) k.classList.toggle('on', k.dataset.n === n); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+// the box can be moved by its upper part
+$('tip').addEventListener('pointerdown', (e) => {
+  if (!open || e.button || !e.target.closest('.top') || e.target.closest('button, a')) return; const t = $('tip'), x = e.pageX - t.offsetLeft, y = e.pageY - t.offsetTop; e.preventDefault(); t.setPointerCapture(e.pointerId);
+  const move = (k) => { held = [Math.max(6 + scrollX, Math.min(scrollX + document.documentElement.clientWidth - t.offsetWidth - 6, k.pageX - x)), Math.max(6, Math.min(document.documentElement.scrollHeight - 80, k.pageY - y))]; t.style.left = held[0] + 'px'; t.style.top = held[1] + 'px'; };
+  const end = () => { t.removeEventListener('pointermove', move); t.removeEventListener('pointerup', end); t.removeEventListener('pointercancel', end); }; t.addEventListener('pointermove', move); t.addEventListener('pointerup', end); t.addEventListener('pointercancel', end);
+});
+
+// ---- the way of a wire, in red
+/** Draws a net into the four pictures and the 3D view. only: the number of one board, or both. */
+function light(net, only) {
+  for (const g of document.querySelectorAll('g.ways')) g.remove(); if (!net) { if (view) view.trace(null); return null; }
+  const ways = TRACE.path(now, made && made.wires, net).map((t, n) => only === undefined || only === n ? t : null); if (view) view.trace(ways);
+  ways.forEach((t, n) => { if (t) ['T', 'B'].forEach((l, i) => {
+    const s = $('side' + (2 * n + i)).querySelector('svg'); if (!s) return; const { X, Y } = O.spot(now.boards[n], l), g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'ways');
+    g.innerHTML = t.lines.filter((q) => q.layer === l).map((q) => `<path class="way${t.real ? '' : ' guess'}" stroke-width="${t.real ? Math.max(0.34, q.w) : 0.4}" d="M${X(q.x1)} ${Y(q.y1)}L${X(q.x2)} ${Y(q.y2)}"/>`).join('') + t.vias.map((v) => `<circle class="way full" cx="${X(v.x)}" cy="${Y(v.y)}" r=".4"/>`).join('')
+      + t.pads.filter((q) => q.layer.includes(l)).map((q) => `<rect class="way full" x="${X(q.x) - q.w / 2}" y="${Y(q.y) - q.h / 2}" width="${q.w}" height="${q.h}"/>`).join(''); s.append(g);
+  }); });
+  return ways;
+}
+/** Back to the trace of the review, or to none. */
+const relight = () => step >= 0 ? light(nets[step].net, nets[step].board) : light(null);
+/** A pin in the box: shows its wire, a second click hides it again. */
+function pin(net, n) {
+  const t = $('tip'), was = t.querySelector('tr.hot'), off = was && was.dataset.n === n; for (const k of t.querySelectorAll('.hot')) k.classList.remove('hot');
+  if (off) { relight(); $('lit').textContent = 'Click a pin to see where its wire goes.'; return; }
+  for (const k of t.querySelectorAll('[data-net]')) if (k.dataset.n === n) k.classList.add('hot');
+  const board = now.boards.findIndex((b) => b.parts.includes(about)), ways = light(net); if (view) { if (!view.layers()[board ? 2 : 0]) { view.layer(board ? 2 : 0, true); layers(); } }
+  const t2 = ways.filter(Boolean), real = t2[0].real, inside = ways[board].plane;
+  $('lit').textContent = `In red: ${net}${t2.length > 1 ? ', on both boards, joined by the ribbon' : ''}. ${inside ? `It uses a whole copper layer inside the main board, so only its pads${real ? ' and the short wires to that layer' : ''} are lit.` : real ? 'These are the real traces.' : 'The broken lines only show what belongs together. The real traces are there once you make the files.'}`;
+}
+$('tip').addEventListener('click', (e) => { const k = open && e.target.closest('[data-net]'); if (k) pin(k.dataset.net, k.dataset.n); });
+$('tip').addEventListener('keydown', (e) => { const k = open && (e.key === 'Enter' || e.key === ' ') && e.target.closest('tr[data-net]'); if (k) { e.preventDefault(); pin(k.dataset.net, k.dataset.n); } });
+
+// ---- all traces, one by one
+const key = (t) => t.board + t.net;
+function ready() {
+  nets = made ? TRACE.list(now) : []; step = -1; fine = new Set(); $('review').hidden = !made; $('one').innerHTML = ''; if (view) view.solo();
+  for (const i of ['back', 'next', 'good', 'nets', 'leave']) $(i).hidden = true; $('first').hidden = false; tally();
+}
+function tally() { $('far-off').textContent = nets.length ? `${fine.size} of ${nets.length} traces looked at.${fine.size === nets.length ? ' That is all of them.' : ''}` : ''; }
+function names() { $('nets').innerHTML = now.boards.map((b, n) => `<optgroup label="${b.title}">${nets.map((t, i) => t.board === n ? `<option value="${i}">${fine.has(key(t)) ? '✓ ' : ''}${safe(t.net)}${t.use ? `, ${safe(t.use)}` : ''}</option>` : '').join('')}</optgroup>`).join(''); }
+function go(i) {
+  step = (i + nets.length) % nets.length; shut(); const t = nets[step], d = now.boards[t.board], way = light(t.net, t.board)[t.board], gap = made.gaps[d.name][t.net], wide = [...new Set(way.lines.map((q) => q.w))].sort();
+  if (view) { view.solo(t.board ? 2 : 0); view.frame(way, t.board); layers(); }
+  $('first').hidden = true; for (const k of ['back', 'next', 'good', 'nets', 'leave']) $(k).hidden = false; names(); $('nets').value = step;
+  const near = gap && (/^(wire|via) /.test(gap[1]) ? gap[1].replace('wire', 'the wire').replace('via', 'a via of') : `the pad ${gap[1]}`), where = [way.lines.some((q) => q.layer === 'T') && 'front', way.lines.some((q) => q.layer === 'B') && 'back'].filter(Boolean).join(' and ');
+  $('one').innerHTML = `<p id="which"><b>${step + 1} of ${nets.length}: ${safe(t.net)}</b>${t.use ? `, ${safe(t.use)}` : ''}. ${d.title}.${fine.has(key(t)) ? ' You marked it as good.' : ''}</p><dl>${[['Connects', [...new Set(way.pads.map((q) => `${q.ref} pin ${q.name}`))].join(', ')], ['Wires', way.lines.length ? `${way.length.toFixed(0)} mm, ${wide.join(' and ')} mm wide, on the ${where}` : 'None on the outside'], ['Vias', way.vias.length], ...(near ? [['Nearest other copper', `${gap[0].toFixed(2)} mm away, ${near}`]] : [])].map(([a, b]) => `<dt>${a}</dt><dd>${safe(b)}</dd>`).join('')}</dl>${way.plane ? '<p style="margin:8px 0 0">This one has a whole copper layer inside the board. Each red via goes down to it.</p>' : t.net === 'GND' ? '<p style="margin:8px 0 0">The copper that fills the free places on both sides belongs to it too.</p>' : ''}`;
+}
+$('first').onclick = () => { go(0); $('stage').scrollIntoView({ block: 'start', behavior: smooth() }); };
+$('back').onclick = () => go(step - 1); $('next').onclick = () => go(step + 1); $('nets').onchange = () => go(+$('nets').value);
+$('good').onclick = () => { fine.add(key(nets[step])); tally(); for (let i = 1; i <= nets.length; i++) if (!fine.has(key(nets[(step + i) % nets.length]))) { go(step + i); return; } go(step); };
+$('leave').onclick = () => { const keep = fine; ready(); fine = keep; tally(); light(null); if (view) { view.look('front'); layers(); } };
+$('review').addEventListener('keydown', (e) => { if (step < 0 || e.target.tagName === 'SELECT') return; if (e.key === 'ArrowLeft') go(step - 1); else if (e.key === 'ArrowRight') go(step + 1); else return; e.preventDefault(); });
+
+// ---- what board makers can do
+function limits() {
+  const both = (m, most) => m === null ? 'Not listed' : (most ? 'at most ' : 'at least ') + (Array.isArray(m) ? `${m[0]} (4 layers: ${m[1]})` : m), mine = (b, id) => { const r = made && made.fits[b.name].find((k) => k.id === id); return r ? `${r.ours} ✓` : made ? 'None here' : '–'; };
+  $('limhead').innerHTML = `<tr><th scope="col">What</th>${now.boards.map((b) => `<th scope="col">${b.title}</th>`).join('')}${LIM.MAKERS.map(([n, u]) => `<th scope="col"><a href="${u}" target="_blank" rel="noreferrer noopener">${n}</a></th>`).join('')}</tr>`;
+  $('limbody').innerHTML = Object.entries(LIM.LIMITS).map(([id, [what, ...m]]) => `<tr><td>${what}</td>${now.boards.map((b) => `<td>${mine(b, id)}</td>`).join('')}${m.map((k) => `<td>${both(k, id === 'size' || id === 'across')}</td>`).join('')}</tr>`).join('');
+  $('limnote').innerHTML = `<b>Order it as:</b> FR-4, 1.6 mm thick, 1 oz copper, black. The button board has 2 layers, the main board has 4. Upload the files of the folder <code>gerber</code> as one zip file for each board. <b>How exact it gets:</b> both makers cut the outside and the cutouts to within 0.2 mm and make the board up to 10 % thicker or thinner, so leave 0.3 mm of room in a case and around the keys. The limits are from the pages of both makers, read on ${LIM.READ}. They can change, and the maker checks your files again after you upload them.`;
+}
+/** Shows the line of a part in the list, or the one of the screen. */
+function find(p) {
+  const i = p ? kinds.findIndex((k) => k.value === p.value && k.fp === p.fp) : -1, row = p ? document.querySelector(`#bom tr[data-kind="${i}"]`) : $('lcd'); if (!row) return;
+  chosen(+row.dataset.kind, row); shut(); row.scrollIntoView({ block: 'center', behavior: smooth() });
+}
+let view = null; try { view = view3d($('view'), { onBoard: D.onBoard, FP: D.FP, outline: O.outline, holes: O.holes, groups: O.groups, apart: O.apart }, tip, tell); } catch (e) { console.error(e); }
+if (!view) $('stage').hidden = true; else {
+  for (const b of document.querySelectorAll('[data-look]')) b.onclick = () => { view.look(b.dataset.look); layers(); };
+  for (const b of document.querySelectorAll('[data-layer]')) b.onclick = () => { view.layer(+b.dataset.layer, b.getAttribute('aria-pressed') !== 'true'); shut(); layers(); };
+  $('lights').onclick = () => chosen(-1, null);
+  $('far').oninput = () => view.spread($('far').value / 100);
+}
+function show() {
+  fit();
+  if (worker) { worker.terminate(); worker = null; $('go').disabled = false; }
+  try {
+    const d = now = preview(pick()); made = null; ready(); limits(); const n = d.parts.filter((p) => !p.skip && p.fp !== 'HOLE').length, s = d.screen, mm = ({ board: b }) => `${(b.x1 - b.x0).toFixed(0)} × ${(b.y1 - b.y0).toFixed(0)} mm`;
+    pictures(sides(d, (b, l) => O.picture(b, null, l, false))); bom(d); chosen(-1, null); shut(); if (view) { view.show(d); layers(); view.textures(sides(d, (b, l) => O.picture(b, null, l, false, false))); }
+    $('say').textContent = `Screen: ${s.size} inch, ${s.px[0]} × ${s.px[1]}. Button board: ${mm(d.button)}. Main board: ${mm(d.main)}. ${n} parts on both.${d.panels.length ? ` Cutouts for information: ${d.panels.map((k) => `${k.w.toFixed(0)} × ${k.h.toFixed(0)} mm`).join(', ')}.` : ''}${s.plug === 50 ? ' This screen needs extra voltages, so the main board has one more chip for them.' : ''}${s.size === '10.1' ? ' It also needs a USB-C port that gives 1.5 A.' : ''}`;
+  } catch (e) { $('say').textContent = e.message; }
+}
+document.addEventListener('change', (e) => { if (e.target.type === 'radio') show(); }); show();
+
+// ---- prices of today
+try { const k = localStorage.getItem('mouser key'); if (k) { $('key').value = k; $('keep').checked = true; } } catch { /* no storage here */ }
+$('live').onsubmit = async (e) => {
+  e.preventDefault(); const key = $('key').value.trim(); if (!key) { $('got').textContent = 'Put your Mouser key in first.'; return; }
+  try { if ($('keep').checked) localStorage.setItem('mouser key', key); else localStorage.removeItem('mouser key'); } catch { /* no storage here */ }
+  $('ask').disabled = true; $('got').textContent = 'Asking Mouser.';
+  try {
+    const want = [...new Set([...kinds.map((g) => g.part).filter(Boolean), COST.number(O.extras(now)[0])])], { found, other } = await load('./live').ask(key, want);
+    COST.set(found); const k = picked; bom(now); if (k >= 0) chosen(k, document.querySelector(`#bom tr[data-kind="${k}"]`));
+    const none = want.filter((n) => found.has(n) && !found.get(n).stock).length;
+    $('got').textContent = found.size ? `Mouser has prices for ${found.size} of ${want.length} parts. The others keep the price from the list.${none ? ` ${none} of them ${none === 1 ? 'is' : 'are'} not in stock there.` : ''}` : other ? 'Mouser sent prices in another currency. This page needs US dollars, so it keeps its list.' : 'Mouser has no prices for these parts, so the page keeps its list.';
+  } catch (x) { $('got').textContent = x instanceof TypeError ? 'Mouser could not be reached. Are you online?' : x.message; }
+  $('ask').disabled = false;
+};
+
+// a zip file without compression
+const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+function zip(all) {
+  const enc = new TextEncoder(), parts = [], list = []; let at = 0;
+  for (const [name, text] of Object.entries(all)) {
+    const n = enc.encode(name), b = enc.encode(text); let c = -1; for (const x of b) c = table[(c ^ x) & 255] ^ (c >>> 8); c = (c ^ -1) >>> 0;
+    const head = new DataView(new ArrayBuffer(26)); [[0, 20], [2, 0x800], [4, 0], [6, 0], [8, 0x21]].forEach(([o, v]) => head.setUint16(o, v, true)); head.setUint32(10, c, true); head.setUint32(14, b.length, true); head.setUint32(18, b.length, true); head.setUint16(22, n.length, true);
+    parts.push(new Uint8Array([0x50, 0x4b, 3, 4]), new Uint8Array(head.buffer), n, b);
+    const tail = new DataView(new ArrayBuffer(14)); tail.setUint32(10, at, true);
+    list.push(new Uint8Array([0x50, 0x4b, 1, 2, 20, 0]), new Uint8Array(head.buffer), new Uint8Array(tail.buffer), n); at += 30 + n.length + b.length;
+  }
+  const size = list.reduce((s, p) => s + p.length, 0), end = new DataView(new ArrayBuffer(22)), count = Object.keys(all).length;
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, count, true); end.setUint16(10, count, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
+  return new Blob([...parts, ...list, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+const save = (files, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(window.made = zip(files)); a.download = name; a.click(); };
+$('print').onclick = () => { const p = pick(); save(load('./files').prints(p), `mac-deck-v4-${p.grid}${p.keys === 'large' ? '-large' : ''}-${p.dials}-fit-check.zip`); $('say').textContent = 'The zip file has models of both boards, the screen, a dial and the spacers. Print them to see if everything fits before you order the boards.'; };
+$('go').onclick = () => $('warn').showModal();
+$('stop').onclick = () => $('warn').close();
+$('warn').onclick = (e) => { if (e.target === $('warn')) { const b = $('warn').getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) $('warn').close(); } };
+$('sure').onclick = () => {
+  $('warn').close();
+  const p = pick(), my = ++turn; $('go').disabled = true; $('say').textContent = 'Drawing the copper wires. Most sizes take a minute or two, a few large ones up to ten.';
+  worker = new Worker(URL.createObjectURL(new Blob([lib + `\nonmessage = (e) => { try { const r = need('./files').files(e.data, (t) => postMessage({ t })); postMessage({ out: r.out, wires: Object.fromEntries(Object.entries(r.wires).map(([k, w]) => [k, { tracks: w.tracks, vias: w.vias }])), fits: r.fits, gaps: r.gaps, pics: [true, false].map((parts) => r.all.boards.flatMap((b) => ['T', 'B'].map((l) => need('./out').picture(b, r.wires[b.name], l, true, parts)))) }); } catch (x) { postMessage({ bad: x.message }); } };`])));
+  worker.onmessage = ({ data }) => {
+    if (my !== turn) return;
+    if (data.t) { $('say').textContent = `Drawing the copper wires, ${data.t}. Most sizes take a minute or two, a few large ones up to ten.`; return; }
+    worker.terminate(); worker = null; $('go').disabled = false;
+    if (data.bad) { $('say').textContent = data.bad; return; }
+    pictures(data.pics[0]); if (view) view.textures(data.pics[1]); shut(); made = data; ready(); limits(); light(null);
+    save(data.out, `mac-deck-v4-${p.grid}${p.keys === 'large' ? '-large' : ''}-${p.dials}.zip`);
+    $('say').textContent = 'Done. Every wire is in place, the check found no faults, and both boards are within the limits of JLCPCB and PCBWay. Below the 3D view you can go through the traces one by one. The zip file has a folder for each board, with the board files, the parts list, the KiCad project, the files for Altium, and 3D models to print for a fit check.';
+  };
+  worker.postMessage(p);
+};
+</script></body></html>

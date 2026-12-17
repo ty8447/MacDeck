@@ -4,13 +4,13 @@ License: CERN-OHL-S-2.0 ([text](LICENSE), [summary](../NOTICE.md)). Parts list a
 
 There are three variants, and all of them work with the same app.
 
-| | V3, the original | V4 | Touch edition |
+| | V3, the original | V4 (untested draft) | Touch edition |
 |---|---|---|---|
-| Keys | 15 real keys | 15 real keys | on the touch screen |
-| Dials | 2 | 2, with push buttons | up to 4 plug-in modules, optional |
-| Boards to order | 2 | 1 | none |
+| Keys | 15 real keys | 3 x 2 up to 10 x 6 real keys | on the touch screen |
+| Dials | 2 | up to 6, with push buttons | up to 4 plug-in modules, optional |
+| Boards to order | 2 | 2 | none |
 | Battery | no | yes, optional | yes, optional |
-| Status | Built and in use | Being designed | Planned, not built or tested |
+| Status | Built and in use | Boards drawn, nobody has built one. No firmware yet | Planned, not built or tested |
 
 ## V3, the original
 
@@ -32,8 +32,13 @@ boards are left out because they contain models from part makers that may not be
 
 ## V4
 
-The finished version with real keys: slimmer, one board, sturdier parts, dials that push, no SD card reader, and room for a
-battery. The files will be in `v4` when the design is ready.
+**An untested draft: nobody has built one yet, and the firmware does not support it yet.**
+
+Real keys over a screen, with four switches around each key, up to six push dials, storage for pictures, and room for a battery.
+You pick the keys and dials on a page, and it draws both boards, with the parts list, the KiCad project and the files for a board
+maker: [how to use it](v4/README.md).
+
+![V4, pulled apart](v4/board-maker.png)
 
 ## Touch edition
 
