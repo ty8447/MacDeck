@@ -31,11 +31,11 @@ Windows, macOS and Linux decides what they do. One app and one firmware run ever
 
 ## Make the boards in your size
 
-**[Open the board maker](https://github.com/ty8447/MacDeck/raw/main/hardware/v4/board-maker.html)** (save the file, then open it in a browser). Pick
+**[Open the board maker](https://ty8447.github.io/MacDeck/hardware/v4/board-maker.html)** in your browser. Pick
 the number of keys and dials and the extras you want, and it draws both boards, checks them, and gives you the files to order them
-from JLCPCB or PCBWay, a parts list with prices, and a 3D view. It runs on your computer and needs no internet. [More about it](hardware/v4/README.md).
+from JLCPCB or PCBWay, a parts list with prices, and a 3D view. Everything runs in your browser, nothing is uploaded, and the page also works saved to your computer without internet. [More about it](hardware/v4/README.md).
 
-[![The board maker](hardware/v4/board-maker.png)](hardware/v4/README.md)
+[![The board maker](hardware/v4/board-maker.png)](https://ty8447.github.io/MacDeck/hardware/v4/board-maker.html)
 
 ## Hardware variants
 
@@ -67,7 +67,7 @@ The installers are not signed, so Windows and macOS ask for confirmation the fir
 | | |
 |---|---|
 | I want to build one | [docs/BUILD.md](docs/BUILD.md) |
-| I want boards in my own size | [The board maker](hardware/v4/README.md) |
+| I want boards in my own size | [The board maker](https://ty8447.github.io/MacDeck/hardware/v4/board-maker.html) |
 | I have one and want the app | [docs/INSTALL.md](docs/INSTALL.md) |
 | I want to use it with music programs, lighting consoles or Adobe programs | [docs/MUSIC_AND_LIGHT.md](docs/MUSIC_AND_LIGHT.md) |
 | I want another number of keys or dials | [docs/CUSTOM.md](docs/CUSTOM.md) |
