@@ -29,6 +29,14 @@ Windows, macOS and Linux decides what they do. One app and one firmware run ever
 - **Plugins:** install open Stream Deck plugins with one click. Protected ones from the Elgato Marketplace do not work ([why](app/PLUGINS.md)).
 - Made to stay out of the way: it sits in the tray, and the deck works as a normal USB keyboard even without the app.
 
+## Make the boards in your size
+
+**[Open the board maker](https://github.com/ty8447/MacDeck/raw/main/hardware/v4/board-maker.html)** (save the file, then open it in a browser). Pick
+the number of keys and dials and the extras you want, and it draws both boards, checks them, and gives you the files to order them
+from JLCPCB or PCBWay, a parts list with prices, and a 3D view. It runs on your computer and needs no internet. [More about it](hardware/v4/README.md).
+
+[![The board maker](hardware/v4/board-maker.png)](hardware/v4/README.md)
+
 ## Hardware variants
 
 The firmware describes the deck to the app, so the app needs no change for a new variant. Yours is one settings file away.
@@ -59,6 +67,7 @@ The installers are not signed, so Windows and macOS ask for confirmation the fir
 | | |
 |---|---|
 | I want to build one | [docs/BUILD.md](docs/BUILD.md) |
+| I want boards in my own size | [The board maker](hardware/v4/README.md) |
 | I have one and want the app | [docs/INSTALL.md](docs/INSTALL.md) |
 | I want to use it with music programs, lighting consoles or Adobe programs | [docs/MUSIC_AND_LIGHT.md](docs/MUSIC_AND_LIGHT.md) |
 | I want another number of keys or dials | [docs/CUSTOM.md](docs/CUSTOM.md) |
