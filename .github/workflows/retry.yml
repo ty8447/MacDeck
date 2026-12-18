@@ -20,6 +20,6 @@ jobs:
           jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs")
           count() { jq "[.jobs[] | select($1)] | length" <<< "$jobs"; }
           if [ "$(count '.conclusion == "failure"')" != 0 ]; then echo "A job really failed."; exit 0; fi
-          if [ "$(count '.conclusion == "canceled" and (.steps | length) == 0')" = 0 ]; then echo "No job was left waiting."; exit 0; fi
+          if [ "$(count '.conclusion == "cancelled" and (.steps | length) == 0')" = 0 ]; then echo "No job was left waiting."; exit 0; fi
           sleep 300
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/rerun-failed-jobs"
