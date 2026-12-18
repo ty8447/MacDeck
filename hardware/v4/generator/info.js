@@ -16,6 +16,7 @@ const SHEET = {
   'LTST-C191KGKT': ['Lite-On', 'https://optoelectronics.liteon.com/upload/download/DS22-2000-109/LTST-C191KGKT.pdf', { Color: 'Green', Size: '0603' }, 'The green line or the mark on its back is the cathode, pin 1.'],
   'SM04B-SRSS-TB': ['JST', 'https://www.jst-mfg.com/product/pdf/eng/eSH.pdf', { Contacts: '4, 1 mm apart', Order: 'GND, 3.3 V, SDA, SCL, as Qwiic and STEMMA QT' }],
   'MAX17048G+T10': ['Analog Devices', 'https://www.analog.com/media/en/technical-documentation/data-sheets/MAX17048-MAX17049.pdf', { Measures: 'Voltage and charge of one LiPo cell', Supply: '2.5 to 4.5 V', Accuracy: '7.5 mV', 'Own use': '23 µA, asleep 3 µA' }, 'The pad in the middle is under the part. Easiest with hot air.'],
+  'DMG2305UX-7': ['Diodes Incorporated', 'https://www.diodes.com/assets/Datasheets/DMG2305UX.pdf', { Kind: 'P-channel MOSFET', Voltage: '20 V', Current: '4.2 A', 'Resistance on': '52 mΩ at 4.5 V' }],
   'MAX16054AZT+T': ['Analog Devices', 'https://www.analog.com/media/en/technical-documentation/data-sheets/MAX16054.pdf', { Supply: '2.7 to 5.5 V', 'Own use': '7 µA', Sparks: 'Protected to 15 kV' }],
   'AP3032KTR-G1': ['Diodes Incorporated', 'https://www.diodes.com/assets/Datasheets/AP3032.pdf', { Input: '2.7 to 9 V', Frequency: '1 MHz', 'Holds its feedback at': '200 mV' }],
   TPS65150PWPR: ['Texas Instruments', 'https://www.ti.com/lit/ds/symlink/tps65150.pdf', { Input: '1.8 to 6 V', 'Main output': 'Up to 15 V' }, 'The large pad under it carries heat away and has to be soldered.'],
@@ -40,7 +41,7 @@ function turn(fp, px) {
     case 'LED0603': return { draw: `<rect x="${x0}" y="${y0}" width=".35" height="${h}" fill="#3fb950"/>`, say: 'The cathode, pin 1, is at the green line on its back.' };
     case 'ESP32-S3-WROOM': { const a = y0 + 0.9, b = y0 + 4.2; return { draw: `<path d="M${x0 + 1.5} ${b}V${a}${[0, 1, 2, 3].map((i) => `h1.9V${b - 1}h1.9V${a}`).join('')}" ${line}/>` + text(cx, y0 + 5.1, 1.2, 'ANTENNA') + dot(x0 + 2, y0 + 7.4, 0.35), say: `Pin 1 is at the end with the antenna, where the metal lid has a small dot. ${WHITE}` }; }
     case 'SOD-123': return { draw: `<rect x="${x0 + 0.2}" y="${y0}" width=".4" height="${h}" fill="#f2f4f7"/>`, say: `The stripe is at pin 1. ${WHITE}` };
-    case 'SOT-23': return { draw: '', say: 'Its three legs fit only one way.' };
+    case 'SOT-23': case 'SOT-23-P': return { draw: '', say: 'Its three legs fit only one way.' };
     case 'TC33X': return { draw: ring(cx, cy, 1.1) + `<path d="M${cx - 0.8} ${cy}h1.6" ${line}/>`, say: 'Its three legs fit only one way.' };
     case 'FH12-8S-0.5SH': return { draw: bar('BROWN BAR', 1.6), say: `The ribbon goes in at the side with the brown bar. ${WHITE}` };
     case 'TE-2492111-40': case 'TE-2492111-50': return { draw: bar('BROWN BAR', 1.5), say: `The cable goes in at the side with the brown bar. ${WHITE}` };

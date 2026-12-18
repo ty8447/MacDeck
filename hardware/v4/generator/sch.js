@@ -29,6 +29,7 @@ const CHIP = {
   'FH12-8S-0.5SH': [{ 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', MP: 'MOUNT' }, n(1, 8), ['MP']],
   'HTSSOP-24': [{ 1: 'FB', 2: 'DLY1', 3: 'DLY2', 4: 'VIN', 5: 'SW', 6: 'SW', 7: 'PGND', 8: 'PGND', 9: 'SUP', 10: 'VCOM', 11: 'IN', 12: 'FBP', 13: 'CTRL', 14: 'ADJ', 15: 'VGH', 16: 'CPI', 17: 'DRVP', 18: 'DRVN', 19: 'GND', 20: 'REF', 21: 'FBN', 22: 'COMP', 23: 'GD', 24: 'FDLY', 25: 'PAD' }, ['4', '13', '24', '22', '2', '3', '14', '20', '21', '18', '19', '7', '8', '25'], ['5', '6', '9', '1', '17', '16', '12', '15', '11', '10', '23']],
   'SOT-23': [{ 1: 'A1', 2: 'K2', 3: 'K1/A2' }, ['1'], ['3', '2']],
+  'SOT-23-P': [{ 1: 'G', 2: 'S', 3: 'D' }, ['3', '1'], ['2']],
   TC33X: [{ 1: 'END', 2: 'WIPER', 3: 'END' }, ['1', '3'], ['2']],
   'PIN-2': [{ 1: '+', 2: '-' }, [], ['1', '2']],
   MAX16054: [{ 1: 'IN', 2: 'GND', 3: 'CLEAR', 4: '/OUT', 5: 'OUT', 6: 'VCC' }, ['6', '1', '3', '2'], ['4', '5']],
@@ -96,7 +97,7 @@ function schematic(d) {
   block('SCREEN', 4800, refs('J2 J4 C6 C7 R14'));
   block('RIBBON TO THE OTHER BOARD', 4800, refs('J5 J6 C26'));
   block('USB AND CHARGER', 9800, refs('J1 D1 U5 U14 C27 R15 R16 C8 C9 C10 R17 R18 R19'));
-  block('BATTERY (OPTIONAL)', 5600, refs('J3 S1 U12 C25 U6 C11'));
+  block('BATTERY (OPTIONAL)', 5600, refs('J3 Q1 R35 S1 U12 C25 U6 C11'));
   block('3.3 V FOR ALL PARTS', 5600, refs('U7 L1 C12 C13 C14 C15 C16 C17 R20 R21'));
   block('BACKLIGHT', 4800, refs('U8 L2 D2 C18 C19 R22 R23'));
   if (part('U13')) block('VOLTAGES OF THE SCREEN', 9800, refs('U13 D4 D5 D6 RV1 L3 D3 C30 C31 C32 R24 R25 C33 C35 C36 R26 C34 C37 C38 C39 C40 C41 R27 R28 C42 C43 C44 C45 C46 R29 R30 R31 R32 C47 C48'));

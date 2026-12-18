@@ -102,7 +102,7 @@ The deck works with only the controller, its power supply, USB, the screen and i
 
 | Block | Board | What it adds | Without it |
 | --- | --- | --- | --- |
-| Battery | main | Runs without a cable: socket, gauge (MAX17048) and the power button. The charger stays, because USB power goes through it | Runs from the cable |
+| Battery | main | Runs without a cable: socket, gauge (MAX17048), the power button, and a transistor that keeps a battery wired the wrong way round from doing harm. The charger stays, because USB power goes through it | Runs from the cable |
 | Clock | main | Keeps the time while the deck is off (RV-3028-C7) | The time comes from the app or the internet after each start |
 | Picture storage | main | 512 MB for pictures and animations | Pictures go into the controller's own flash: about 24 MB |
 | Light and hand sensor | button, front | Brightness follows the room, the screen wakes when a hand comes near and dims when nobody is there (APDS-9960). The case needs a small opening in front of it | Brightness stays as set |

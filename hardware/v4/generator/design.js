@@ -17,6 +17,8 @@ const FP = {
   'TS-1088': { pads: two(2.225, 1.05, 2), body: [3.9, 3], court: [6, 3.5], h: 2 },
   'SOT-23-6': { pads: row(6, (i) => i < 3 ? [`${i + 1}`, -0.95 + i * 0.95, 1.35, 0.6, 1.56] : [`${i + 1}`, 0.95 - (i - 3) * 0.95, -1.35, 0.6, 1.56]), body: [2.9, 1.6], court: [3.4, 4.8], h: 1.45 },
   'SOT-23': { pads: [['1', -0.9375, -0.95, 1.475, 0.6], ['2', -0.9375, 0.95, 1.475, 0.6], ['3', 0.9375, 0, 1.475, 0.6]], body: [1.3, 2.9], court: [3.86, 3.4], h: 1.1 },
+  // the same case, with a transistor in it
+  'SOT-23-P': { pads: [['1', -0.9375, -0.95, 1.475, 0.6], ['2', -0.9375, 0.95, 1.475, 0.6], ['3', 0.9375, 0, 1.475, 0.6]], body: [1.3, 2.9], court: [3.86, 3.4], h: 1.1 },
   'HTSSOP-24': { pads: [...row(24, (i) => i < 12 ? [`${i + 1}`, -2.8625, -3.575 + i * 0.65, 1.575, 0.4] : [`${i + 1}`, 2.8625, 3.575 - (i - 12) * 0.65, 1.575, 0.4]), ['25', 0, 0, 2.4, 4.68]], body: [4.4, 7.8], court: [7.8, 8.3], h: 1.2,
     vias: [[-0.65, -1.6], [0.65, -1.6], [-0.65, 0], [0.65, 0], [-0.65, 1.6], [0.65, 1.6]] },
   TC33X: { pads: [['1', -1.8, -1, 1.2, 1.2], ['2', 1.45, 0, 1.5, 1.6], ['3', -1.8, 1, 1.2, 1.2]], body: [3.8, 3], court: [5.1, 3.7], h: 1.4 },
@@ -109,7 +111,7 @@ function options(o = {}) {
 const ABOVE = 9, BELOW = 7, BELOW_KEYS = 12;
 // Blocks that a deck works without. Each has a box of its own on the board, and the firmware looks for it at power-on.
 const BLOCKS = {
-  battery: { title: 'Battery', box: 'BATTERY', about: 'Runs the deck without a cable: battery socket, gauge and the power button. The charger stays, because USB power goes through it', refs: ['J3', 'U6', 'C11', 'U12', 'C25', 'S1'] },
+  battery: { title: 'Battery', box: 'BATTERY', about: 'Runs the deck without a cable: battery socket, gauge and the power button. The charger stays, because USB power goes through it', refs: ['J3', 'Q1', 'R35', 'U6', 'C11', 'U12', 'C25', 'S1'] },
   clock: { title: 'Clock', box: 'CLOCK', about: 'Keeps the time while the deck is off, so clock and date keys work without a computer', refs: ['U15', 'C28', 'R33', 'C29'] },
   storage: { title: 'Picture storage', box: 'STORAGE', about: '512 MB for pictures and animations. Without it, pictures go into the controller\'s own flash: about 20 MB', refs: ['U2', 'R9', 'R10', 'R11', 'R12', 'R13', 'C4', 'C5'] },
   sensor: { title: 'Light and hand sensor', box: 'LIGHT + HAND', about: 'Brightness follows the room, and the screen wakes when a hand comes near. Needs a small opening in the front', refs: ['U16', 'C49', 'C50'] },
@@ -307,7 +309,10 @@ function design(choice) {
   add('C17', 'C0805', '22uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U7.5' });
   add('R20', 'R0603', '1M', near(), { 1: '3V3', 2: 'FB33' }, { by: 'U7.3' });
   add('R21', 'R0603', '180k', near(), { 1: 'FB33', 2: 'GND' }, { by: 'U7.3' });
-  add('J3', 'S2B-PH-SM4-TB', 'S2B-PH-SM4-TB', [fix(px1 - 5.4), fix(py + 45), 270], { 1: 'VBAT', 2: 'GND', MP: 'GND' });
+  add('J3', 'S2B-PH-SM4-TB', 'S2B-PH-SM4-TB', [fix(px1 - 5.4), fix(py + 45), 270], { 1: 'BAT_IN', 2: 'GND', MP: 'GND' });
+  // a battery wired the wrong way round: this transistor stays off. The right way round it is fully on, for charging too
+  add('Q1', 'SOT-23-P', 'DMG2305UX-7', near(), { 1: 'BAT_G', 2: 'VBAT', 3: 'BAT_IN' }, { by: 'J3.1' });
+  add('R35', 'R0603', '10k', near(), { 1: 'BAT_G', 2: 'GND' }, { by: 'Q1.1' });
   // the button for battery use: one press switches on, the next one off. Until the first press the battery stays off.
   add('S1', 'PTS645V', 'PTS645VL58-2LFS', [fix(px1 - 23.75), fix(top - 2.9), 0], { 1: 'POWER', 2: 'GND', MP: 'GND' }, { label: 'POWER' });
   add('U12', 'SOT-23-6', 'MAX16054AZT+T', [fix(px1 - 5), fix(py + 34), 0], { 1: 'POWER', 2: 'GND', 3: 'GND', 4: 'SYSOFF', 6: 'VBAT' });
@@ -394,7 +399,7 @@ for (let i = -110; i <= 110; i++) for (let j = -110; j <= 110; j++) RINGS.push([
 RINGS.sort((a, b) => a[2] - b[2]);
 
 // nets that must not meet ground at the tip of a soldering iron
-const SUPPLY = new Set(['VBUS', 'VSYS', 'VBAT', '3V3', 'LED_A', 'AVDD', 'VGH', 'VGL', 'CPI', 'PUMP_2']);
+const SUPPLY = new Set(['VBUS', 'VSYS', 'VBAT', 'BAT_IN', '3V3', 'LED_A', 'AVDD', 'VGH', 'VGL', 'CPI', 'PUMP_2']);
 // parts that only work close to their chip: capacitors, coils and diodes of the power supplies
 const close = (p) => /^[CD]/.test(p.ref) && /^U(5|7|8|13)\./.test(p.by);
 
