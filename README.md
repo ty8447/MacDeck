@@ -35,7 +35,7 @@ The firmware describes the deck to the app, so the app needs no change for a new
 | Variant | Keys and dials | Status |
 |---|---|---|
 | [V3, the original](hardware/README.md#v3-the-original) | 5 x 3 real keys, 2 dials, USB and Wi-Fi | Built and in use |
-| [V4](hardware/README.md#v4) | 3 x 2 up to 10 x 6 real keys, up to 6 push dials, battery | Untested draft. [A page makes the boards in your size](hardware/v4/README.md). No firmware yet |
+| [V4](hardware/README.md#v4) | 3 x 2 up to 10 x 6 real keys, up to 6 push dials, battery | Untested draft. [A page makes the boards in your size](hardware/v4/README.md). [Firmware](firmware/MacDeck_V4/README.md) written, never run on one |
 | [Touch edition](hardware/README.md#touch-edition) | A ready-made touch screen in a printed case, up to 4 plug-in dials | Planned. No firmware yet |
 | [Your own size](docs/CUSTOM.md) | up to 10 x 6 or 8 x 8 keys, 0 to 4 dials | Firmware and app ready, with a 5 x 5 example. You design the board and case |
 

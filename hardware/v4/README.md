@@ -94,7 +94,7 @@ The deck is meant to work three ways, each on its own or several at once. The bo
 | Storing new pictures | fast | fast | slow: use the cable or Wi-Fi for that |
 | Power | from the cable | battery | battery |
 
-Bluetooth here is Bluetooth Low Energy, the only kind the ESP32-S3 has. Windows 10 and 11, macOS, Linux, iPads and Android pair with it as a keyboard. A page of new pictures is a few hundred kilobytes, which takes far longer over Bluetooth than over Wi-Fi, so the app sends pictures over the cable or Wi-Fi when it can, and over Bluetooth only the rest.
+The [V4 firmware](../../firmware/MacDeck_V4/README.md) does all three. Bluetooth here is Bluetooth Low Energy, the only kind the ESP32-S3 has. Windows 10 and 11, macOS, Linux, iPads and Android pair with it as a keyboard. A page of new pictures is a few hundred kilobytes, which takes far longer over Bluetooth than over Wi-Fi, so the app sends pictures over the cable or Wi-Fi when it can, and over Bluetooth only the rest.
 
 ## Use it
 
@@ -104,7 +104,7 @@ Bluetooth here is Bluetooth Low Energy, the only kind the ESP32-S3 has. Windows 
 ## Still to prove
 
 - The land patterns of all parts, best against real parts.
-- The firmware does not support this board yet, so USB, Wi-Fi and Bluetooth are all still to write and test.
+- The [firmware](../../firmware/MacDeck_V4/README.md) is written but has never run on a V4, so USB, Wi-Fi and Bluetooth are all still to test.
 - The power supply of the 8 and 10.1 inch screens, and how fast the controller can draw on them. Both are near the limit of what it can do.
 - The screen cables. Their width, length and contacts come from the drawings of the five screens below. Another screen of the same size can have another cable: compare it before you order. If a cable is longer or stiffer than planned, its socket sits in the wrong place.
 - The power button and its chip.

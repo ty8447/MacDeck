@@ -340,7 +340,23 @@ function pageMenu(e, p) {
   m.style.top = e.clientY + 'px';
   m.hidden = false;
 }
+// A new V4 needs the layout.json that the board maker made for it.
+function chooseBoard() {
+  const f = el('input');
+  f.type = 'file';
+  f.accept = '.json,application/json';
+  f.onchange = async () => {
+    const file = f.files[0];
+    if (!file) return;
+    const json = await file.text();
+    try { JSON.parse(json); } catch { return toast('That is not a layout.json', true); }
+    invoke('send_board', { json });
+    toast('Sent. The deck starts again with it');
+  };
+  f.click();
+}
 $('#updateDeck').onclick = () => {
+  if (status.caps && status.caps.needs_board) return chooseBoard();
   if (status.repairable && !status.updating) {
     if (confirm('A controller without working firmware is plugged in. Put the Mac Deck firmware on it? Only do this if it is your Mac Deck. Keys and pictures stored on it stay.')) invoke('repair_deck');
     return;
@@ -1539,16 +1555,17 @@ function multiEditor(a, onChange) {
 function renderStatus() {
   const s = $('#status');
   if (status.connected) {
-    s.textContent = status.info && status.info.safe_mode ? 'Deck connected (safe mode)' : status.wireless ? 'Deck connected by Wi-Fi' : 'Deck connected';
+    s.textContent = status.caps && status.caps.needs_board ? 'V4 connected: it needs its board file' : status.info && status.info.safe_mode ? 'Deck connected (safe mode)' : status.wireless ? (status.port.startsWith('ble:') ? 'Deck connected by Bluetooth' : 'Deck connected by Wi-Fi') : 'Deck connected';
     s.className = 'pill ' + (status.info && status.info.safe_mode ? 'bad' : 'ok');
   } else {
     s.textContent = 'Deck not connected';
     s.className = 'pill bad';
   }
   const up = $('#updateDeck');
-  up.hidden = !(status.new_firmware || status.updating || status.repairable);
+  const board = !!(status.connected && status.caps && status.caps.needs_board);
+  up.hidden = !(status.new_firmware || status.updating || status.repairable || board);
   up.disabled = !!status.updating;
-  up.textContent = status.updating ? status.updating + '…' : status.repairable ? 'Repair the deck' : 'Update the deck';
+  up.textContent = status.updating ? status.updating + '…' : board ? 'Send the board file' : status.repairable ? 'Repair the deck' : 'Update the deck';
   const sy = $('#sync');
   sy.hidden = !status.syncing;
   if (status.syncing) {

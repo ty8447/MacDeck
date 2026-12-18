@@ -1,6 +1,6 @@
 [package]
 name = "macdeck"
-version = "1.8.1"
+version = "1.9.0"
 description = "Mac Deck companion app"
 license = "GPL-3.0-only"
 edition = "2021"
@@ -37,6 +37,11 @@ rrule = "0.14"
 chrono-tz = "0.10"
 iana-time-zone = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "unstable-locales"] }
+# Bluetooth to a V4
+btleplug = "0.11"
+futures-util = "0.3"
+uuid = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62" # the implement macro names it

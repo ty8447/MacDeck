@@ -48,7 +48,7 @@ pub fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn unhex(s: &str) -> Option<[u8; 32]> {
+pub fn unhex(s: &str) -> Option<[u8; 32]> {
     let mut k = [0; 32];
     if s.len() != 64 || !s.is_ascii() {
         return None;
@@ -85,8 +85,45 @@ impl Seal {
     }
 }
 
+/// What the encrypted records travel over.
+pub enum Pipe {
+    Tcp(TcpStream),
+    Ble(crate::ble::Ble),
+}
+
+impl Pipe {
+    fn read(&self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            Pipe::Tcp(t) => (&*t).read(buf),
+            Pipe::Ble(b) => b.read(buf),
+        }
+    }
+    fn write_all(&self, buf: &[u8]) -> std::io::Result<()> {
+        match self {
+            Pipe::Tcp(t) => (&*t).write_all(buf),
+            Pipe::Ble(b) => b.write_all(buf),
+        }
+    }
+    fn read_exact(&self, buf: &mut [u8]) -> std::io::Result<()> {
+        let mut at = 0;
+        while at < buf.len() {
+            match self.read(&mut buf[at..])? {
+                0 => return Err(ErrorKind::BrokenPipe.into()),
+                n => at += n,
+            }
+        }
+        Ok(())
+    }
+    fn shutdown(&self) {
+        match self {
+            Pipe::Tcp(t) => drop(t.shutdown(std::net::Shutdown::Both)),
+            Pipe::Ble(b) => b.close(),
+        }
+    }
+}
+
 pub struct Secure {
-    tcp: TcpStream,
+    tcp: Pipe,
     closed: AtomicBool,
     rx: Mutex<(Seal, Vec<u8>)>,
     tx: Mutex<Seal>,
@@ -103,16 +140,22 @@ impl Secure {
         tcp.set_nodelay(true)?;
         tcp.set_read_timeout(Some(Duration::from_secs(4)))?;
         tcp.set_write_timeout(Some(Duration::from_secs(5)))?;
-        let a: [u8; 16] = random().map_err(Error::other)?;
-        let mut s = &tcp;
-        s.write_all(&[b"MDW1".as_slice(), &a].concat())?;
-        let mut r = [0; 32];
-        s.read_exact(&mut r)?;
-        let (d, proof) = r.split_at(16);
-        mac(&key, "deck", &a, d).verify_truncated_left(proof).map_err(|_| bad("this is not the deck it claims to be"))?;
-        s.write_all(&mac(&key, "app", &a, d).finalize().into_bytes()[..16])?;
+        let s = Self::over(Pipe::Tcp(tcp.try_clone()?), &key)?;
         // Windows does not end a read that is waiting when the connection is closed on this side
         tcp.set_read_timeout(Some(Duration::from_secs(1)))?;
+        Ok(s)
+    }
+
+    /// The handshake, over Bluetooth or a connection that is open. The key is the one the deck got over USB.
+    pub fn over(pipe: Pipe, key: &[u8; 32]) -> std::io::Result<Secure> {
+        let (key, tcp) = (*key, pipe);
+        let a: [u8; 16] = random().map_err(Error::other)?;
+        tcp.write_all(&[b"MDW1".as_slice(), &a].concat())?;
+        let mut r = [0; 32];
+        tcp.read_exact(&mut r)?;
+        let (d, proof) = r.split_at(16);
+        mac(&key, "deck", &a, d).verify_truncated_left(proof).map_err(|_| bad("this is not the deck it claims to be"))?;
+        tcp.write_all(&mac(&key, "app", &a, d).finalize().into_bytes()[..16])?;
         Ok(Secure {
             closed: AtomicBool::new(false),
             rx: Mutex::new((Seal::new(&key, "deck to app", &a, d), Vec::new())),
@@ -145,10 +188,10 @@ impl Secure {
                 return Err(ErrorKind::BrokenPipe.into());
             }
             let mut chunk = [0; 2048];
-            match (&self.tcp).read(&mut chunk) {
+            match self.tcp.read(&mut chunk) {
                 Ok(0) => return Err(ErrorKind::BrokenPipe.into()),
                 Ok(n) => raw.extend_from_slice(&chunk[..n]),
-                Err(e) if e.kind() == ErrorKind::WouldBlock => return Err(ErrorKind::TimedOut.into()),
+                Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => return Err(ErrorKind::TimedOut.into()),
                 Err(e) => return Err(e),
             }
         }
@@ -167,12 +210,12 @@ impl Secure {
             out.extend_from_slice(&tag);
         }
         // half a message would leave both sides out of step: after an error the connection is over
-        (&self.tcp).write_all(&out).inspect_err(|_| self.close())
+        self.tcp.write_all(&out).inspect_err(|_| self.close())
     }
 
     pub fn close(&self) {
         self.closed.store(true, Ordering::Relaxed);
-        let _ = self.tcp.shutdown(std::net::Shutdown::Both);
+        self.tcp.shutdown();
     }
 }
 

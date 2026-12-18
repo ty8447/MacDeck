@@ -13,6 +13,8 @@ use std::time::Duration;
 
 pub const VID: u16 = 0x2341;
 pub const PIDS: [u16; 2] = [0x005E, 0x005F];
+/// V4: the ESP32-S3's own USB, as the Arduino core sets it up.
+pub const V4_ID: (u16, u16) = (0x303A, 0x0002);
 
 pub mod msg {
     pub const HELLO: u8 = 0x01;
@@ -41,6 +43,8 @@ pub mod msg {
     pub const FW_END: u8 = 0x1C;
     pub const NET_SETUP: u8 = 0x1D;
     pub const PAGE_ACTIONS: u8 = 0x1E;
+    pub const SET_BOARD: u8 = 0x1F;
+    pub const BT_SETUP: u8 = 0x20;
     pub const CAPS: u8 = 0x84;
     pub const DIAL_PRESS: u8 = 0x92;
     pub const ACK: u8 = 0x80;
@@ -104,6 +108,15 @@ pub struct Caps {
     pub page_actions: bool,
     /// Firmware 0.11: how many functions of a dial the deck switches by itself, and it runs timers and stopwatches. 0 before.
     pub dial_modes: u8,
+    /// "rp2040" (V3) or "esp32s3" (V4), which takes another firmware file.
+    pub chip: String,
+    /// A V4 that does not know its board yet: it needs the layout.json of the board maker.
+    pub needs_board: bool,
+    /// V4: "off", "on" or "paired".
+    pub bluetooth: String,
+    /// Percent, or -1.
+    pub battery_level: i32,
+    pub charging: bool,
     /// x0, y0, span x, span y, key width, key height. See Layout in the firmware's Config.h.
     pub layout: [i16; 6],
 }
@@ -111,7 +124,7 @@ pub struct Caps {
 /// Firmware before 0.4 cannot describe itself.
 impl Default for Caps {
     fn default() -> Self {
-        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, dial_modes: 0, layout: [0; 6] }
+        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, dial_modes: 0, chip: "rp2040".into(), needs_board: false, bluetooth: "off".into(), battery_level: -1, charging: false, layout: [0; 6] }
     }
 }
 
@@ -168,6 +181,8 @@ pub struct Link {
     alive: AtomicBool,
     pub port_name: String,
     pub wireless: bool,
+    /// Bluetooth: too slow to store pictures, so they are left for the cable or Wi-Fi.
+    pub slow: bool,
 }
 
 pub fn crc16(data: &[u8], mut crc: u16) -> u16 {
@@ -190,7 +205,7 @@ pub fn find_ports() -> Vec<(String, Option<String>)> {
     }
     let all = serialport::available_ports().unwrap_or_default().into_iter().filter_map(|p| match p.port_type {
         // macOS lists every port twice; "cu" is the one for programs
-        SerialPortType::UsbPort(u) if u.vid == VID && PIDS.contains(&u.pid) && !p.port_name.contains("/tty.") => Some((p.port_name, u.serial_number)),
+        SerialPortType::UsbPort(u) if (u.vid == VID && PIDS.contains(&u.pid) || (u.vid, u.pid) == V4_ID) && !p.port_name.contains("/tty.") => Some((p.port_name, u.serial_number)),
         _ => None,
     });
     all.collect()
@@ -214,16 +229,22 @@ impl<T: From<Event>> Sink for Sender<T> {
 
 impl Link {
     pub fn open(name: &str) -> Result<Arc<Link>, String> {
-        Ok(Self::over(Wire::open(name).map_err(|e| e.to_string())?, name.to_string()))
+        Ok(Self::over(Wire::open(name).map_err(|e| e.to_string())?, name.to_string(), false))
     }
 
     pub fn wireless(s: crate::wifi::Secure, address: &str) -> Arc<Link> {
-        Self::over(Wire::Wifi(s), address.to_string())
+        Self::over(Wire::Wifi(s), address.to_string(), false)
     }
 
-    fn over(wire: Wire, port_name: String) -> Arc<Link> {
+    /// The same encrypted session as Wi-Fi, over Bluetooth.
+    pub fn bluetooth(s: crate::wifi::Secure, id: &str) -> Arc<Link> {
+        Self::over(Wire::Wifi(s), format!("ble:{id}"), true)
+    }
+
+    fn over(wire: Wire, port_name: String, slow: bool) -> Arc<Link> {
         Arc::new(Link {
             wireless: matches!(wire, Wire::Wifi(_)),
+            slow,
             wire,
             write_lock: Mutex::new(()),
             pending: Mutex::new(HashMap::new()),
@@ -402,6 +423,17 @@ impl Link {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn v4_describes_itself() {
+        // as the V4 firmware writes it, for a deck that has its board file and one that does not
+        let full = r#"{"model":"Mac Deck V4","chip":"esp32s3","id":"3485180A1B2C","cols":5,"rows":3,"dials":4,"dial_buttons":"optional","links":["usb","wifi","bluetooth"],"wifi":"off","address":"","bluetooth":"paired","via":"usb","safe_update":true,"rolled_back":false,"trial":false,"battery":true,"battery_level":81,"charging":false,"states":true,"page_actions":true,"dial_modes":4,"midi":true,"needs_board":false,"screen":[800,480],"layout":[96,92,609,296,100,100],"panels":[[10,20,30,40]]}"#;
+        let c: Caps = serde_json::from_str(full).unwrap();
+        assert_eq!((c.chip.as_str(), c.needs_board, c.battery_level, c.dial_modes, c.layout[4]), ("esp32s3", false, 81, 4, 100));
+        let new = r#"{"model":"Mac Deck V4","chip":"esp32s3","id":"3485180A1B2C","cols":0,"rows":0,"dials":0,"dial_buttons":"optional","links":["usb","wifi","bluetooth"],"wifi":"off","address":"","bluetooth":"on","via":"usb","safe_update":true,"rolled_back":false,"trial":false,"battery":false,"battery_level":-1,"charging":false,"states":true,"page_actions":true,"dial_modes":4,"midi":true,"needs_board":true,"screen":[0,0],"layout":[100,100,0,0,100,100],"panels":[]}"#;
+        assert!(serde_json::from_str::<Caps>(new).unwrap().needs_board);
+        assert_eq!(Caps::default().chip, "rp2040");
+    }
 
     /// How fast a real deck plays the animations stored on it. Changes nothing on the deck. Quit the app
     /// first, then run: cargo test --release anim_speed -- --ignored --nocapture

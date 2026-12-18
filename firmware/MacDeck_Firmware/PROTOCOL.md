@@ -77,6 +77,8 @@ Every app-to-deck frame gets an `ACK` with the same `seq`. Wait for it before se
 | 0x1C | FW_END | Checks the file, keeps the running firmware, restarts into the new one on trial. `ACK_BAD_ARG`: the file is damaged or its first 12 KB (boot code and copier) differ, then update with the UF2 file |
 | 0x1D | NET_SETUP | 1, key (32 bytes), name length u8, Wi-Fi name, password length u8, password. A single 0 switches Wi-Fi off. Only accepted over USB |
 | 0x1E | PAGE_ACTIONS | page u8, then for every slot: its length u8 (0 for none) and an action (below). Saved to flash (firmware 0.10) |
+| 0x1F | SET_BOARD | V4 only: the `layout.json` that the board maker made for this board, as text. The deck checks it, keeps it and starts again with it. Only over USB |
+| 0x20 | BT_SETUP | V4 only: the 32-byte key of the app's Bluetooth link. Only over USB |
 | 0x17 | GET_CAPS | none. The deck replies with `CAPS` |
 | 0x16 | ANIM_STATS | none. The deck replies with `STATS` |
 | 0x15 | SET_LAYOUT | x0 u16, y0 u16 (center of key 1), span x u16, span y u16 (first to last column / row, center to center), w u16, h u16 (one key). Saved, then redrawn |
@@ -123,6 +125,14 @@ Key combos and media keys are held for as long as the deck key is held. Dials ta
 | 0x93 | MIDI_IN | three bytes: a note or control that a program sent to the deck's MIDI port (firmware 0.9; `midi` in CAPS) |
 | 0x90 | KEY | key u8, down u8 |
 | 0x91 | DIAL | dial u8, clicks i8 (+ = right) |
+
+## V4
+
+The V4 (ESP32-S3, `firmware/MacDeck_V4`) speaks the same protocol. Its CAPS has `"chip":"esp32s3"`, `"links":["usb","wifi","bluetooth"]`, `"battery_level"` (percent, or -1 without a battery), `"charging"`, `"bluetooth"` (`off`, `on` or `paired`) and `"panels"`, the cutouts for information in pixels. A new V4 does not know its board: CAPS says `"needs_board":true`, HELLO gives 0 keys, and it takes nothing but HELLO, GET_CAPS, SET_BOARD, REBOOT and the update messages until it has its `layout.json`. Its firmware updates are the ESP32 program itself (`MacDeck_V4.ino.bin`), with the same FW_BEGIN, FW_DATA and FW_END, over USB or Wi-Fi. HELLO's storage figures are capped at 4 GB.
+
+## Bluetooth
+
+V4 only. The deck is a Bluetooth keyboard (HID over GATT, Bluetooth Low Energy), so its stored actions work on a paired computer, tablet or phone without the app. While the cable carries data to a computer, shortcuts go over USB instead. For the app there is a GATT service `6d640001-6d61-6364-6563-6b0000000001` with two characteristics: the app writes to `6d640002-…` and gets the deck's bytes as notifications from `6d640003-…` (same base). Both need a paired, encrypted link, and inside it runs the same handshake and records as on Wi-Fi (below), with the key the app sent with BT_SETUP. Until a key was set, the service lets nobody in. The deck's name is `Mac Deck` and the last four hex digits of its Bluetooth address, which is its serial number plus 2 in the last byte. The cable wins over Wi-Fi, and Wi-Fi over Bluetooth. Over Bluetooth the deck refuses FW_BEGIN, NET_SETUP and SET_BOARD, and the app stores no pictures: it waits for the cable or Wi-Fi for those.
 
 ## Wi-Fi
 

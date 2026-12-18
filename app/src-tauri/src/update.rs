@@ -10,6 +10,9 @@ use std::time::{Duration, Instant};
 
 pub const UF2: &[u8] = include_bytes!("../firmware/deck.uf2");
 pub const VERSION: &str = include_str!("../firmware/version.txt");
+/// The V4 firmware (ESP32-S3): its program as it is, which the deck checks itself.
+pub const V4_BIN: &[u8] = include_bytes!("../firmware/deck-v4.bin");
+pub const V4_VERSION: &str = include_str!("../firmware/version-v4.txt");
 
 pub fn newer(a: &str, b: &str) -> bool {
     let n = |s: &str| s.split('.').map(|x| x.trim().parse().unwrap_or(0)).collect::<Vec<u32>>();
@@ -49,11 +52,22 @@ fn crc32(d: &[u8]) -> u32 {
 /// The safe way. `Ok(false)`: the part of the firmware that does the copying is different, so this way is
 /// not possible for this version. Nothing on the deck was changed then.
 pub fn by_deck(link: &Link, uf2: &[u8], step: impl Fn(&str)) -> Result<bool, String> {
-    let img = image(uf2)?;
+    send(link, &image(uf2)?, step)
+}
+
+/// A V4: its firmware goes into the program area that does not run.
+pub fn v4_by_deck(link: &Link, step: impl Fn(&str)) -> Result<bool, String> {
+    if V4_BIN.len() < 1024 || V4_BIN[0] != 0xE9 {
+        return Err("the V4 firmware in this app is damaged".into());
+    }
+    send(link, V4_BIN, step)
+}
+
+fn send(link: &Link, img: &[u8], step: impl Fn(&str)) -> Result<bool, String> {
     let slow = Duration::from_secs(30);
     step("Sending the new firmware");
     let mut p = (img.len() as u32).to_le_bytes().to_vec();
-    p.extend(crc32(&img).to_le_bytes());
+    p.extend(crc32(img).to_le_bytes());
     link.request_for(msg::FW_BEGIN, &p, slow)?;
     for (i, part) in img.chunks(8192).enumerate() {
         step(&format!("Sending the new firmware, {}%", i * 8192 * 100 / img.len()));

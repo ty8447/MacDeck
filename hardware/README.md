@@ -10,8 +10,8 @@ There are three variants, and all of them work with the same app.
 | Dials | 2 | up to 6, with push buttons | up to 4 plug-in modules, optional |
 | Boards to order | 2 | 2 | none |
 | Battery | no | yes, optional | yes, optional |
-| Connection | USB, Wi-Fi | USB, Wi-Fi, Bluetooth (planned in the firmware) | USB, Wi-Fi |
-| Status | Built and in use | Boards drawn, nobody has built one. No firmware yet | Planned, not built or tested |
+| Connection | USB, Wi-Fi | USB, Wi-Fi, Bluetooth | USB, Wi-Fi |
+| Status | Built and in use | Boards drawn and firmware written, nobody has built one | Planned, not built or tested |
 
 ## V3, the original
 
@@ -33,7 +33,7 @@ boards are left out because they contain models from part makers that may not be
 
 ## V4
 
-**An untested draft: nobody has built one yet, and the firmware does not support it yet.**
+**An untested draft: nobody has built one yet, and its [firmware](../firmware/MacDeck_V4/README.md) has never run on one.**
 
 Real keys over a screen, with four switches around each key, up to six push dials, storage for pictures, and room for a battery.
 You pick the keys and dials on a page, and it draws both boards, with the parts list, the KiCad project and the files for a board

@@ -1,5 +1,6 @@
 //! The engine: one thread that owns the deck connection, keeps the deck in sync with the config,
 //! and runs actions. It sleeps on a channel, so with nothing happening it uses no CPU.
+use crate::ble;
 use crate::live::{self, Hub, Reading, Want};
 use crate::config::{self, Action, Config, Key, Page, Paths, Step};
 use crate::device::{self, msg, Caps, Event, Info, Link};
@@ -41,6 +42,8 @@ pub enum Cmd {
     /// An action that ran on its own thread failed.
     Failed(String, Origin),
     UpdateDeck,
+    /// A V4's layout.json.
+    SendBoard(String),
     /// Puts firmware on a controller that sits in its updater.
     Repair,
     Repairable(bool),
@@ -325,6 +328,25 @@ fn find_decks(tx: Sender<Cmd>, shared: Arc<Mutex<Shared>>, pairs_file: std::path
                 }
                 drop(sh);
                 let link = Link::wireless(s, &address);
+                watch_wireless(link.clone());
+                air.push((id, link.clone()));
+                start(&mut n, link);
+            }
+        }
+        // Bluetooth, for V4 decks that were once plugged in and are not reached another way. A scan takes a few seconds.
+        if round % 4 == 3 && !updating {
+            let mut known = ble::load(&pairs_file.with_file_name("bluetooth.json"));
+            {
+                let sh = shared.lock().unwrap();
+                known.retain(|id, _| !sh.decks.iter().any(|d| d.connected && d.caps.as_ref().is_some_and(|c| c.id == *id)));
+            }
+            known.retain(|id, _| !air.iter().any(|a| a.0 == *id) && !ports.iter().any(|p| p.1.as_ref().is_some_and(|s| s.replace(':', "").eq_ignore_ascii_case(id))));
+            let found = ble::reach(&known).and_then(|(b, id)| {
+                let key = wifi::unhex(known.get(&id)?)?;
+                Some((wifi::Secure::over(wifi::Pipe::Ble(b), &key).ok()?, id))
+            });
+            if let Some((s, id)) = found {
+                let link = Link::bluetooth(s, &id);
                 watch_wireless(link.clone());
                 air.push((id, link.clone()));
                 start(&mut n, link);
@@ -998,6 +1020,7 @@ impl State {
                     }
                 }
                 Cmd::UpdateDeck => self.update_deck(),
+                Cmd::SendBoard(j) => self.send_board(j),
                 Cmd::Repair => self.repair(),
                 Cmd::Wifi(to) => {
                     if let Err(e) = self.setup_wifi(to) {
@@ -1708,7 +1731,7 @@ impl State {
             p.extend_from_slice(&(tile.0 as u16).to_le_bytes());
             p.extend_from_slice(&(tile.1 as u16).to_le_bytes());
             p.extend(render::to_rgb565(&img, 0, 0, tile.0, tile.1));
-            if link.request(msg::IMAGE, &p).is_ok() {
+            if link.slow || link.request(msg::IMAGE, &p).is_ok() { // over Bluetooth the deck shows its stored picture
                 self.d.live_sent.insert(k, tag);
             }
             // the editor shows what the deck shows
@@ -1750,7 +1773,7 @@ impl State {
         p.extend_from_slice(&(tile.0 as u16).to_le_bytes());
         p.extend_from_slice(&(tile.1 as u16).to_le_bytes());
         p.extend(render::to_rgb565(&img, 0, 0, tile.0, tile.1));
-        if link.request(msg::IMAGE, &p).is_ok() {
+        if link.slow || link.request(msg::IMAGE, &p).is_ok() { // over Bluetooth the deck shows its stored picture
             self.d.live_sent.insert(k, tag);
         }
         self.d.drawn_at.insert(k, Instant::now());
@@ -1775,6 +1798,20 @@ impl State {
 
     fn on_connect(&mut self, link: Arc<Link>) {
         let port = link.port_name.clone();
+        // a new V4 knows nothing of its board until it gets the board maker's layout.json
+        if let Some(caps) = link.caps().filter(|c| c.needs_board) {
+            self.set_status(|s| {
+                s.connected = true;
+                s.wireless = link.wireless;
+                s.port = port;
+                s.info = None;
+                s.caps = Some(caps);
+                s.error = None;
+            });
+            self.d.link = Some(link);
+            self.d.manifest = None;
+            return;
+        }
         // a deck that is still starting can miss the first message
         let mut hello = link.hello();
         for _ in 0..2 {
@@ -1800,7 +1837,9 @@ impl State {
                     s.repairable = false;
                     // not for a deck of one's own, even if its name was left as it is
                     let ours = caps.as_ref().map_or(true, |c| c.model == "Mac Deck V3") && info.grid == config::Grid::default();
-                    s.new_firmware = (ours && update::newer(update::VERSION, &info.firmware)).then(|| update::VERSION.trim().to_string());
+                    let v4 = caps.as_ref().is_some_and(|c| c.chip == "esp32s3");
+                    let (ours, bundled) = if v4 { (true, update::V4_VERSION) } else { (ours, update::VERSION) };
+                    s.new_firmware = (ours && update::newer(bundled, &info.firmware)).then(|| bundled.trim().to_string());
                     s.port = port;
                     s.info = Some(info);
                     s.caps = Some(caps.unwrap_or_default());
@@ -1808,6 +1847,19 @@ impl State {
                 });
                 if trial {
                     self.watch_trial(link.clone());
+                }
+                // a V4 plugged in once can come back over Bluetooth, with a key it gets now
+                if let Some(c) = link.caps().filter(|c| c.chip == "esp32s3" && !link.wireless) {
+                    let file = self.paths.wifi.with_file_name("bluetooth.json");
+                    let mut known = ble::load(&file);
+                    if !known.contains_key(&c.id) {
+                        if let Ok(key) = wifi::random::<32>() {
+                            if link.request(msg::BT_SETUP, &key).is_ok() {
+                                known.insert(c.id, wifi::hex(&key));
+                                let _ = ble::save(&file, &known);
+                            }
+                        }
+                    }
                 }
                 if !link.wireless && wifi_now.state == "joining" {
                     self.watch_join(link.clone(), Duration::from_secs(60));
@@ -1843,6 +1895,19 @@ impl State {
     }
 
     // ---------------- updating and Wi-Fi ----------------
+    /// The board maker's layout.json, for a V4. The deck checks it, keeps it and starts again with it.
+    fn send_board(&mut self, json: String) {
+        let Some(l) = self.d.link.clone() else { return };
+        if l.wireless {
+            return self.set_status(|s| s.error = Some("Plug the deck in with its cable for this".into()));
+        }
+        match l.request_for(msg::SET_BOARD, json.as_bytes(), Duration::from_secs(10)) {
+            Ok(_) => self.set_status(|s| s.error = None),
+            Err(e) if e.contains("bad argument") => self.set_status(|s| s.error = Some("The deck did not accept that file. Choose the layout.json that the board maker made for this deck".into())),
+            Err(e) => self.set_status(|s| s.error = Some(e)),
+        }
+    }
+
     fn update_deck(&mut self) {
         let (busy, caps) = (self.all_decks().any(|d| d.status.updating.is_some()), self.d.status.caps.clone().unwrap_or_default());
         let before = self.shared.lock().unwrap().connections.get(&caps.id).copied();
@@ -1858,7 +1923,7 @@ impl State {
         std::thread::spawn(move || {
             let step = |s: &str| drop(tx.send(Cmd::Updating(Some(s.into()))));
             let back = || shared.lock().unwrap().connections.get(&id).copied() != before;
-            let r = match caps.safe_update.then(|| update::by_deck(&l, update::UF2, step)) {
+            let r = match caps.safe_update.then(|| if caps.chip == "esp32s3" { update::v4_by_deck(&l, step) } else { update::by_deck(&l, update::UF2, step) }) {
                 Some(Ok(true)) => {
                     drop(l); // while the old port is open, Windows may refuse to open it again
                     // it restarts, copies and restarts again: normally about ten seconds
@@ -1870,6 +1935,8 @@ impl State {
                 }
                 Some(Err(e)) => Err(e),
                 Some(Ok(false)) if l.wireless => Err(CABLE.into()),
+                // a V4 has no drive to copy to: its own updater is reached with the BOOT button
+                _ if caps.chip == "esp32s3" => Err("The deck refused the new firmware. Nothing was changed".into()),
                 _ => update::by_drive(l, step, back),
             };
             if let Err(e) = r {
@@ -2084,6 +2151,9 @@ impl State {
                     todo.push((slot, k, want, pi));
                 }
             }
+        }
+        if link.slow {
+            todo.clear(); // over Bluetooth the deck keeps the pictures it has, until the cable or Wi-Fi comes back
         }
         self.set_status(|s| {
             s.syncing = !todo.is_empty();

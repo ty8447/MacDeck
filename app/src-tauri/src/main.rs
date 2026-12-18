@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod config;
+mod ble;
 mod device;
 mod engine;
 mod lang;
@@ -231,6 +232,12 @@ async fn sound_devices(input: bool) -> Vec<(String, String)> {
 #[tauri::command]
 fn update_deck(eng: State<Engine>) {
     send_here(&eng, Cmd::UpdateDeck);
+}
+
+/// The board maker's layout.json, for a new V4.
+#[tauri::command]
+fn send_board(eng: State<Engine>, json: String) {
+    send_here(&eng, Cmd::SendBoard(json));
 }
 
 /// Lets the deck that is connected by cable use this Wi-Fi network too.
@@ -595,6 +602,7 @@ fn main() {
             audio_apps,
             sound_devices,
             update_deck,
+            send_board,
             repair_deck,
             split_picture,
             pick_folder,
