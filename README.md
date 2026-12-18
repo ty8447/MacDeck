@@ -5,7 +5,7 @@
 An open source control deck that you build yourself. Every key is a small screen, the dials turn and push, and a light app for
 Windows, macOS and Linux decides what they do. One app and one firmware run every size, from a few keys up to 10 x 6 or 8 x 8.
 
-![The example page](app/demo/preview.png)
+<p align="center"><img src="app/demo/preview.png" alt="Example Pages"></p>
 
 - **Keys that do things:** shortcuts, text, programs, websites, media, sounds, OBS, several steps in a row, folders, profiles per program.
 - **Keys that show things:** what is playing with its cover, processor, memory, network, ping, sound level and loudness (LUFS),
