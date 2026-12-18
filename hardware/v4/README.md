@@ -8,7 +8,7 @@ It is a sandwich of three layers:
 
 1. **Button board** in front: the keys look through its windows. Switches and dials on the front, the chips that read them on the back, above and below the screen. 2 layers.
 2. **Screen** in the middle.
-3. **Main board** behind: controller, power, storage. The cable of the screen comes around the lower edge, through a notch, and goes into its socket on the back. 4 layers.
+3. **Main board** behind: controller, power, storage, and a clock chip that keeps the time while the deck is off. The cable of the screen comes around the lower edge, through a notch, and goes into its socket on the back. 4 layers.
 
 The USB-C socket stands upright at the lower edge of the main board and looks straight out of the back. Its contacts end outside the metal body, where a soldering iron reaches them. A short ribbon with 8 wires joins the two boards. Four M2 standoffs hold them apart.
 
@@ -96,6 +96,12 @@ The deck is meant to work three ways, each on its own or several at once. The bo
 
 The [V4 firmware](../../firmware/MacDeck_V4/README.md) does all three. Bluetooth here is Bluetooth Low Energy, the only kind the ESP32-S3 has. Windows 10 and 11, macOS, Linux, iPads and Android pair with it as a keyboard. A page of new pictures is a few hundred kilobytes, which takes far longer over Bluetooth than over Wi-Fi, so the app sends pictures over the cable or Wi-Fi when it can, and over Bluetooth only the rest.
 
+## Without a computer
+
+The main board has a clock chip (RV-3028-C7) on the same two I2C wires as the battery gauge, so it needs no pin of the controller. It runs from 3.3 V, and from the battery while the deck is off, at 45 nA, so it keeps the time for as long as the battery holds charge. Without a battery it keeps the time while the deck has power, and the app or the internet sets it again. Clock and date keys then show the real time on the deck alone.
+
+On Wi-Fi the deck can also talk to Home Assistant by itself, with no computer: every key and dial shows up there as an event for automations, and the battery as a sensor. Bluetooth stays free to be the keyboard of a computer at the same time. See the [firmware](../../firmware/MacDeck_V4/README.md#home-assistant).
+
 ## Use it
 
 - **POWER** is for battery use: one press turns the deck on, the next one turns it off. With a USB cable it is always on.
@@ -108,6 +114,7 @@ The [V4 firmware](../../firmware/MacDeck_V4/README.md) does all three. Bluetooth
 - The power supply of the 8 and 10.1 inch screens, and how fast the controller can draw on them. Both are near the limit of what it can do.
 - The screen cables. Their width, length and contacts come from the drawings of the five screens below. Another screen of the same size can have another cable: compare it before you order. If a cable is longer or stiffer than planned, its socket sits in the wrong place.
 - The power button and its chip.
+- The clock chip on the battery while the deck is off. It is 3.2 x 1.5 mm, the smallest part to solder.
 - How fast the storage is. It has all four data wires, and its maker promises at least 8 MB/s for writing. The pictures of a page should stay in the memory of the controller, so that a key press never waits for the storage.
 - Wi-Fi and Bluetooth range next to the metal back of the screen.
 

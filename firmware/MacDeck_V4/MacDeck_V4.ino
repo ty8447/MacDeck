@@ -18,6 +18,9 @@
 #include "Ble.h"
 #include "Power.h"
 #include "Boot.h"
+#include "Clock.h"
+#include "Rtc.h"
+#include "Home.h"
 #include <USB.h>
 #include <LittleFS.h>
 
@@ -40,6 +43,45 @@ static uint64_t stateMask[PAGES];   // bit per key: show its second look
 static uint32_t flashEnd[MAX_KEYS];
 static uint64_t heldMask;           // bit per key: held down now
 static uint64_t appMask;            // bit per key: shows something the app drew that is not in storage
+
+// Keys that show the time, drawn by the deck itself when the app is not there: 0 none, 1 24 h, 2 12 h, 3 date, 4 a clock face
+static uint8_t clockStyle[MAX_KEYS];
+static int clockShown = -1;          // the minute on the keys now
+static void clockPath(int page, char *p) { snprintf(p, 12, "/k/%02d.bin", page); }
+static void loadClocks(int page) {
+  memset(clockStyle, 0, sizeof clockStyle);
+  char path[12];
+  clockPath(page, path);
+  File f = LittleFS.open(path, "r");
+  if (f) { f.read(clockStyle, min((size_t)KEYS, f.size())); f.close(); }
+  clockShown = -1;
+}
+static bool appDraws();
+static bool drawClockKey(int k) {
+  struct tm t;
+  if (!clockStyle[k] || clockStyle[k] > 4 || appDraws() || !clockLocal(t)) return false;
+  static const char *DAY[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *MON[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  int x = tileX(k), y = tileY(k), w = layout.w, h = layout.h;
+  char a[12], b[12];
+  displayFillRect(x, y, w, h, 0);
+  switch (clockStyle[k]) {
+    case 1: snprintf(a, sizeof a, "%02d:%02d", t.tm_hour, t.tm_min); displayText(x, y, w, h, a, 0xFFFF); break;
+    case 2:
+      snprintf(a, sizeof a, "%d:%02d", (t.tm_hour + 11) % 12 + 1, t.tm_min);
+      displayText(x, y, w, h * 2 / 3, a, 0xFFFF);
+      displayText(x, y + h / 2, w, h / 2, t.tm_hour < 12 ? "AM" : "PM", 0xA514);
+      break;
+    case 3:
+      snprintf(a, sizeof a, "%s", DAY[t.tm_wday]);
+      snprintf(b, sizeof b, "%d %s", t.tm_mday, MON[t.tm_mon]);
+      displayText(x, y, w, h / 2, a, 0xA514);
+      displayText(x, y + h / 3, w, h * 2 / 3, b, 0xFFFF);
+      break;
+    case 4: displayClockFace(x, y, w, h, t.tm_hour, t.tm_min); break;
+  }
+  return true;
+}
 
 bool keyShowsAlt(int page, int key) {
   return (stateMask[page] >> key & 1) && storageOk && storageHasLook(page, key, true);
@@ -69,6 +111,7 @@ void keyPainted(int k) {
 // Icon if there is one, an animation is started separately, otherwise a blank (black) key. Page 0
 // with nothing stored yet shows numbered gray tiles so a fresh deck visibly works.
 static void drawKey(int k) {
+  if (drawClockKey(k)) return;
   bool alt = keyShowsAlt(currentPage, k);
   if (storageOk && storageDrawIcon(currentPage, k, alt)) return;
   if (storageOk && pictures.exists(keyPath(currentPage, k, true, alt))) return;
@@ -97,6 +140,7 @@ static void defaultActions();
 // The actions of a page, kept in the controller's own flash.
 static void loadActions(int page) {
   pageActions = storageLoadPageActions(page, actions);
+  loadClocks(page);
   if (!pageActions && page == 0) defaultActions();
 }
 
@@ -424,10 +468,11 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
         "{\"model\":\"" BOARD_MODEL "\",\"chip\":\"esp32s3\",\"id\":\"%s\",\"cols\":%d,\"rows\":%d,\"dials\":%d,\"dial_buttons\":\"yes\","
         "\"links\":[\"usb\",\"wifi\",\"bluetooth\"],\"wifi\":\"%s\",\"address\":\"%s\",\"bluetooth\":\"%s\",\"via\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,"
         "\"battery\":%s,\"battery_level\":%d,\"charging\":%s,\"states\":true,\"page_actions\":true,\"dial_modes\":%d,\"midi\":true,\"needs_board\":%s,"
-        "\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d],\"panels\":[",
+        "\"clock\":\"%s\",\"time_known\":%s,\"home\":\"%s\",\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d],\"panels\":[",
         deckId(), COLS, ROWS, DIALS, netState(), netAddress(), settings.bluetooth ? (bleKeyboardReady() ? "paired" : "on") : "off",
         usb ? "usb" : bt ? "bluetooth" : "wifi", updateRolledBack() ? "true" : "false", updateOnTrial() ? "true" : "false",
         battery >= 0 ? "true" : "false", battery, powerCharging() ? "true" : "false", MODES, board.ok ? "false" : "true",
+        rtcFound() ? "chip" : "memory", clockKnown() ? "true" : "false", homeState(),
         SCREEN_W, SCREEN_H, layout.x0, layout.y0, layout.spanX, layout.spanY, layout.w, layout.h);
       for (int i = 0; i < board.panels && n < (int)sizeof js - 40; i++)
         n += snprintf(js + n, sizeof js - n, "%s[%d,%d,%d,%d]", i ? "," : "", board.panel[i][0], board.panel[i][1], board.panel[i][2], board.panel[i][3]);
@@ -492,6 +537,30 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       healthStage(ST_NET);
       st = netSetup(p, len) ? ACK_OK : ACK_BAD_ARG;
       break;
+    case MSG_SET_TIME:         // the time, from the app
+      st = clockSet(p, len) ? ACK_OK : ACK_BAD_ARG;
+      if (st == ACK_OK) clockShown = -1;
+      break;
+    case MSG_SET_CLOCKS: {     // page, then for each key what time it shows (see clockStyle)
+      if (len < 1 || p[0] >= PAGES || len - 1 > MAX_KEYS) { st = ACK_BAD_ARG; break; }
+      char path[12];
+      clockPath(p[0], path);
+      bool any = false;
+      for (uint32_t i = 1; i < len; i++) any |= p[i] != 0;
+      if (!any) LittleFS.remove(path);
+      else {
+        LittleFS.mkdir("/k");
+        File f = LittleFS.open(path, "w");
+        if (!f || f.write(p + 1, len - 1) != len - 1) st = ACK_STORAGE;
+        if (f) f.close();
+      }
+      if (p[0] == currentPage) loadClocks(currentPage);
+      break;
+    }
+    case MSG_HOME_SETUP:       // Home Assistant's MQTT broker. Only over the cable: it holds a password
+      if (!usb) { st = ACK_BAD_ARG; break; }
+      st = homeSetup(p, len) ? ACK_OK : ACK_BAD_ARG;
+      break;
     case MSG_BT_SETUP:         // the key of the app's Bluetooth link. Only over the cable, like NET_SETUP
       if (!usb) { st = ACK_BAD_ARG; break; }
       st = bleSetup(p, len) ? ACK_OK : ACK_BAD_ARG;
@@ -522,6 +591,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
 // ---------------- input events ----------------
 static void handleInput(const InputEvent &e) {
   bool portOpen = protocolLinkOpen();
+  homeInput(e.kind, e.index, e.value);
   if (portOpen) {
     uint8_t p[2] = {e.index, (uint8_t)e.value};
     protocolSend(e.kind == 1 ? MSG_DIAL : e.kind == 2 ? MSG_DIAL_PRESS : MSG_KEY, 0, p, 2);
@@ -582,6 +652,19 @@ static void onUsb(void *, esp_event_base_t base, int32_t id, void *) {
   if (id == ARDUINO_USB_STOPPED_EVENT || id == ARDUINO_USB_SUSPEND_EVENT) usbHost = false;
 }
 
+static bool appDraws() { return hostMode && protocolLinkOpen(); }
+// Once a minute, and as soon as the app goes away or the time arrives
+static void tickClocks() {
+  static bool drew;
+  struct tm t;
+  if (!displayOk || appDraws() || !clockLocal(t)) { drew = false; return; }
+  int now = t.tm_hour * 60 + t.tm_min;
+  if (drew && now == clockShown) return;
+  drew = true;
+  clockShown = now;
+  for (int k = 0; k < KEYS; k++) if (clockStyle[k] && !flashEnd[k]) { animStop(k); drawClockKey(k); keyPainted(k); }
+}
+
 void setup() {
   healthBegin();
   uint8_t froze = safeMode ? bootReport.stage : ST_NONE;
@@ -590,6 +673,7 @@ void setup() {
   smallBegin();
   boardLoad();
   powerBegin();
+  clockBegin();
   storageLoadSettings(settings);
 
   bootStep(ST_KEYBOARD);
@@ -620,7 +704,7 @@ void setup() {
     if (froze == ST_DRAW) for (int k = 0; k < KEYS; k++) displayDefaultTile(k);
     else showPage(0);
   }
-  if (froze != ST_NET) netBegin();
+  if (froze != ST_NET) { netBegin(); homeBegin(); }
   bootStep(ST_BLE);
   if (froze != ST_BLE) bleBegin(settings.bluetooth);
   bootStep(ST_LOOP);
@@ -667,6 +751,10 @@ void loop() {
       else redrawKey(k);
     }
   static uint32_t batteryAt;
-  if (millis() - batteryAt > 60000) { batteryAt = millis(); bleBattery(powerBattery()); }
+  if (millis() - batteryAt > 60000) { batteryAt = millis(); int b = powerBattery(); bleBattery(b); homeBattery(b); }
+  healthStage(ST_NET);
+  clockPoll(netJoined());
+  homePoll(netJoined());
+  tickClocks();
   delay(1);   // lets the idle task run, which keeps its watchdog quiet
 }

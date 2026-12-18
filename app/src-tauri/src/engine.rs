@@ -49,6 +49,10 @@ pub enum Cmd {
     Repairable(bool),
     /// Network and password for the deck, or None to switch its Wi-Fi off.
     Wifi(Option<(String, String)>),
+    /// Home Assistant's MQTT broker: host, port, user, password. None: off.
+    Home(Option<(String, u16, String, String)>),
+    /// What the deck says of itself now, while it connects to Home Assistant.
+    CapsNow(crate::device::Caps),
     /// What the connected deck says about its Wi-Fi.
     WifiNow(WifiStatus),
     Plugin(plugins::Said),
@@ -440,6 +444,8 @@ struct Deck {
     live_sent: HashMap<u8, String>,
     /// Keys have the color of an album now.
     tinted: bool,
+    /// What the deck knows of the keys that show the time, so it draws them itself.
+    clocks_sent: String,
     /// A flash is on the screen. When it ends the deck draws the key from storage, without live text.
     flash_until: Option<Instant>,
     gestures: HashMap<u8, Gesture>,
@@ -482,6 +488,7 @@ impl Deck {
             masks: HashMap::new(),
             live_sent: HashMap::new(),
             tinted: false,
+            clocks_sent: String::new(),
             flash_until: None,
             gestures: HashMap::new(),
             waits: HashMap::new(),
@@ -773,6 +780,40 @@ fn offline(key: &Key, dials: &[config::Dial]) -> Option<(Option<Reading>, Option
     }
 }
 
+/// How a V4 draws a key that shows the time: 0 not at all, 1 24 hours, 2 12 hours, 3 the date, 4 a clock face.
+fn clock_style(live: &str) -> u8 {
+    match live {
+        "time24" => 1,
+        "time12" => 2,
+        "date" => 3,
+        "clock" => 4,
+        _ => 0,
+    }
+}
+
+/// SET_TIME: seconds since 1970 (UTC), the offset of local time in minutes, when it changes next (summer time) and to what.
+fn time_now() -> Vec<u8> {
+    use chrono::{Local, Offset, TimeZone};
+    let now = chrono::Utc::now().timestamp();
+    let off = |t: i64| Local.timestamp_opt(t, 0).single().map_or(0, |d| d.offset().fix().local_minus_utc() / 60) as i16;
+    let here = off(now);
+    // the next change within a year: by the hour, then to the minute
+    let mut change = (0i64, here);
+    if let Some(h) = (1..=24 * 400).map(|i| now + i * 3600).find(|&t| off(t) != here) {
+        let (mut lo, mut hi) = (h - 3600, h);
+        while hi - lo > 60 {
+            let mid = (lo + hi) / 2;
+            if off(mid) == here { lo = mid } else { hi = mid }
+        }
+        change = (hi, off(hi));
+    }
+    let mut p = (now as u32).to_le_bytes().to_vec();
+    p.extend(here.to_le_bytes());
+    p.extend((change.0 as u32).to_le_bytes());
+    p.extend(change.1.to_le_bytes());
+    p
+}
+
 /// Timers and dial functions for firmware 0.11, which runs them itself.
 fn alone_blob(a: &Action, dials: &[config::Dial], modes: u8) -> Option<Vec<u8>> {
     if modes == 0 {
@@ -1027,6 +1068,11 @@ impl State {
                         self.set_status(|s| s.error = Some(e));
                     }
                 }
+                Cmd::Home(to) => {
+                    if let Err(e) = self.setup_home(to) {
+                        self.set_status(|s| s.error = Some(e));
+                    }
+                }
                 Cmd::Layout(v) => self.set_layout(v),
                 Cmd::Brightness(b) => {
                     if let Some(l) = &self.d.link {
@@ -1113,6 +1159,7 @@ impl State {
                 let e = self.host.changed();
                 self.effects(e);
             }
+            Cmd::CapsNow(c) => self.set_status(|s| s.caps = Some(c)),
             Cmd::WifiNow(w) => {
                 self.remember_address(&w.address);
                 self.set_status(|s| s.wifi = WifiStatus { network: s.wifi.network.clone(), ..w });
@@ -1866,11 +1913,15 @@ impl State {
                 } else if !link.wireless && wifi_now.state == "joined" {
                     self.remember_address(&wifi_now.address);
                 }
+                if link.caps().is_some_and(|c| !c.clock.is_empty()) {
+                    let _ = link.request(msg::SET_TIME, &time_now());
+                }
                 let _ = link.request(msg::SET_MODE, &[1]); // the app decides what keys do now
                 self.d.link = Some(link);
                 self.d.manifest = None;
                 self.d.shown = None;
                 self.d.masks.clear();
+                self.d.clocks_sent.clear();
                 self.d.rest = Rest::Awake;
                 self.d.slept = false;
                 self.touched = Instant::now();
@@ -2005,6 +2056,44 @@ impl State {
                 }
             }
         });
+    }
+
+    fn setup_home(&mut self, to: Option<(String, u16, String, String)>) -> Result<(), String> {
+        let link = self.d.link.clone().filter(|l| !l.wireless).ok_or("Plug the deck in with its cable first")?;
+        let p = match to {
+            None => vec![0],
+            Some((host, port, user, password)) => {
+                let host = host.trim().trim_start_matches("mqtt://").trim_end_matches('/').to_string();
+                if host.is_empty() || host.len() > 63 || host.contains(['/', ' ']) {
+                    return Err("Enter the address of Home Assistant, such as 192.168.1.20 or homeassistant.local".into());
+                }
+                if user.len() > 32 || password.len() > 64 {
+                    return Err("The user name has at most 32 characters, the password at most 64".into());
+                }
+                let mut p = vec![1];
+                p.extend(port.max(1).to_le_bytes());
+                for s in [&host, &user, &password] {
+                    p.extend(s.as_bytes());
+                    p.push(0);
+                }
+                p
+            }
+        };
+        link.request(msg::HOME_SETUP, &p)?;
+        let tx = self.to_me();
+        std::thread::spawn(move || {
+            let end = Instant::now() + Duration::from_secs(40);
+            while link.alive() && Instant::now() < end {
+                std::thread::sleep(Duration::from_secs(1));
+                let Some(c) = link.caps() else { continue };
+                let done = c.home != "connecting";
+                let _ = tx.send(Cmd::CapsNow(c));
+                if done {
+                    return;
+                }
+            }
+        });
+        Ok(())
     }
 
     fn setup_wifi(&mut self, to: Option<(String, String)>) -> Result<(), String> {
@@ -2287,6 +2376,23 @@ impl State {
                 if ok {
                     man.actions = ah;
                 }
+            }
+        }
+        // keys that show the time, which a V4 draws itself when the app is not there
+        if !caps.clock.is_empty() {
+            let all: Vec<Vec<u8>> = cfg
+                .pages
+                .iter()
+                .filter_map(|p| slots.get(&p.id).map(|&s| (s, p)))
+                .map(|(s, p)| {
+                    let mut m = vec![s];
+                    m.extend((0..g.keys()).map(|k| p.keys.get(g.spot(k) as usize).map_or(0, |key| clock_style(&key.live))));
+                    m
+                })
+                .collect();
+            let ch = format!("{}", hash_of(&all.concat()));
+            if self.d.clocks_sent != ch && all.iter().all(|m| link.request(msg::SET_CLOCKS, m).is_ok()) {
+                self.d.clocks_sent = ch;
             }
         }
         let invert = self.d.id().and_then(|id| cfg.decks.get(id)?.invert).unwrap_or(cfg.dial_invert);
@@ -3264,6 +3370,12 @@ mod tests {
         assert_eq!(alone_blob(&Action::DialNext { dial: 0 }, &[d], 0), None); // older firmware
         assert_eq!(alone_blob(&Action::Stopwatch, &[], 4), Some(vec![6, 1, 0, 0, 0, 0]));
         assert_eq!(alone_blob(&Action::Timer { seconds: 90 }, &[], 4), Some(vec![6, 0, 90, 0, 0, 0]));
+        // the time for a V4: now, the offset, and its next change
+        let p = time_now();
+        assert_eq!(p.len(), 12);
+        assert!(u32::from_le_bytes([p[0], p[1], p[2], p[3]]) > 1_700_000_000);
+        assert!(i16::from_le_bytes([p[4], p[5]]).abs() <= 900);
+        assert_eq!((clock_style("time12"), clock_style("date"), clock_style("cpu")), (2, 3, 0));
     }
 
     #[test]

@@ -20,6 +20,8 @@ void displayClear();
 void displayText(int x, int y, int w, int h, const char *s, uint16_t color);
 // Text at a size: 1 is 6 x 8 pixels a letter.
 void displayTextAt(int x, int y, int size, const char *s, uint16_t color);
+// A round clock face with two hands.
+void displayClockFace(int x, int y, int w, int h, int hour, int minute);
 
 inline int along(int i, int n, int span) { return n < 2 ? 0 : (i * span + (n - 1) / 2) / (n - 1); }
 inline int tileX(int key) { return layout.x0 + along(key % COLS, COLS, layout.spanX) - layout.w / 2; }

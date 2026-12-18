@@ -924,6 +924,57 @@ function wifiSettings(box, st) {
   hint('The password goes to the deck over the cable and is stored there, not on this computer. The connection is encrypted, and only this computer can use it.');
 }
 
+const homeDraft = { open: false, host: '', port: '1883', user: '', password: '' };
+function homeSettings(box, st) {
+  const h = st.caps.home, hint = (t) => box.append(el('p', 'hint', t));
+  if (!h) return;
+  section(box, 'Home Assistant');
+  const on = h !== 'off';
+  box.append(seg([[false, 'Off'], [true, 'On']], on || homeDraft.open, (v) => {
+    homeDraft.open = v;
+    if (!v && on) invoke('home_off');
+    renderInspector();
+  }));
+  if (!on && !homeDraft.open) return hint('With Wi-Fi on, the deck can talk to Home Assistant by itself, also without a computer. Every key and dial shows up there, for your automations.');
+  if (st.wireless) return hint('Plug the deck in with its cable to change this.');
+  if (h === 'connected' && !homeDraft.open) {
+    hint('Connected. The keys and dials of this deck are in Home Assistant, under Settings, Devices.');
+  } else if (h === 'connecting' && !homeDraft.open) {
+    hint(st.wifi.state === 'joined' ? 'The deck is looking for Home Assistant…' : 'The deck reaches Home Assistant once it is on Wi-Fi. Turn Wi-Fi on above.');
+  }
+  if (on && !homeDraft.open) {
+    const r = el('div', 'row'), b = el('button', 'ghost', 'Change…');
+    b.onclick = () => { homeDraft.open = true; renderInspector(); };
+    r.append(b);
+    return box.append(r);
+  }
+  const host = el('input'), port = el('input'), user = el('input'), pw = el('input');
+  Object.assign(host, { value: homeDraft.host, placeholder: 'homeassistant.local', maxLength: 63 });
+  Object.assign(port, { value: homeDraft.port, placeholder: '1883', maxLength: 5, inputMode: 'numeric' });
+  Object.assign(user, { value: homeDraft.user, placeholder: 'User name', maxLength: 32, autocomplete: 'off' });
+  Object.assign(pw, { type: 'password', value: homeDraft.password, placeholder: 'Password', maxLength: 64, autocomplete: 'off' });
+  host.oninput = () => { homeDraft.host = host.value; };
+  port.oninput = () => { homeDraft.port = port.value; };
+  user.oninput = () => { homeDraft.user = user.value; };
+  pw.oninput = () => { homeDraft.password = pw.value; };
+  field(box, 'Address of Home Assistant', host);
+  field(box, 'MQTT port', port);
+  field(box, 'MQTT user and password', user);
+  pw.style.marginTop = '6px';
+  box.append(pw);
+  const r = el('div', 'row'), go = el('button', 'ghost', 'Connect to Home Assistant');
+  go.onclick = () => {
+    const p = parseInt(port.value || '1883', 10);
+    if (!host.value.trim()) return toast('Type the address of Home Assistant', true);
+    if (!(p > 0 && p < 65536)) return toast('The port is a number up to 65535', true);
+    invoke('home_setup', { host: host.value, port: p, user: user.value, password: pw.value });
+    Object.assign(homeDraft, { open: false, host: '', port: '1883', user: '', password: '' });
+  };
+  r.append(go);
+  box.append(r);
+  hint('Home Assistant needs its MQTT broker, such as the Mosquitto add-on, and the MQTT integration. Make a user of its own for the deck there. The password goes to the deck over the cable and is stored there, not on this computer.');
+}
+
 async function renderSettings(box) {
   const autostart = await invoke('get_autostart').catch(() => false);
   if (sel.kind !== 'settings') return;
@@ -962,6 +1013,7 @@ async function renderSettings(box) {
     box.append(r);
   }
   if (st.connected && st.caps) wifiSettings(box, st);
+  if (st.connected && st.caps) homeSettings(box, st);
   section(box, 'Language');
   const lg = el('select');
   lg.append(option('', 'The language of this computer'), ...LANGS.map(([v, t]) => own(option(v, t))));
@@ -1618,7 +1670,7 @@ async function init() {
     if (was.updating && !status.updating && status.connected && !status.error && !status.new_firmware) toast('The deck is up to date');
     if (!status.updating) guideStatus(was);
     if (was.page !== status.page || was.connected !== status.connected) renderPages();
-    if (sel.kind === 'settings' && (was.connected !== status.connected || was.syncing !== status.syncing || was.wifi.state !== status.wifi.state)) renderInspector();
+    if (sel.kind === 'settings' && (was.connected !== status.connected || was.syncing !== status.syncing || was.wifi.state !== status.wifi.state || was.caps?.home !== status.caps?.home)) renderInspector();
   });
   listen('deck-selected', (e) => selectDeck(e.payload, true));
   // Closing within the save delay must not lose the last edit.

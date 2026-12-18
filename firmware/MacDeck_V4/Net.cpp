@@ -79,6 +79,7 @@ bool netSetup(const uint8_t *p, uint32_t len) {
 
 const char *netState() { return stage == NET_OFF ? "off" : stage == NET_JOINED ? "joined" : "joining"; }
 const char *netAddress() { return address; }
+bool netJoined() { return stage == NET_JOINED; }
 bool netOpen() { return client && client.connected() && session.open(); }
 uint32_t netRead(uint8_t *dst, uint32_t want) { return netOpen() ? session.read(dst, want) : 0; }
 void netWrite(const uint8_t *p, uint32_t len) { if (netOpen()) session.write(p, len); }

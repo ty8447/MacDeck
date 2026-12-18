@@ -17,6 +17,7 @@ const flip = (names, k) => Object.fromEntries(Object.entries(names).map(([i, v])
 // names of the pins, and which are drawn at the left and the right
 const CHIP = {
   'ESP32-S3-WROOM': [esp, [...n(1, 20), '41'], n(21, 40)],
+  'SON-8C7': [{ 1: 'CLKOUT', 2: 'INT', 3: 'SCL', 4: 'SDA', 5: 'VSS', 6: 'VBACKUP', 7: 'VDD', 8: 'EVI' }, ['7', '6', '5', '8'], ['3', '4', '2', '1']],
   'LGA-8': [{ 1: 'SD2', 2: 'SD3', 3: 'CLK', 4: 'VSS', 5: 'CMD', 6: 'SD0', 7: 'SD1', 8: 'VDD' }, ['3', '5', '6', '7', '1', '2'], ['8', '4']],
   // the screen's cable arrives turned around: its pin 1 is at the last pin of the socket
   'TE-2492111-40': [flip(lcd, 40), n(1, 20), [...n(21, 40), 'MP']],
@@ -95,6 +96,7 @@ function schematic(d) {
   block('BACKLIGHT', 4800, refs('U8 L2 D2 C18 C19 R22 R23'));
   if (part('U13')) block('VOLTAGES OF THE SCREEN', 9800, refs('U13 D4 D5 D6 RV1 L3 D3 C30 C31 C32 R24 R25 C33 C35 C36 R26 C34 C37 C38 C39 C40 C41 R27 R28 C42 C43 C44 C45 C46 R29 R30 R31 R32 C47 C48'));
   block('STORAGE FOR PICTURES', 5600, refs('U2 R9 R10 R11 R12 R13 C4 C5'));
+  block('CLOCK', 4800, refs('U15 C28 R33 C29'));
   block('CHIPS THAT READ THE KEYS AND DIALS', 9200, [...d.chips.map((c) => c.ref), ...d.chips.map((c) => 'C' + (20 + c.addr))]);
   if (d.dials.length) block('PUSH DIALS', 6000, of(/^ENC/));
   block('KEYS', 9600, of(/^SW/));

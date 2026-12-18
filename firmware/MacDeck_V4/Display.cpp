@@ -156,3 +156,21 @@ void displayDefaultTile(int key) {
   snprintf(n, sizeof n, "%d", key + 1);
   displayTextAt(x + 12, y + 10, 3, n, 0x8410);
 }
+
+static void thick(int x0, int y0, int x1, int y1, int t, uint16_t c) {
+  for (int dx = -t / 2; dx <= t / 2; dx++)
+    for (int dy = -t / 2; dy <= t / 2; dy++) canvas.drawLine(x0 + dx, y0 + dy, x1 + dx, y1 + dy, c);
+}
+
+void displayClockFace(int x, int y, int w, int h, int hour, int minute) {
+  int cx = x + w / 2, cy = y + h / 2, r = min(w, h) * 42 / 100, t = max(2, r / 12);
+  for (int i = 0; i < 12; i++) {
+    float a = i * PI / 6;
+    int in = i % 3 ? r * 85 / 100 : r * 75 / 100;
+    thick(cx + sin(a) * in, cy - cos(a) * in, cx + sin(a) * r, cy - cos(a) * r, i % 3 ? t / 2 : t, i % 3 ? 0x8410 : 0xFFFF);
+  }
+  float ah = ((hour % 12) + minute / 60.0f) * PI / 6, am = minute * PI / 30;
+  thick(cx, cy, cx + sin(ah) * r * 0.5f, cy - cos(ah) * r * 0.5f, t * 2, 0xFFFF);
+  thick(cx, cy, cx + sin(am) * r * 0.8f, cy - cos(am) * r * 0.8f, t, 0x5D5F);
+  canvas.fillCircle(cx, cy, t * 2, 0xFFFF);
+}

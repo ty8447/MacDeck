@@ -45,6 +45,9 @@ pub mod msg {
     pub const PAGE_ACTIONS: u8 = 0x1E;
     pub const SET_BOARD: u8 = 0x1F;
     pub const BT_SETUP: u8 = 0x20;
+    pub const SET_TIME: u8 = 0x21;
+    pub const SET_CLOCKS: u8 = 0x22;
+    pub const HOME_SETUP: u8 = 0x23;
     pub const CAPS: u8 = 0x84;
     pub const DIAL_PRESS: u8 = 0x92;
     pub const ACK: u8 = 0x80;
@@ -117,6 +120,11 @@ pub struct Caps {
     /// Percent, or -1.
     pub battery_level: i32,
     pub charging: bool,
+    /// V4: "chip" when it has a clock chip, "memory" when it keeps the time only while it runs. Empty before.
+    pub clock: String,
+    pub time_known: bool,
+    /// V4: Home Assistant, "off", "connecting" or "connected". Empty before.
+    pub home: String,
     /// x0, y0, span x, span y, key width, key height. See Layout in the firmware's Config.h.
     pub layout: [i16; 6],
 }
@@ -124,7 +132,7 @@ pub struct Caps {
 /// Firmware before 0.4 cannot describe itself.
 impl Default for Caps {
     fn default() -> Self {
-        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, dial_modes: 0, chip: "rp2040".into(), needs_board: false, bluetooth: "off".into(), battery_level: -1, charging: false, layout: [0; 6] }
+        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, dial_modes: 0, chip: "rp2040".into(), needs_board: false, bluetooth: "off".into(), battery_level: -1, charging: false, clock: String::new(), time_known: false, home: String::new(), layout: [0; 6] }
     }
 }
 

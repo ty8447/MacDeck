@@ -79,6 +79,9 @@ Every app-to-deck frame gets an `ACK` with the same `seq`. Wait for it before se
 | 0x1E | PAGE_ACTIONS | page u8, then for every slot: its length u8 (0 for none) and an action (below). Saved to flash (firmware 0.10) |
 | 0x1F | SET_BOARD | V4 only: the `layout.json` that the board maker made for this board, as text. The deck checks it, keeps it and starts again with it. Only over USB |
 | 0x20 | BT_SETUP | V4 only: the 32-byte key of the app's Bluetooth link. Only over USB |
+| 0x21 | SET_TIME | V4 only: u32 seconds since 1970 (UTC), i16 offset of the local time in minutes, u32 when that offset changes next (0: never) and i16 the offset after it. The deck keeps it in its clock chip |
+| 0x22 | SET_CLOCKS | V4 only: a page, then for each key how the deck draws the time on it when the app is not there: 0 not, 1 24 hours, 2 12 hours, 3 the date, 4 a clock face |
+| 0x23 | HOME_SETUP | V4 only: 0 to switch Home Assistant off, or 1, the port u16, then the address, the user and the password of the MQTT broker, each with a 0 after it. Only over USB |
 | 0x17 | GET_CAPS | none. The deck replies with `CAPS` |
 | 0x16 | ANIM_STATS | none. The deck replies with `STATS` |
 | 0x15 | SET_LAYOUT | x0 u16, y0 u16 (center of key 1), span x u16, span y u16 (first to last column / row, center to center), w u16, h u16 (one key). Saved, then redrawn |
@@ -128,7 +131,7 @@ Key combos and media keys are held for as long as the deck key is held. Dials ta
 
 ## V4
 
-The V4 (ESP32-S3, `firmware/MacDeck_V4`) speaks the same protocol. Its CAPS has `"chip":"esp32s3"`, `"links":["usb","wifi","bluetooth"]`, `"battery_level"` (percent, or -1 without a battery), `"charging"`, `"bluetooth"` (`off`, `on` or `paired`) and `"panels"`, the cutouts for information in pixels. A new V4 does not know its board: CAPS says `"needs_board":true`, HELLO gives 0 keys, and it takes nothing but HELLO, GET_CAPS, SET_BOARD, REBOOT and the update messages until it has its `layout.json`. Its firmware updates are the ESP32 program itself (`MacDeck_V4.ino.bin`), with the same FW_BEGIN, FW_DATA and FW_END, over USB or Wi-Fi. HELLO's storage figures are capped at 4 GB.
+The V4 (ESP32-S3, `firmware/MacDeck_V4`) speaks the same protocol. Its CAPS has `"chip":"esp32s3"`, `"links":["usb","wifi","bluetooth"]`, `"battery_level"` (percent, or -1 without a battery), `"charging"`, `"bluetooth"` (`off`, `on` or `paired`) and `"panels"`, the cutouts for information in pixels, `"clock"` (`chip` when it has the clock chip, `memory` when not), `"time_known"` and `"home"` (`off`, `connecting` or `connected`). A new V4 does not know its board: CAPS says `"needs_board":true`, HELLO gives 0 keys, and it takes nothing but HELLO, GET_CAPS, SET_BOARD, REBOOT and the update messages until it has its `layout.json`. Its firmware updates are the ESP32 program itself (`MacDeck_V4.ino.bin`), with the same FW_BEGIN, FW_DATA and FW_END, over USB or Wi-Fi. HELLO's storage figures are capped at 4 GB.
 
 ## Bluetooth
 

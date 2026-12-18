@@ -8,6 +8,7 @@
 void netBegin();
 bool netSetup(const uint8_t *p, uint32_t len);   // NET_SETUP payload: switches it on or off, and saves it
 void netPoll(bool usbOpen);
+bool netJoined();                               // on the Wi-Fi network
 bool netOpen();                                  // an app is connected and has proved that it knows the key
 uint32_t netRead(uint8_t *dst, uint32_t want);   // 0 if nothing is waiting
 void netWrite(const uint8_t *p, uint32_t len);

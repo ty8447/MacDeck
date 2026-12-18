@@ -251,6 +251,17 @@ fn wifi_off(eng: State<Engine>) {
     send_here(&eng, Cmd::Wifi(None));
 }
 
+/// A V4 on Wi-Fi talks to Home Assistant's MQTT broker by itself.
+#[tauri::command]
+fn home_setup(eng: State<Engine>, host: String, port: u16, user: String, password: String) {
+    send_here(&eng, Cmd::Home(Some((host, port, user, password))));
+}
+
+#[tauri::command]
+fn home_off(eng: State<Engine>) {
+    send_here(&eng, Cmd::Home(None));
+}
+
 #[tauri::command]
 fn repair_deck(eng: State<Engine>) {
     send(&eng, Cmd::Repair);
@@ -603,6 +614,8 @@ fn main() {
             sound_devices,
             update_deck,
             send_board,
+            home_setup,
+            home_off,
             repair_deck,
             split_picture,
             pick_folder,
