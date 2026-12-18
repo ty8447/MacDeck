@@ -177,7 +177,8 @@ impl Manifest {
             .slots
             .iter()
             .map(|(id, &slot)| {
-                let h: String = (0..keys).map(|k| self.keys.get(&(slot, k)).map_or(NO_ICON, |h| h.as_str())).collect();
+                // six characters each, or the whole manifest is unreadable next time
+                let h: String = (0..keys).map(|k| self.keys.get(&(slot, k)).and_then(|h| h.get(..6)).filter(|h| h.len() == 6).unwrap_or(NO_ICON)).collect();
                 (id.clone(), (slot, h))
             })
             .collect();
@@ -2074,7 +2075,8 @@ impl State {
                 }
                 // keys with live values get a picture too, for the deck alone: what they show without the app
                 let want = (!key.is_blank() || key.is_live()).then(|| match offline(&key, &page.dials) {
-                    Some((r, t)) => format!("{}{}", render::look_hash(&key, tile), &hash_of(format!("{r:?}{t:?}").as_bytes())[..6]),
+                    // the manifest keeps six characters for each key
+                    Some((r, t)) => hash_of(format!("{}{r:?}{t:?}", render::look_hash(&key, tile)).as_bytes())[..6].to_string(),
                     None => render::look_hash(&key, tile),
                 });
                 let have = man.keys.get(&(slot, k)).cloned();
@@ -3178,6 +3180,13 @@ mod tests {
         assert_eq!(text(&key("time24", Action::None)).as_deref(), Some("--:--"));
         assert_eq!(text(&key("cpu", Action::None)).as_deref(), Some("–"));
         assert_eq!(text(&key("", Action::None)), None);
+        // what sync stores for a live key fits the manifest, which keeps six characters for each key
+        let mut m = Manifest::default();
+        m.slots.insert("a".into(), 0);
+        m.keys.insert((0, 0), "abcdefghijkl".into());
+        m.keys.insert((0, 1), "abcdef".into());
+        let d = Manifest::decode(&m.encode(15), 15).expect("readable");
+        assert_eq!((d.keys.get(&(0, 0)).map(|s| s.as_str()), d.keys.get(&(0, 1)).map(|s| s.as_str())), (Some("abcdef"), Some("abcdef")));
         let dial = |name: &str| config::Dial { name: name.into(), ..Default::default() };
         let mut d = dial("Volume");
         d.more = vec![dial("Zoom"), dial("Scroll")];
