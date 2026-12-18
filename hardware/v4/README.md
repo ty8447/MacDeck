@@ -82,6 +82,20 @@ The ground copper on the two outer sides is only in the Gerber files and in the 
 - The ribbon between the boards needs its contacts on opposite sides at the two ends.
 - Compare + and - of your battery with the board before you plug it in. The plugs are the same everywhere, the wires are not.
 
+## Connections
+
+The deck is meant to work three ways, each on its own or several at once. The board needs nothing more for this: the controller, an ESP32-S3, has Wi-Fi and Bluetooth with one antenna, and the area in front of it is kept free of copper on both boards.
+
+| | USB cable | Wi-Fi | Bluetooth |
+| --- | --- | --- | --- |
+| Shortcuts, media keys | yes | through the app | yes, also without the app, as a wireless keyboard |
+| Keys and dials to the app | yes | yes | yes |
+| Changing pages, live values, timers | yes | yes | yes |
+| Storing new pictures | fast | fast | slow: use the cable or Wi-Fi for that |
+| Power | from the cable | battery | battery |
+
+Bluetooth here is Bluetooth Low Energy, the only kind the ESP32-S3 has. Windows 10 and 11, macOS, Linux, iPads and Android pair with it as a keyboard. A page of new pictures is a few hundred kilobytes, which takes far longer over Bluetooth than over Wi-Fi, so the app sends pictures over the cable or Wi-Fi when it can, and over Bluetooth only the rest.
+
 ## Use it
 
 - **POWER** is for battery use: one press turns the deck on, the next one turns it off. With a USB cable it is always on.
@@ -90,12 +104,12 @@ The ground copper on the two outer sides is only in the Gerber files and in the 
 ## Still to prove
 
 - The land patterns of all parts, best against real parts.
-- The firmware does not support this board yet.
+- The firmware does not support this board yet, so USB, Wi-Fi and Bluetooth are all still to write and test.
 - The power supply of the 8 and 10.1 inch screens, and how fast the controller can draw on them. Both are near the limit of what it can do.
 - The screen cables. Their width, length and contacts come from the drawings of the five screens below. Another screen of the same size can have another cable: compare it before you order. If a cable is longer or stiffer than planned, its socket sits in the wrong place.
 - The power button and its chip.
 - How fast the storage is. It has all four data wires, and its maker promises at least 8 MB/s for writing. The pictures of a page should stay in the memory of the controller, so that a key press never waits for the storage.
-- Wi-Fi range next to the metal back of the screen.
+- Wi-Fi and Bluetooth range next to the metal back of the screen.
 
 The pictures of the parts on the page are drawn from the 3D models of the KiCad libraries (CC BY-SA 4.0).
 

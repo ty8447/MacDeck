@@ -10,6 +10,7 @@ There are three variants, and all of them work with the same app.
 | Dials | 2 | up to 6, with push buttons | up to 4 plug-in modules, optional |
 | Boards to order | 2 | 2 | none |
 | Battery | no | yes, optional | yes, optional |
+| Connection | USB, Wi-Fi | USB, Wi-Fi, Bluetooth (planned in the firmware) | USB, Wi-Fi |
 | Status | Built and in use | Boards drawn, nobody has built one. No firmware yet | Planned, not built or tested |
 
 ## V3, the original
