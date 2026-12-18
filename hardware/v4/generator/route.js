@@ -207,6 +207,42 @@ function attempt(d, log, T) {
   }
   const open = nets.filter((n) => { return !n.paths.length || alone(n, () => clash(n)); }).map((n) => n.name);
 
+  // ---- straighten: the search on the grid draws a slanted wire as a staircase of short pieces. Where there is room,
+  // a stretch becomes one straight and one diagonal piece, as a person would draw it
+  if (!open.length && !failed.length) for (const n of nets) if (n.paths.length) { lay(n, -1); const ends = new Set(n.paths.flatMap((p) => [p[0], p[p.length - 1]]).map(([l, i]) => l * N + i)); n.paths = n.paths.map((p) => straighten(n, p, ends)); lay(n, 1); }
+  // ends: where the other wires of the net meet this one, which have to stay
+  function straighten(net, p, ends) {
+    const ok = (l, i) => { const o = fixed[l][net.kind][i]; return (o === 0 || o === net.id) && !busy[l][net.kind][i]; };
+    // the cells from a to b, without a: diagonal first or straight first, whichever has room
+    const seg = (l, a, b) => {
+      const ax = a % W, ay = (a - ax) / W, bx = b % W, by = (b - bx) / W, dx = bx - ax, dy = by - ay, sx = Math.sign(dx), sy = Math.sign(dy), d = Math.min(Math.abs(dx), Math.abs(dy));
+      const flat = Math.abs(dx) > Math.abs(dy) ? [sx, 0] : [0, sy], f = Math.max(Math.abs(dx), Math.abs(dy)) - d;
+      for (const order of [[[sx, sy, d], [...flat, f]], [[...flat, f], [sx, sy, d]]]) {
+        const out = []; let x = ax, y = ay, good = true;
+        for (const [u, v, k] of order) for (let j = 0; j < k && good; j++) { x += u; y += v; const i = y * W + x; if (i !== b && !ok(l, i)) good = false; else out.push(i); }
+        if (good) return out;
+      }
+      return null;
+    };
+    const out = [p[0]];
+    let s = 0;
+    while (s < p.length - 1) {
+      let best = s + 1, cells = [p[s + 1][1]];
+      if (p[s + 1][0] === p[s][0]) {
+        for (let e = s + 2; e < p.length && p[e][0] === p[s][0] && e - best <= 60 && !ends.has(p[e - 1][0] * N + p[e - 1][1]); e++) { const c = seg(p[s][0], p[s][1], p[e][1]); if (c) { best = e; cells = c; } }
+      }
+      const l = p[best][0];
+      for (const i of cells) out.push([l, i]);
+      s = best;
+    }
+    // a shortcut can make the wire come back over itself: leave out such a loop, unless another wire meets it there
+    for (let k = 0; k < out.length; k++) {
+      const key = (q) => q[0] * N + q[1], j = out.findIndex((q, m) => m > k && key(q) === key(out[k]));
+      if (j > k && !out.slice(k + 1, j).some((q) => ends.has(key(q)))) { out.splice(k + 1, j - k); k--; }
+    }
+    return out;
+  }
+
   // ---- cells to lines
   const tracks = [], vias = solid.map((v) => ({ ...v })), key = new Set();
   for (const n of nets) {
