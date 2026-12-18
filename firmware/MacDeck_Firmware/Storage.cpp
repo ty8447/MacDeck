@@ -104,7 +104,7 @@ bool storageLoadPageActions(int page, uint8_t actions[SLOTS][ACTION_MAX]) {
   memset(actions, 0, SLOTS * ACTION_MAX);
   File f = LittleFS.open(actionPath(page), "r");
   if (!f) return false;
-  bool ok = f.read((uint8_t *)actions, SLOTS * ACTION_MAX) == SLOTS * ACTION_MAX;
+  bool ok = f.read((uint8_t *)actions, SLOTS * ACTION_MAX) >= SLOT_MODE0 * ACTION_MAX;   // 0.10 had no other dial functions
   f.close();
   if (!ok) memset(actions, 0, SLOTS * ACTION_MAX);
   return ok;

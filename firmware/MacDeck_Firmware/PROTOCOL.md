@@ -15,6 +15,8 @@ The deck stores up to 64 pages of icons and animations in its own flash and draw
 
 From firmware 0.10 (`page_actions` in CAPS) every page has its own standalone actions, sent with `PAGE_ACTIONS`, and a key with a page action changes the page on the deck itself. So pages and profiles work without the app, on a cable or a power supply. When the app disconnects, the deck stays on its page if that page has actions, and goes home otherwise. Older firmware keeps only the actions of the home page, sent with `SET_ACTION`.
 
+From firmware 0.11 (`dial_modes` in CAPS, 4) the slots after the dial pushes hold the other functions of each dial: for dial d and function m (1 to 3), slot `SLOT_DIAL_PRESS0 + DIALS + (d × 3 + m − 1) × 3` turns left, the next one turns right, and the one after pushes. Keys with live values get a stored picture too, which shows what they can without the app: the time a timer starts from, and a dash for a value only the computer knows.
+
 Keys and dials come first: the deck handles them between the pictures of a page and between the frames of animations, so a press never waits until a whole page is drawn. A page key pressed while a page is drawn stops that drawing and shows the new page.
 
 ## Modes
@@ -103,6 +105,8 @@ That is for 5 x 3 keys and 2 dials. In general, with K keys and D dials: the key
 | 3 | type text | ASCII bytes (US layout) |
 | 4 | MIDI (firmware 0.9) | three bytes of a MIDI message for the press, then three for the release. A first byte of 0 sends nothing |
 | 5 | Page (firmware 0.10) | 0 and the page to show, or 1 for the page shown before and the page to show when there is none (0xFF: stay). The deck remembers the last 8 pages |
+| 6 | Timer (firmware 0.11) | 0 for a timer or 1 for a stopwatch, then seconds u32. The deck counts and shows the time itself while the app is away, with a red frame while it runs. A press starts or stops a timer, and stops or continues a stopwatch |
+| 7 | Dial function (firmware 0.11) | dial u8, how many functions (up to `dial_modes` in CAPS), then their names, each with a 0 after it. A press switches the dial to its next function, and the key shows that function's name |
 
 Key combos and media keys are held for as long as the deck key is held. Dials tap once per click.
 

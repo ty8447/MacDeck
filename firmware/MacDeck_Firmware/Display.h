@@ -15,7 +15,9 @@ bool displayBlitFile(fs::File &f, int x, int y, int w, int h);
 void displayFillRect(int x, int y, int w, int h, uint16_t color);  // done by the display chip
 void displayDefaultTile(int key);                                   // gray tile with the key number
 
-void displayClear();                                                // whole screen black
+void displayClear();
+// One line of text in the middle of a rectangle, as large as fits, in the display chip's own font.
+void displayText(int x, int y, int w, int h, const char *s, uint16_t color);                                                // whole screen black
 
 // How far the i-th of n keys is from the first.
 inline int along(int i, int n, int span) { return n < 2 ? 0 : (i * span + (n - 1) / 2) / (n - 1); }

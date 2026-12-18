@@ -715,6 +715,69 @@ fn page_blob(cfg: &Config, from: usize, a: &Action, slots: &BTreeMap<String, u8>
     slots.get(&cfg.pages.get(to)?.id).map(|s| vec![5, 0, *s])
 }
 
+/// What a key with a live value shows on the deck without the app: its value as far as it is known, and a dash for what only
+/// the computer can tell. None for keys that show nothing live, or that a plugin draws.
+fn offline(key: &Key, dials: &[config::Dial]) -> Option<(Option<Reading>, Option<String>)> {
+    let dash = |label: &str| Some((Some(Reading { text: "–".into(), label: label.into(), below: "No data".into(), ..Default::default() }), None));
+    match &key.action {
+        Action::Timer { seconds } => return Some((None, Some(countdown(*seconds as u64)))),
+        Action::Focus { work, rest, long } => return Some((Some(Reading { text: countdown(part_length(*work, *rest, *long, 0).as_secs()), label: "Focus 1".into(), ..Default::default() }), None)),
+        Action::Stopwatch => return Some((Some(Reading { text: "0:00".into(), label: "Stopwatch".into(), ..Default::default() }), None)),
+        Action::Plugin { .. } => return None,
+        _ => {}
+    }
+    match key.live.as_str() {
+        "" => None,
+        "time24" | "time12" | "clock" => Some((None, Some("--:--".into()))),
+        "date" => Some((None, Some("–".into()))),
+        "volume" => Some((None, Some("–%".into()))),
+        l if l.starts_with("dial") => {
+            let d = l.as_bytes().get(4).map_or(0, |b| b.wrapping_sub(b'1')) as usize;
+            Some((None, Some(dials.get(d).map(|f| f.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("Dial {}", d + 1)).replace(' ', "\n"))))
+        }
+        "weather" => Some((Some(Reading { text: "–°".into(), label: "Weather".into(), below: "No data".into(), ..Default::default() }), None)),
+        "song" => Some((Some(Reading { text: "–".into(), label: "No music".into(), ..Default::default() }), None)),
+        "cover" => Some((Some(Reading { label: "No cover".into(), ..Default::default() }), None)),
+        "meeting" => dash("Meeting"),
+        "level" => dash("Level"),
+        "lufs" => dash("LUFS"),
+        "down" => dash("Download"),
+        "up" => dash("Upload"),
+        "ping" => dash("Ping"),
+        "disk" => dash("Disk"),
+        "value" => dash(""),
+        l => dash(&l.to_uppercase()),
+    }
+}
+
+/// Timers and dial functions for firmware 0.11, which runs them itself.
+fn alone_blob(a: &Action, dials: &[config::Dial], modes: u8) -> Option<Vec<u8>> {
+    if modes == 0 {
+        return None;
+    }
+    let timer = |kind: u8, s: u32| { let mut v = vec![6, kind]; v.extend(s.to_le_bytes()); Some(v) };
+    match a {
+        Action::Timer { seconds } => timer(0, *seconds),
+        Action::Focus { work, .. } => timer(0, work.clamp(&1, &600) * 60),
+        Action::Stopwatch => timer(1, 0),
+        Action::DialNext { dial } => {
+            let d = dials.get(*dial as usize)?;
+            let n = (d.more.len() + 1).min(modes as usize) as u8;
+            let mut v = vec![7, *dial, n];
+            for f in std::iter::once(d).chain(d.more.iter()).take(n as usize) {
+                let name: Vec<u8> = f.name.bytes().filter(|b| b.is_ascii_graphic() || *b == b' ').take(14).collect();
+                if v.len() + name.len() + 1 > 64 {
+                    break;
+                }
+                v.extend(name);
+                v.push(0);
+            }
+            Some(v)
+        }
+        _ => None,
+    }
+}
+
 fn hash_of(data: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     format!("{:x}", Sha256::digest(data))[..16].to_string()
@@ -2009,7 +2072,11 @@ impl State {
                 if !states {
                     key.on = None; // older firmware has no room for it
                 }
-                let want = (!key.is_blank()).then(|| render::look_hash(&key, tile));
+                // keys with live values get a picture too, for the deck alone: what they show without the app
+                let want = (!key.is_blank() || key.is_live()).then(|| match offline(&key, &page.dials) {
+                    Some((r, t)) => format!("{}{}", render::look_hash(&key, tile), &hash_of(format!("{r:?}{t:?}").as_bytes())[..6]),
+                    None => render::look_hash(&key, tile),
+                });
                 let have = man.keys.get(&(slot, k)).cloned();
                 if want != have {
                     todo.push((slot, k, want, pi));
@@ -2049,7 +2116,7 @@ impl State {
             let tag = (*slot, *k);
             let result = match want {
                 None => link.request(msg::DELETE, &[*slot, *k]).map(|_| ()),
-                Some(_) => self.upload_key(&link, *slot, *k, &cfg.pages[*pi].keys[g.spot(*k) as usize], tile, states),
+                Some(_) => self.upload_key(&link, *slot, *k, &cfg.pages[*pi].keys[g.spot(*k) as usize], &cfg.pages[*pi].dials, tile, states),
             };
             match result {
                 Ok(()) => match want {
@@ -2082,10 +2149,11 @@ impl State {
         let (dials, dial0) = (g.dials as usize, (g.keys() as usize).max(16));
         let push0 = dial0 + dials * 2;
         let pages_too = caps.page_actions;
+        let modes = if knows_push { caps.dial_modes } else { 0 }; // the slots of firmware 0.11 follow those of the pushes
         let blobs_of = |pi: usize| -> Vec<Vec<u8>> {
             let page = &cfg.pages[pi];
-            let blob = |a: &Action| deck_blob(a).or_else(|| if pages_too { page_blob(&cfg, pi, a, &slots) } else { None });
-            let mut out: Vec<Vec<u8>> = vec![vec![0]; if knows_push { push0 + dials } else { push0 }];
+            let blob = |a: &Action| deck_blob(a).or_else(|| if pages_too { page_blob(&cfg, pi, a, &slots) } else { None }).or_else(|| alone_blob(a, &page.dials, modes));
+            let mut out: Vec<Vec<u8>> = vec![vec![0]; if knows_push { push0 + dials } else { push0 } + if modes > 0 { dials * (modes as usize - 1) * 3 } else { 0 }];
             // the deck alone cannot count down, so such a key does nothing without the app
             for k in 0..g.keys() {
                 if let Some(b) = page.keys.get(g.spot(k) as usize).filter(|key| key.wait == 0).and_then(|key| blob(&key.action)) {
@@ -2100,6 +2168,15 @@ impl State {
                 }
                 if let (true, Some(b)) = (knows_push, blob(&dial.press)) {
                     out[push0 + d] = b;
+                }
+                // its other functions, which a key switches on the deck alone
+                for (m, f) in dial.more.iter().take((modes as usize).saturating_sub(1)).enumerate() {
+                    let at = push0 + dials + (d * (modes as usize - 1) + m) * 3;
+                    for (j, a) in [&f.left, &f.right, &f.press].into_iter().enumerate() {
+                        if let Some(b) = blob(a) {
+                            out[at + j] = b;
+                        }
+                    }
                 }
             }
             out
@@ -2170,9 +2247,27 @@ impl State {
         self.d.live_sent.clear();
     }
 
-    fn upload_key(&self, link: &Link, slot: u8, k: u8, key: &Key, tile: render::Tile, states: bool) -> Result<(), String> {
+    fn upload_key(&self, link: &Link, slot: u8, k: u8, key: &Key, dials: &[config::Dial], tile: render::Tile, states: bool) -> Result<(), String> {
         let moving = !key.is_live();
-        self.upload(link, slot, k, &key.look(), moving, tile)?;
+        match (offline(key, dials), render::system_font()) {
+            (Some((reading, text)), Some(font)) => {
+                let look = key.look();
+                let mut img = render::still(&look, &self.paths, tile)?;
+                let title = look.overlay.is_some().then_some(look.title_pos.as_str());
+                let color = render::parse_color(&look.title_color);
+                match (&reading, &text) {
+                    (Some(r), _) => render::reading(&mut img, &font, r, color, title),
+                    (None, Some(t)) => render::draw_text(&mut img, &font, t, color, title),
+                    _ => {}
+                }
+                let mut p = vec![slot, k];
+                p.extend_from_slice(&(tile.0 as u16).to_le_bytes());
+                p.extend_from_slice(&(tile.1 as u16).to_le_bytes());
+                p.extend(render::to_rgb565(&img, 0, 0, tile.0, tile.1));
+                link.request(msg::SAVE_ICON, &p)?;
+            }
+            _ => self.upload(link, slot, k, &key.look(), moving, tile)?,
+        }
         match &key.on {
             _ if !states => Ok(()),
             Some(on) => self.upload(link, slot, k | 0x80, on, moving, tile),
@@ -3072,6 +3167,24 @@ mod tests {
         assert_eq!(go(0, "next", "all"), None); // the other decks need the app
         assert_eq!(go(0, "gone", ""), None);
         assert_eq!(page_blob(&c, 0, &Action::Stopwatch, &slots), None);
+    }
+
+    #[test]
+    fn keys_show_something_on_the_deck_alone() {
+        let key = |live: &str, action: Action| Key { live: live.into(), action, ..Default::default() };
+        let text = |k: &Key| offline(k, &[]).map(|(r, t)| t.unwrap_or_else(|| r.unwrap().text));
+        assert_eq!(text(&key("", Action::Timer { seconds: 300 })).as_deref(), Some("5:00"));
+        assert_eq!(text(&key("weather", Action::None)).as_deref(), Some("–°"));
+        assert_eq!(text(&key("time24", Action::None)).as_deref(), Some("--:--"));
+        assert_eq!(text(&key("cpu", Action::None)).as_deref(), Some("–"));
+        assert_eq!(text(&key("", Action::None)), None);
+        let dial = |name: &str| config::Dial { name: name.into(), ..Default::default() };
+        let mut d = dial("Volume");
+        d.more = vec![dial("Zoom"), dial("Scroll")];
+        assert_eq!(alone_blob(&Action::DialNext { dial: 0 }, &[d.clone()], 4), Some(b"\x07\x00\x03Volume\0Zoom\0Scroll\0".to_vec()));
+        assert_eq!(alone_blob(&Action::DialNext { dial: 0 }, &[d], 0), None); // older firmware
+        assert_eq!(alone_blob(&Action::Stopwatch, &[], 4), Some(vec![6, 1, 0, 0, 0, 0]));
+        assert_eq!(alone_blob(&Action::Timer { seconds: 90 }, &[], 4), Some(vec![6, 0, 90, 0, 0, 0]));
     }
 
     #[test]

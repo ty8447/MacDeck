@@ -45,6 +45,20 @@ bool layoutValid(const Layout &l) {
 
 void displayClear() { tft.fillScreen(RA8875_BLACK); }
 
+void displayText(int x, int y, int w, int h, const char *s, uint16_t color) {
+  int n = strlen(s), e = 3;
+  while (e > 0 && (n * 8 * (e + 1) > w - 6 || 16 * (e + 1) > h - 6)) e--;
+  int cw = 8 * (e + 1), fit = (w - 4) / cw;
+  if (n > fit) n = fit;
+  window(0, 0, SCREEN_W - 1, SCREEN_H - 1);   // the pictures leave a smaller window behind
+  tft.textMode();
+  tft.textSetCursor(x + (w - n * cw) / 2, y + (h - 16 * (e + 1)) / 2);
+  tft.textTransparent(color);
+  tft.textEnlarge(e);
+  tft.textWrite(s, n);
+  tft.graphicsMode();
+}
+
 static bool blitting;
 void displayBlitBegin(int x, int y, int w, int h) {
   window(x, y, x + w - 1, y + h - 1);

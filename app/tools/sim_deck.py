@@ -172,7 +172,7 @@ class Sim:
             note = str(self.layout)
         elif t == 0x17:
             self.send(0x84, seq, json.dumps(dict(
-                model=os.environ.get("SIM_MODEL", "Simulated deck"), id=os.environ.get("SIM_ID", "SIM"), cols=COLS, rows=ROWS, dials=DIALS, dial_buttons="optional", states=True, midi=self.modern((0, 9)), page_actions=self.modern((0, 10)), layout=self.layout, **(dict(
+                model=os.environ.get("SIM_MODEL", "Simulated deck"), id=os.environ.get("SIM_ID", "SIM"), cols=COLS, rows=ROWS, dials=DIALS, dial_buttons="optional", states=True, midi=self.modern((0, 9)), page_actions=self.modern((0, 10)), dial_modes=4 if self.modern((0, 11)) else 0, layout=self.layout, **(dict(
                     links=["usb", "wifi"], wifi="off" if not self.net else "joining" if time.time() < self.net_at or self.net[0] == "wrong" else "joined",
                     address="127.0.0.1" if self.net and time.time() > self.net_at else "", safe_update=True, rolled_back=self.rolled_back,
                     trial=time.time() < self.trial_end) if self.modern() else dict(links=["usb"])))).encode())

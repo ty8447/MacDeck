@@ -33,6 +33,12 @@ static int currentPage = 0;   // page 0 is home: shown at power-on
 static int pendingPage = -1;  // a key asked for this page while the deck was busy drawing
 static uint8_t history[8], historyLen;   // pages shown before, for "back"
 static bool pageActions;      // the current page has actions of its own (app 1.7 and newer)
+static uint8_t dialMode[DIALS + 1];   // which function of each dial, on the deck alone
+
+// Timers and stopwatches that run on the deck alone. A timer counts down from len, a stopwatch shows time since t0.
+struct Run { bool on, going; uint8_t page, key, kind; uint32_t t0, len, shown; };
+static Run runs[8];
+static const uint16_t RUN_RED = 0xE1C6;
 
 static uint64_t stateMask[PAGES];   // bit per key: show its second look
 static uint32_t flashEnd[KEYS];
@@ -98,9 +104,11 @@ static void loadActions(int page) {
   if (!pageActions && page == 0 && (!storageOk || !storageLoadActions(actions))) defaultActions();
 }
 
+static void drawRun(Run &r);
+static void drawMode(int k);
 static void showPage(int page) {
   pendingPage = -1;
-  if (page != currentPage) loadActions(page);
+  if (page != currentPage) { loadActions(page); memset(dialMode, 0, sizeof dialMode); }
   animStopAll();
   memset(flashEnd, 0, sizeof flashEnd);
   appMask = 0;
@@ -112,6 +120,7 @@ static void showPage(int page) {
     if (pendingPage >= 0) return;   // a key asked for another page: no need to finish this one
   }
   if (storageOk) animStartPage(page);
+  for (Run &r : runs) if (r.on && r.page == page) { r.shown = ~0u; drawRun(r); }
   for (int k = 0; k < KEYS; k++) keyPainted(k);
 }
 
@@ -139,6 +148,73 @@ static void goPage(const uint8_t *a) {
     history[historyLen++] = currentPage;
   }
   pendingPage = to;
+}
+
+// ---------------- timers and dial functions on the deck alone ----------------
+static uint32_t runSeconds(const Run &r) {
+  uint32_t passed = r.going ? millis() - r.t0 : r.t0;   // a stopwatch that waits keeps what it had in t0
+  return r.kind ? passed / 1000 : (r.len > passed ? (r.len - passed + 999) / 1000 : 0);
+}
+static void drawRun(Run &r) {
+  uint32_t s = runSeconds(r);
+  if (s == r.shown || r.page != currentPage || !displayOk || (hostMode && protocolLinkOpen())) return;   // with the app, it draws
+  r.shown = s;
+  char t[12];
+  if (s >= 3600) snprintf(t, sizeof t, "%lu:%02lu:%02lu", s / 3600, s / 60 % 60, s % 60); else snprintf(t, sizeof t, "%lu:%02lu", s / 60, s % 60);
+  int k = r.key;
+  animStop(k);
+  displayFillRect(tileX(k), tileY(k), layout.w, layout.h, 0);
+  displayText(tileX(k), tileY(k), layout.w, layout.h, t, 0xFFFF);
+  if (r.going) frame(k, 0, max(3, layout.w / 20), RUN_RED);
+  keyPainted(k);
+}
+static void pressTimer(int k, const uint8_t *a) {
+  uint32_t len = a[2] | a[3] << 8 | (uint32_t)a[4] << 16 | (uint32_t)a[5] << 24;
+  for (Run &r : runs) if (r.on && r.page == currentPage && r.key == k) {
+    if (a[1]) {                                   // a stopwatch waits, and goes on with the next press
+      if (r.going) { r.t0 = millis() - r.t0; r.going = false; } else { r.t0 = millis() - r.t0; r.going = true; }
+      r.shown = ~0u; drawRun(r);
+    } else { r.on = false; redrawKey(k); }        // a timer that runs is stopped
+    return;
+  }
+  for (Run &r : runs) if (!r.on) {
+    r = Run{true, true, (uint8_t)currentPage, (uint8_t)k, a[1], millis(), len * 1000, ~0u};
+    drawRun(r);
+    return;
+  }
+}
+static void tickRuns() {
+  for (Run &r : runs) {
+    if (!r.on) continue;
+    if (!r.kind && r.going && millis() - r.t0 >= r.len) {   // rang
+      r.on = false;
+      if (r.page == currentPage) { redrawKey(r.key); flashKey(r.key, 0xFD20, 3000); }
+      continue;
+    }
+    drawRun(r);
+  }
+}
+// The key that switches a dial shows the name of what the dial does now. The first function is its stored picture.
+static void drawMode(int k) {
+  const uint8_t *a = actions[k];
+  if (a[0] != ACT_DIAL_NEXT || a[1] >= DIALS || !displayOk) return;
+  int m = dialMode[a[1]];
+  if (!m) { redrawKey(k); return; }
+  const char *name = (const char *)a + 3;
+  for (int i = 0; i < m && name < (const char *)a + ACTION_MAX; i++) name += strnlen(name, ACTION_MAX) + 1;
+  char t[ACTION_MAX];
+  snprintf(t, sizeof t, "%s", name < (const char *)a + ACTION_MAX && *name ? name : "");
+  if (!*t) snprintf(t, sizeof t, "%d", m + 1);
+  animStop(k);
+  displayFillRect(tileX(k), tileY(k), layout.w, layout.h, 0);
+  displayText(tileX(k), tileY(k), layout.w, layout.h, t, 0xFFFF);
+  keyPainted(k);
+}
+static void nextMode(const uint8_t *a) {
+  if (a[1] >= DIALS) return;
+  int n = a[2] ? min((int)a[2], MODES) : 1;
+  dialMode[a[1]] = (dialMode[a[1]] + 1) % n;
+  for (int k = 0; k < KEYS; k++) if (actions[k][0] == ACT_DIAL_NEXT && actions[k][1] == a[1]) drawMode(k);
 }
 
 // ---------------- messages from the app ----------------
@@ -341,8 +417,8 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       pico_get_unique_board_id_string(id, sizeof id);
       int n = snprintf(js, sizeof js,
         "{\"model\":\"" BOARD_MODEL "\",\"id\":\"%s\",\"cols\":%d,\"rows\":%d,\"dials\":%d,\"dial_buttons\":\"" BOARD_DIAL_BUTTONS "\","
-        "\"links\":[\"usb\",\"wifi\"],\"wifi\":\"%s\",\"address\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,\"battery\":false,\"states\":true,\"page_actions\":true,\"midi\":true,\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d]}",
-        id, COLS, ROWS, DIALS, netState(), netAddress(), updateRolledBack() ? "true" : "false", updateOnTrial() ? "true" : "false", SCREEN_W, SCREEN_H, layout.x0, layout.y0, layout.spanX, layout.spanY, layout.w, layout.h);
+        "\"links\":[\"usb\",\"wifi\"],\"wifi\":\"%s\",\"address\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,\"battery\":false,\"states\":true,\"page_actions\":true,\"dial_modes\":%d,\"midi\":true,\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d]}",
+        id, COLS, ROWS, DIALS, netState(), netAddress(), updateRolledBack() ? "true" : "false", updateOnTrial() ? "true" : "false", MODES, SCREEN_W, SCREEN_H, layout.x0, layout.y0, layout.spanX, layout.spanY, layout.w, layout.h);
       protocolSend(MSG_CAPS, seq, (const uint8_t *)js, n);
       break;
     }
@@ -421,11 +497,16 @@ static void handleInput(const InputEvent &e) {
   if (hostMode && portOpen) return;   // the app decides
   if (e.kind != 1) {
     const uint8_t *a = actions[e.kind == 2 ? SLOT_DIAL_PRESS0 + e.index : e.index];
+    int m = e.kind == 2 ? dialMode[e.index] : 0;
+    if (m) a = actions[SLOT_MODE0 + (e.index * (MODES - 1) + m - 1) * 3 + 2];
     if (a[0] == ACT_PAGE) { if (e.value) goPage(a); }
+    else if (a[0] == ACT_TIMER) { if (e.value && e.kind == 0) pressTimer(e.index, a); }
+    else if (a[0] == ACT_DIAL_NEXT) { if (e.value) nextMode(a); }
     else actionRun(a, actionLen(a), e.value ? PHASE_PRESS : PHASE_RELEASE);
   } else {
     int clicks = e.value;
-    const uint8_t *a = actions[SLOT_DIAL0 + e.index * 2 + (clicks > 0)];
+    int m = dialMode[e.index];
+    const uint8_t *a = actions[m ? SLOT_MODE0 + (e.index * (MODES - 1) + m - 1) * 3 + (clicks > 0) : SLOT_DIAL0 + e.index * 2 + (clicks > 0)];
     if (a[0] == ACT_PAGE) goPage(a);
     else for (int i = 0; i < abs(clicks); i++) actionRun(a, actionLen(a), PHASE_TAP);
   }
@@ -536,6 +617,7 @@ void loop() {
   animTick();
   healthStage(ST_UPDATE);
   updateTick(displayOk && storageOk && !safeMode);
+  if (!(hostMode && portOpen)) tickRuns();
   for (int k = 0; k < KEYS; k++)
     if (flashEnd[k] && (int32_t)(millis() - flashEnd[k]) >= 0) {
       if (appMask >> k & 1) flashEnd[k] = 0;   // the app draws it again

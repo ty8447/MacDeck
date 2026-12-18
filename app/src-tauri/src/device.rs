@@ -102,6 +102,8 @@ pub struct Caps {
     pub midi: bool,
     /// Firmware 0.10: every page has its own actions, and keys can change pages without the app.
     pub page_actions: bool,
+    /// Firmware 0.11: how many functions of a dial the deck switches by itself, and it runs timers and stopwatches. 0 before.
+    pub dial_modes: u8,
     /// x0, y0, span x, span y, key width, key height. See Layout in the firmware's Config.h.
     pub layout: [i16; 6],
 }
@@ -109,7 +111,7 @@ pub struct Caps {
 /// Firmware before 0.4 cannot describe itself.
 impl Default for Caps {
     fn default() -> Self {
-        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, layout: [0; 6] }
+        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, dial_modes: 0, layout: [0; 6] }
     }
 }
 
