@@ -509,7 +509,7 @@ function renderKey(box, i) {
   box.append(el('h2', '', `Key ${keyNo(i)}`));
   if (!editOn) presetHead(box, whole, i);
   const prev = el('div', 'preview');
-  const drawPrev = () => prev.replaceChildren(keyView(editOn ? { ...key, action: { type: 'none' } } : key, 160, liveSample(whole), `${page().id}.${i}`, partOf(i)));
+  const drawPrev = () => prev.replaceChildren(keyView(editOn ? { ...key, action: { type: 'none' } } : key, 160, liveSample(whole), whole.action.type === 'plugin' ? `${page().id}.${i}` : null, partOf(i)));
   drawPrev();
   box.append(prev);
   const redraw = () => { drawPrev(); changed(); };

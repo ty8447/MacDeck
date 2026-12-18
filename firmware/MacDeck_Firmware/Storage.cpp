@@ -99,7 +99,30 @@ bool storageSaveActions(const uint8_t actions[SLOTS][ACTION_MAX]) {
   return ok;
 }
 
-void storageDeleteActions() { LittleFS.remove("/actions.bin"); }
+static const char *actionPath(int page) { snprintf(path, sizeof path, "/a/%02d.bin", page); return path; }
+bool storageLoadPageActions(int page, uint8_t actions[SLOTS][ACTION_MAX]) {
+  memset(actions, 0, SLOTS * ACTION_MAX);
+  File f = LittleFS.open(actionPath(page), "r");
+  if (!f) return false;
+  bool ok = f.read((uint8_t *)actions, SLOTS * ACTION_MAX) == SLOTS * ACTION_MAX;
+  f.close();
+  if (!ok) memset(actions, 0, SLOTS * ACTION_MAX);
+  return ok;
+}
+bool storageSavePageActions(int page, const uint8_t actions[SLOTS][ACTION_MAX]) {
+  if (!LittleFS.exists("/a")) LittleFS.mkdir("/a");
+  File f = LittleFS.open(actionPath(page), "w");
+  if (!f) return false;
+  bool ok = f.write((const uint8_t *)actions, SLOTS * ACTION_MAX) == SLOTS * ACTION_MAX;
+  f.close();
+  if (!ok) LittleFS.remove(actionPath(page));
+  return ok;
+}
+
+void storageDeleteActions() {
+  LittleFS.remove("/actions.bin");
+  if (LittleFS.exists("/a")) removeDir("/a");
+}
 
 bool storageLoadSettings(Settings &s) {
   File f = LittleFS.open("/settings.bin", "r");

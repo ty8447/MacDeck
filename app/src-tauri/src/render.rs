@@ -230,6 +230,19 @@ pub fn draw_text(img: &mut RgbaImage, font: &ab_glyph::FontVec, text: &str, colo
     draw_lines(img, font, text, color, free, if title.is_some() { 0.6 } else { 0.9 }, 0.5)
 }
 
+/// A frame around the whole key, for a timer or stopwatch that runs.
+pub fn outline(img: &mut RgbaImage, color: Rgba<u8>) {
+    let (w, h) = img.dimensions();
+    let t = (w.min(h) / 20).max(3);
+    for y in 0..h {
+        for x in 0..w {
+            if x < t || y < t || x + t >= w || y + t >= h {
+                img.put_pixel(x, y, color);
+            }
+        }
+    }
+}
+
 /// Cuts a text into at most `rows` lines of about `wide` characters.
 pub fn wrap(text: &str, wide: usize, rows: usize) -> String {
     let mut out: Vec<String> = vec![String::new()];

@@ -1,10 +1,12 @@
 // Plugins in the editor: choosing their actions, showing their settings pages, installing and removing.
 
 let plugins = [];               // what is installed, from the engine
-const pluginPics = new Map();   // 'page.key' -> the picture last drawn on the deck, and of which action
+const pluginPics = new Map();   // 'page.key' -> the picture last drawn on the deck, and of which key, as it was set up then
+// A key that is changed in the editor shows its example again until the deck has drawn it anew.
+const drawnOf = (k) => (k.action.type === 'plugin' ? k.action.action : JSON.stringify(k));
 function keepPicture(p, n, url) {
   const k = ((config.pages.find((x) => x.id === p) || {}).keys || [])[n];
-  if (k) pluginPics.set(`${p}.${n}`, { url, of: k.action.action || drawnAs(k) });
+  if (k) pluginPics.set(`${p}.${n}`, { url, of: drawnOf(k) });
 }
 
 async function loadPlugins() {
@@ -17,7 +19,7 @@ const pluginAction = (a) => ((pluginOf(a) || {}).actions || []).find((x) => x.id
 const DIAL = 3 * 76;   // as in plugins.rs: after the three actions of each of 76 places
 function pluginPicture(key, at) {
   const last = at && pluginPics.get(at);
-  if (key.action.type !== 'plugin') return (last && drawnAs(key) && last.of === drawnAs(key) && last.url) || '';
+  if (key.action.type !== 'plugin') return (last && last.of === drawnOf(key) && last.url) || '';
   return (last && last.of === key.action.action && last.url) || (!key.image && (pluginAction(key.action) || {}).image) || '';
 }
 
@@ -254,7 +256,9 @@ async function startPlugins() {
     const [p, n, url] = e.payload;
     keepPicture(p, n, url);
     if (p !== page().id) return;
-    const at = [`#grid .key[data-key="${n}"]`, ...(sel.kind === 'key' && sel.index === n ? ['#inspector .preview .key'] : [])];
+    // the grid shows what the deck shows; the editor beside it shows how the key is set up, except for plugins, which draw it themselves
+    const k = page().keys[n], plugin = k && k.action.type === 'plugin';
+    const at = [`#grid .key[data-key="${n}"]`, ...(plugin && sel.kind === 'key' && sel.index === n ? ['#inspector .preview .key'] : [])];
     for (const cell of document.querySelectorAll(at.join())) {
       // the first picture of a key that shows something takes the place of its example
       let i = cell.querySelector('.plug');

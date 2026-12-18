@@ -248,6 +248,7 @@ pub fn start(app: AppHandle, paths: Paths) -> Engine {
         runs: HashMap::new(),
         told_at: HashMap::new(),
         untold: HashMap::new(),
+        told_look: HashMap::new(),
         media_on: false,
         obs: None,
         obs_want: None,
@@ -509,6 +510,8 @@ struct State {
     told_at: HashMap<plugins::At, Instant>,
     /// Pictures that came too soon after the last one, for the editor.
     untold: HashMap<plugins::At, image::RgbaImage>,
+    /// What the editor last got for a key that the deck draws itself, in its second look or not.
+    told_look: HashMap<plugins::At, String>,
     media_on: bool,
     obs: Option<obs::Live>,
     obs_want: Option<obs::Want>,
@@ -692,6 +695,24 @@ pub fn deck_blob(a: &Action) -> Option<Vec<u8>> {
         }
         _ => None,
     }
+}
+
+/// A key that changes pages, for the deck alone: 5, 0 and the deck's number of the page, or 5, 1 for the page before and
+/// the page to go to if there is none (0xFF: stay).
+/// None for a page that is not on the deck, or one on another deck.
+fn page_blob(cfg: &Config, from: usize, a: &Action, slots: &BTreeMap<String, u8>) -> Option<Vec<u8>> {
+    let Action::Page { target, deck } = a else { return None };
+    if !deck.is_empty() {
+        return None;
+    }
+    let to = match target.as_str() {
+        // a folder opened some other way still leads out
+        "back" => return Some(vec![5, 1, cfg.page_index(&cfg.pages.get(from)?.parent).and_then(|i| slots.get(&cfg.pages[i].id)).copied().unwrap_or(0xFF)]),
+        "next" | "prev" | "home" => cfg.neighbor(from, target),
+        t if t.starts_with("profile-") || t.starts_with('=') => cfg.profile_page(from, t)?,
+        id => cfg.page_index(id)?,
+    };
+    slots.get(&cfg.pages.get(to)?.id).map(|s| vec![5, 0, *s])
 }
 
 fn hash_of(data: &[u8]) -> String {
@@ -1570,14 +1591,27 @@ impl State {
             let waits = wait.is_some();
             let (reading, text) = if waits { (wait, None) } else if key.is_live() { (self.reading(k, key), self.live_text(k, key)) } else { (None, None) };
             if tint.is_none() && reading.is_none() && text.is_none() {
+                // the deck draws it from what it has stored: the editor still learns which look it shows
+                if key.on.is_some() && self.has_states() {
+                    let at = (self.d.page_id.clone(), k);
+                    let said = format!("{alt} {}", render::look_hash(key, tile));
+                    if self.told_look.get(&at) != Some(&said) {
+                        if let Ok(img) = render::still(&look, &self.paths, tile) {
+                            self.told_look.insert(at.clone(), said);
+                            self.untold.insert(at, img);
+                        }
+                    }
+                }
                 continue;
             }
+            // a timer or stopwatch that runs has a red frame
+            let running = matches!(key.action, Action::Timer { .. } | Action::Focus { .. } | Action::Stopwatch) && self.known_state(&key.action, k) == Some(true) && !waits;
             if let Some(c) = tint {
                 look.bg = c.clone();
                 self.d.tinted = true;
             }
             let base = format!("{}{alt}{}", render::look_hash(key, tile), look.bg);
-            let tag = format!("{base}|{text:?}|{reading:?}|{}|{}", look.title_color, look.title_pos);
+            let tag = format!("{base}|{text:?}|{reading:?}|{}|{}|{running}", look.title_color, look.title_pos);
             if self.d.live_sent.get(&k) == Some(&tag) {
                 continue;
             }
@@ -1603,6 +1637,9 @@ impl State {
                 (None, Some(t)) => render::draw_text(&mut img, font, t, color, title),
                 _ => {}
             }
+            if running {
+                render::outline(&mut img, image::Rgba([0xE5, 0x39, 0x35, 0xFF]));
+            }
             let mut p = vec![n, 0];
             p.extend_from_slice(&(tile.0 as u16).to_le_bytes());
             p.extend_from_slice(&(tile.1 as u16).to_le_bytes());
@@ -1610,9 +1647,9 @@ impl State {
             if link.request(msg::IMAGE, &p).is_ok() {
                 self.d.live_sent.insert(k, tag);
             }
-            if reading.is_some() && !waits {
-                self.untold.insert((self.d.page_id.clone(), k), img);
-            }
+            // the editor shows what the deck shows
+            self.told_look.remove(&(self.d.page_id.clone(), k));
+            self.untold.insert((self.d.page_id.clone(), k), img);
         }
         // the editor gets them too, but not ten times a second
         let due: Vec<plugins::At> = self.untold.keys().filter(|at| self.told_at.get(at).map_or(true, |t| t.elapsed() >= TELL_EVERY)).cloned().collect();
@@ -2036,41 +2073,71 @@ impl State {
             self.set_status(|s| s.sync_done = i + 1);
         }
 
-        // Standalone actions: the home page and its dials, for when the app is not running.
-        let home = &cfg.pages[home];
+        // Standalone actions, for when the app is not running: with firmware 0.10 those of every page, so keys that change
+        // pages or profiles work on the deck alone. Older firmware only keeps the home page.
         let caps = self.d.status.caps.clone().unwrap_or_default();
         let knows_push = caps.dial_buttons != "no"; // older firmware has no slots for it
         let buttons = caps.dial_buttons == "yes" || cfg.decks.get(&caps.id).is_some_and(|d| d.dial_buttons);
         // the firmware's Config.h numbers them in the same way
         let (dials, dial0) = (g.dials as usize, (g.keys() as usize).max(16));
         let push0 = dial0 + dials * 2;
-        let mut slots_blobs: Vec<Vec<u8>> = vec![vec![0]; if knows_push { push0 + dials } else { push0 }];
-        // the deck alone cannot count down, so such a key does nothing without the app
-        for k in 0..g.keys() {
-            if let Some(b) = home.keys.get(g.spot(k) as usize).filter(|key| key.wait == 0).and_then(|key| deck_blob(&key.action)) {
-                slots_blobs[k as usize] = b;
-            }
-        }
-        for (d, dial) in home.dials.iter().take(dials).enumerate() {
-            for (j, a) in [&dial.left, &dial.right].into_iter().enumerate() {
-                if let Some(b) = deck_blob(a) {
-                    slots_blobs[dial0 + d * 2 + j] = b;
+        let pages_too = caps.page_actions;
+        let blobs_of = |pi: usize| -> Vec<Vec<u8>> {
+            let page = &cfg.pages[pi];
+            let blob = |a: &Action| deck_blob(a).or_else(|| if pages_too { page_blob(&cfg, pi, a, &slots) } else { None });
+            let mut out: Vec<Vec<u8>> = vec![vec![0]; if knows_push { push0 + dials } else { push0 }];
+            // the deck alone cannot count down, so such a key does nothing without the app
+            for k in 0..g.keys() {
+                if let Some(b) = page.keys.get(g.spot(k) as usize).filter(|key| key.wait == 0).and_then(|key| blob(&key.action)) {
+                    out[k as usize] = b;
                 }
             }
-            if let (true, Some(b)) = (knows_push, deck_blob(&dial.press)) {
-                slots_blobs[push0 + d] = b;
+            for (d, dial) in page.dials.iter().take(dials).enumerate() {
+                for (j, a) in [&dial.left, &dial.right].into_iter().enumerate() {
+                    if let Some(b) = blob(a) {
+                        out[dial0 + d * 2 + j] = b;
+                    }
+                }
+                if let (true, Some(b)) = (knows_push, blob(&dial.press)) {
+                    out[push0 + d] = b;
+                }
             }
-        }
-        let ah = hash_of(&slots_blobs.concat());
-        if man.actions != ah {
-            let mut ok = true;
-            for (slot, b) in slots_blobs.iter().enumerate() {
-                let mut p = vec![slot as u8];
-                p.extend_from_slice(b);
-                ok &= link.request(msg::SET_ACTION, &p).is_ok();
-            }
-            if ok {
+            out
+        };
+        if pages_too {
+            let mut all: Vec<Vec<u8>> = cfg
+                .pages
+                .iter()
+                .enumerate()
+                .filter_map(|(pi, p)| slots.get(&p.id).map(|&s| (s, pi)))
+                .map(|(s, pi)| {
+                    let mut m = vec![s];
+                    for b in blobs_of(pi) {
+                        let b = if b == [0] { vec![] } else { b };
+                        m.push(b.len() as u8);
+                        m.extend(b);
+                    }
+                    m
+                })
+                .collect();
+            all.sort();
+            let ah = format!("p{}", hash_of(&all.concat()));
+            if man.actions != ah && all.iter().all(|m| link.request(msg::PAGE_ACTIONS, m).is_ok()) {
                 man.actions = ah;
+            }
+        } else {
+            let blobs = blobs_of(home);
+            let ah = hash_of(&blobs.concat());
+            if man.actions != ah {
+                let mut ok = true;
+                for (slot, b) in blobs.iter().enumerate() {
+                    let mut p = vec![slot as u8];
+                    p.extend_from_slice(b);
+                    ok &= link.request(msg::SET_ACTION, &p).is_ok();
+                }
+                if ok {
+                    man.actions = ah;
+                }
             }
         }
         let invert = self.d.id().and_then(|id| cfg.decks.get(id)?.invert).unwrap_or(cfg.dial_invert);
@@ -2989,6 +3056,23 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn page_keys_work_on_the_deck_alone() {
+        let page = |id: &str, profile: &str, parent: &str| Page { id: id.into(), profile: profile.into(), parent: parent.into(), ..Default::default() };
+        let c = Config { pages: vec![page("a", "", ""), page("f", "", "a"), page("x", "Game", ""), page("b", "", "")], ..Default::default() };
+        let slots: BTreeMap<String, u8> = [("a", 0), ("f", 3), ("x", 1), ("b", 2)].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        let go = |from: usize, t: &str, deck: &str| page_blob(&c, from, &Action::Page { target: t.into(), deck: deck.into() }, &slots);
+        assert_eq!(go(0, "next", ""), Some(vec![5, 0, 2]));
+        assert_eq!(go(0, "profile-next", ""), Some(vec![5, 0, 1]));
+        assert_eq!(go(2, "=", ""), Some(vec![5, 0, 0]));
+        assert_eq!(go(0, "f", ""), Some(vec![5, 0, 3]));
+        assert_eq!(go(1, "back", ""), Some(vec![5, 1, 0])); // out of the folder when there is nothing before
+        assert_eq!(go(0, "back", ""), Some(vec![5, 1, 0xFF]));
+        assert_eq!(go(0, "next", "all"), None); // the other decks need the app
+        assert_eq!(go(0, "gone", ""), None);
+        assert_eq!(page_blob(&c, 0, &Action::Stopwatch, &slots), None);
+    }
 
     #[test]
     fn countdown_text() {

@@ -11,7 +11,11 @@ The deck shows up as one USB device with two parts:
 
 ## Pages
 
-The deck stores up to 64 pages of icons and animations in its own flash and draws them itself, so switching pages costs one short message. Page 0 is **home**: it is shown at power-on and whenever the app disconnects, and the standalone actions belong to it.
+The deck stores up to 64 pages of icons and animations in its own flash and draws them itself, so switching pages costs one short message. Page 0 is **home**: it is shown at power-on.
+
+From firmware 0.10 (`page_actions` in CAPS) every page has its own standalone actions, sent with `PAGE_ACTIONS`, and a key with a page action changes the page on the deck itself. So pages and profiles work without the app, on a cable or a power supply. When the app disconnects, the deck stays on its page if that page has actions, and goes home otherwise. Older firmware keeps only the actions of the home page, sent with `SET_ACTION`.
+
+Keys and dials come first: the deck handles them between the pictures of a page and between the frames of animations, so a press never waits until a whole page is drawn. A page key pressed while a page is drawn stops that drawing and shows the new page.
 
 ## Modes
 
@@ -70,6 +74,7 @@ Every app-to-deck frame gets an `ACK` with the same `seq`. Wait for it before se
 | 0x1B | FW_DATA | offset u32, bytes. In order |
 | 0x1C | FW_END | Checks the file, keeps the running firmware, restarts into the new one on trial. `ACK_BAD_ARG`: the file is damaged or its first 12 KB (boot code and copier) differ, then update with the UF2 file |
 | 0x1D | NET_SETUP | 1, key (32 bytes), name length u8, Wi-Fi name, password length u8, password. A single 0 switches Wi-Fi off. Only accepted over USB |
+| 0x1E | PAGE_ACTIONS | page u8, then for every slot: its length u8 (0 for none) and an action (below). Saved to flash (firmware 0.10) |
 | 0x17 | GET_CAPS | none. The deck replies with `CAPS` |
 | 0x16 | ANIM_STATS | none. The deck replies with `STATS` |
 | 0x15 | SET_LAYOUT | x0 u16, y0 u16 (center of key 1), span x u16, span y u16 (first to last column / row, center to center), w u16, h u16 (one key). Saved, then redrawn |
@@ -97,6 +102,7 @@ That is for 5 x 3 keys and 2 dials. In general, with K keys and D dials: the key
 | 2 | media / consumer key | usage u16, e.g. 0xE9 volume up, 0xEA volume down, 0xE2 mute, 0xCD play/pause, 0xB5 next, 0xB6 previous |
 | 3 | type text | ASCII bytes (US layout) |
 | 4 | MIDI (firmware 0.9) | three bytes of a MIDI message for the press, then three for the release. A first byte of 0 sends nothing |
+| 5 | Page (firmware 0.10) | 0 and the page to show, or 1 for the page shown before and the page to show when there is none (0xFF: stay). The deck remembers the last 8 pages |
 
 Key combos and media keys are held for as long as the deck key is held. Dials tap once per click.
 

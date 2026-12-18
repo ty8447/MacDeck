@@ -26,7 +26,7 @@ import time
 import zlib
 
 NAMES = {1: "HELLO", 6: "BRIGHTNESS", 7: "SET_ACTION", 8: "SET_MODE", 9: "RUN_ACTION", 0x0B: "SETTINGS", 0x0D: "SAVE_ICON",
-         0x0E: "SHOW_PAGE", 0x0F: "DELETE", 0x10: "ANIM_BEGIN", 0x11: "ANIM_FRAME", 0x12: "ANIM_PLAY", 0x13: "SET_META", 0x14: "GET_META", 5: "FILL", 2: "IMAGE", 0x18: "SET_STATES", 0x19: "FLASH", 0x15: "SET_LAYOUT", 0x17: "GET_CAPS", 0x1A: "FW_BEGIN", 0x1B: "FW_DATA", 0x1C: "FW_END", 0x1D: "NET_SETUP"}
+         0x0E: "SHOW_PAGE", 0x0F: "DELETE", 0x10: "ANIM_BEGIN", 0x11: "ANIM_FRAME", 0x12: "ANIM_PLAY", 0x13: "SET_META", 0x14: "GET_META", 5: "FILL", 2: "IMAGE", 0x18: "SET_STATES", 0x19: "FLASH", 0x15: "SET_LAYOUT", 0x17: "GET_CAPS", 0x1A: "FW_BEGIN", 0x1B: "FW_DATA", 0x1C: "FW_END", 0x1D: "NET_SETUP", 0x1E: "PAGE_ACTIONS"}
 COLS, ROWS, DIALS = map(int, os.environ.get("SIM_GRID", "5 3 2").split())
 KEYS = COLS * ROWS
 T0 = time.time()
@@ -95,6 +95,7 @@ class Sim:
         self.layout = list(map(int, os.environ.get("SIM_LAYOUT", "93 91 609 296 100 100").split()))
         self.live = {}
         self.actions, self.conn, self.lock = {}, None, threading.Lock()
+        self.pages, self.back = {}, []   # firmware 0.10: the actions of every page, pages shown before
 
     def send(self, t, seq, p=b""):
         body = struct.pack("<BBI", t, seq, len(p)) + p
@@ -123,6 +124,13 @@ class Sim:
             self.anims.pop((p[0], p[1]), None)
             note = f"page {p[0]} key {(p[1] & 0x7F) + 1}" + (" second look" if p[1] & 0x80 else "")
             time.sleep(0.15)  # about what the real deck takes
+        elif t == 0x1E and self.modern((0, 10)):
+            slots, i = [], 1
+            while i < len(p):
+                slots.append(bytes(p[i + 1:i + 1 + p[i]]))
+                i += 1 + p[i]
+            self.pages[p[0]] = slots
+            note = f"page {p[0]}: " + ", ".join(f"{n + 1}={a.hex()}" for n, a in enumerate(slots) if a)
         elif t == 0x0E:
             self.page = p[0]
             note = f"page {p[0]}"
@@ -164,7 +172,7 @@ class Sim:
             note = str(self.layout)
         elif t == 0x17:
             self.send(0x84, seq, json.dumps(dict(
-                model=os.environ.get("SIM_MODEL", "Simulated deck"), id=os.environ.get("SIM_ID", "SIM"), cols=COLS, rows=ROWS, dials=DIALS, dial_buttons="optional", states=True, midi=self.modern((0, 9)), layout=self.layout, **(dict(
+                model=os.environ.get("SIM_MODEL", "Simulated deck"), id=os.environ.get("SIM_ID", "SIM"), cols=COLS, rows=ROWS, dials=DIALS, dial_buttons="optional", states=True, midi=self.modern((0, 9)), page_actions=self.modern((0, 10)), layout=self.layout, **(dict(
                     links=["usb", "wifi"], wifi="off" if not self.net else "joining" if time.time() < self.net_at or self.net[0] == "wrong" else "joined",
                     address="127.0.0.1" if self.net and time.time() > self.net_at else "", safe_update=True, rolled_back=self.rolled_back,
                     trial=time.time() < self.trial_end) if self.modern() else dict(links=["usb"])))).encode())
@@ -249,7 +257,9 @@ class Sim:
                 pass
             if not wifi:
                 self.usb = False
-            self.conn, self.mode, self.page = None, 0, 0
+            self.conn, self.mode = None, 0
+            if self.page not in self.pages:
+                self.page = 0
             log("app gone")
 
     def command(self, line):
@@ -259,6 +269,14 @@ class Sim:
         log(">", line.strip())
         if w[0] in ("press", "tap"):
             self.send(0x90, 0, bytes([int(w[1]) - 1, 1]))
+            a = (self.pages.get(self.page) or [b""] * KEYS)[int(w[1]) - 1] if not (self.conn and self.mode) else b""
+            if a[:1] == b"\x05":   # alone, a page key changes the page as the firmware does
+                if a[1] == 1:
+                    to = self.back.pop() if self.back else a[2] if a[2] < 64 else self.page
+                else:
+                    self.back, to = (self.back + [self.page])[-8:], a[2]
+                self.page = to
+                log("alone: page", to)
         if w[0] == "tap":
             time.sleep(0.05)
         if w[0] in ("release", "tap"):

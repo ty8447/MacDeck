@@ -79,11 +79,12 @@ void animStartPage(int page) {
   for (int k = 0; k < KEYS; k++) animStartKey(page, k);
 }
 
+void inputService();   // in the sketch: keys and dials go before the next picture
 void animTick() {
   uint32_t now = millis();
   for (int k = 0; k < KEYS; k++) {
     Player &p = players[k];
-    if (p.on && (int32_t)(now - p.due) >= 0 && !drawFrame(k)) animStop(k);
+    if (p.on && (int32_t)(now - p.due) >= 0) { if (!drawFrame(k)) animStop(k); inputService(); }
   }
 }
 

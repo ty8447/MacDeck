@@ -6,7 +6,7 @@
 //   /p/PP/kNN.565  key NN's icon on page PP: w u16, h u16, RGB565 big-endian pixels
 //   /p/PP/aNN.anm  key NN's animation: frame records (see Anim.cpp)
 //   /p/PP/lNN.565 and bNN.anm  the same for the key's second look
-//   /actions.bin   standalone actions   /settings.bin   /meta.bin  the app's sync manifest
+//   /actions.bin   standalone actions of firmware before 0.10, for the home page   /a/PP.bin  those of page PP   /settings.bin   /meta.bin  the app's sync manifest
 struct Settings {
   uint8_t version = 1;
   uint8_t brightness = 255;
@@ -32,6 +32,9 @@ void storageDeletePage(int page);
 void storageDeleteAllPages();
 
 bool storageLoadActions(uint8_t actions[SLOTS][ACTION_MAX]);
+// The actions of one page, so the deck can change pages without the app. False, and all empty, if it has none.
+bool storageLoadPageActions(int page, uint8_t actions[SLOTS][ACTION_MAX]);
+bool storageSavePageActions(int page, const uint8_t actions[SLOTS][ACTION_MAX]);
 bool storageSaveActions(const uint8_t actions[SLOTS][ACTION_MAX]);
 void storageDeleteActions();
 

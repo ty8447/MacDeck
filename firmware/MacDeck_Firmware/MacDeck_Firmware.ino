@@ -29,7 +29,10 @@ static uint8_t actions[SLOTS][ACTION_MAX];
 static Settings settings;
 static bool hostMode = false, portWasOpen = false;
 static bool displayOk = false, storageOk = false;
-static int currentPage = 0;   // page 0 is home: shown at power-on and whenever the app lets go
+static int currentPage = 0;   // page 0 is home: shown at power-on
+static int pendingPage = -1;  // a key asked for this page while the deck was busy drawing
+static uint8_t history[8], historyLen;   // pages shown before, for "back"
+static bool pageActions;      // the current page has actions of its own (app 1.7 and newer)
 
 static uint64_t stateMask[PAGES];   // bit per key: show its second look
 static uint32_t flashEnd[KEYS];
@@ -88,13 +91,26 @@ static void flashKey(int k, uint16_t color, uint16_t ms) {
   flashEnd[k] = (millis() + ms) | 1;  // 0 means no flash
 }
 
+static void defaultActions();
+// The actions of a page. Before app 1.7 only the home page had any, in /actions.bin.
+static void loadActions(int page) {
+  pageActions = storageOk && storageLoadPageActions(page, actions);
+  if (!pageActions && page == 0 && (!storageOk || !storageLoadActions(actions))) defaultActions();
+}
+
 static void showPage(int page) {
+  pendingPage = -1;
+  if (page != currentPage) loadActions(page);
   animStopAll();
   memset(flashEnd, 0, sizeof flashEnd);
   appMask = 0;
   currentPage = page;
   if (!displayOk) return;
-  for (int k = 0; k < KEYS; k++) { drawKey(k); healthFeed(); }
+  for (int k = 0; k < KEYS; k++) {
+    drawKey(k); healthFeed();
+    inputService();
+    if (pendingPage >= 0) return;   // a key asked for another page: no need to finish this one
+  }
   if (storageOk) animStartPage(page);
   for (int k = 0; k < KEYS; k++) keyPainted(k);
 }
@@ -106,6 +122,23 @@ static void highlightKey(int k, bool down) {
   if (!displayOk || !settings.highlight) return;
   if (down) keyPainted(k);
   else if (!flashEnd[k] && !(appMask >> k & 1)) redrawKey(k);
+}
+
+// A page key pressed on the deck itself, without the app.
+static void goPage(const uint8_t *a) {
+  int to;
+  if (a[1] == 1) {                    // back: the page before, or the one that holds this folder
+    if (historyLen) to = history[--historyLen];
+    else if (a[2] < PAGES && a[2] != currentPage) to = a[2];
+    else return;
+  }
+  else {
+    to = a[2];
+    if (to >= PAGES || to == currentPage) return;
+    if (historyLen == sizeof history) memmove(history, history + 1, --historyLen);
+    history[historyLen++] = currentPage;
+  }
+  pendingPage = to;
 }
 
 // ---------------- messages from the app ----------------
@@ -189,13 +222,34 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
         st = storageOk && storageSaveSettings(settings) ? ACK_OK : ACK_STORAGE;
       }
       break;
-    case MSG_SET_ACTION:
+    case MSG_SET_ACTION: {     // older apps: the home page only
       if (len < 1 || len > 1 + ACTION_MAX) { st = ACK_BAD_LENGTH; break; }
       if (p[0] >= SLOTS) { st = ACK_BAD_ARG; break; }
-      memset(actions[p[0]], 0, ACTION_MAX);
-      memcpy(actions[p[0]], p + 1, len - 1);
-      st = storageOk && storageSaveActions(actions) ? ACK_OK : ACK_STORAGE;
+      static uint8_t home[SLOTS][ACTION_MAX];
+      if (!storageOk || !storageLoadActions(home)) memset(home, 0, sizeof home);
+      memset(home[p[0]], 0, ACTION_MAX);
+      memcpy(home[p[0]], p + 1, len - 1);
+      st = storageOk && storageSaveActions(home) ? ACK_OK : ACK_STORAGE;
+      if (currentPage == 0 && !pageActions) memcpy(actions, home, sizeof home);
       break;
+    }
+    case MSG_PAGE_ACTIONS: {   // page, then for each slot: its length u8 and the action
+      if (len < 1 || p[0] >= PAGES) { st = ACK_BAD_ARG; break; }
+      static uint8_t all[SLOTS][ACTION_MAX];
+      memset(all, 0, sizeof all);
+      uint32_t at = 1;
+      for (int s = 0; s < SLOTS && at < len; s++) {
+        uint8_t n = p[at++];
+        if (n > ACTION_MAX || at + n > len) { st = ACK_BAD_LENGTH; break; }
+        memcpy(all[s], p + at, n);
+        at += n;
+      }
+      if (st != ACK_OK) break;
+      healthStage(ST_SAVE, type);
+      st = storageOk && storageSavePageActions(p[0], all) ? ACK_OK : ACK_STORAGE;
+      if (st == ACK_OK && p[0] == currentPage) { memcpy(actions, all, sizeof all); pageActions = true; }
+      break;
+    }
     case MSG_SET_MODE:
       if (len != 1 || p[0] > 1) { st = ACK_BAD_ARG; break; }
       hostMode = p[0];
@@ -209,7 +263,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
     case MSG_CLEAR:
       if (len != 1) { st = ACK_BAD_LENGTH; break; }
       if (p[0] & 1) { animStopAll(); storageDeleteAllPages(); showPage(0); }
-      if (p[0] & 2) { storageDeleteActions(); memset(actions, 0, sizeof actions); }
+      if (p[0] & 2) { storageDeleteActions(); memset(actions, 0, sizeof actions); pageActions = false; }
       break;
     case MSG_SETTINGS:
       if (len < 1 || len > 3) { st = ACK_BAD_LENGTH; break; }
@@ -287,7 +341,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       pico_get_unique_board_id_string(id, sizeof id);
       int n = snprintf(js, sizeof js,
         "{\"model\":\"" BOARD_MODEL "\",\"id\":\"%s\",\"cols\":%d,\"rows\":%d,\"dials\":%d,\"dial_buttons\":\"" BOARD_DIAL_BUTTONS "\","
-        "\"links\":[\"usb\",\"wifi\"],\"wifi\":\"%s\",\"address\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,\"battery\":false,\"states\":true,\"midi\":true,\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d]}",
+        "\"links\":[\"usb\",\"wifi\"],\"wifi\":\"%s\",\"address\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,\"battery\":false,\"states\":true,\"page_actions\":true,\"midi\":true,\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d]}",
         id, COLS, ROWS, DIALS, netState(), netAddress(), updateRolledBack() ? "true" : "false", updateOnTrial() ? "true" : "false", SCREEN_W, SCREEN_H, layout.x0, layout.y0, layout.spanX, layout.spanY, layout.w, layout.h);
       protocolSend(MSG_CAPS, seq, (const uint8_t *)js, n);
       break;
@@ -367,12 +421,25 @@ static void handleInput(const InputEvent &e) {
   if (hostMode && portOpen) return;   // the app decides
   if (e.kind != 1) {
     const uint8_t *a = actions[e.kind == 2 ? SLOT_DIAL_PRESS0 + e.index : e.index];
-    actionRun(a, actionLen(a), e.value ? PHASE_PRESS : PHASE_RELEASE);
+    if (a[0] == ACT_PAGE) { if (e.value) goPage(a); }
+    else actionRun(a, actionLen(a), e.value ? PHASE_PRESS : PHASE_RELEASE);
   } else {
     int clicks = e.value;
     const uint8_t *a = actions[SLOT_DIAL0 + e.index * 2 + (clicks > 0)];
-    for (int i = 0; i < abs(clicks); i++) actionRun(a, actionLen(a), PHASE_TAP);
+    if (a[0] == ACT_PAGE) goPage(a);
+    else for (int i = 0; i < abs(clicks); i++) actionRun(a, actionLen(a), PHASE_TAP);
   }
+}
+
+// Keys and dials first: called between the pictures of a page and of animations, so a press never waits for a whole page.
+// Not while a picture is half sent, and not inside itself.
+void inputService() {
+  static bool busy;
+  if (busy) return;
+  busy = true;
+  InputEvent e;
+  while (inputPop(e)) handleInput(e);
+  busy = false;
 }
 
 // Out of the box, before the app has set anything: dial 1 is system volume.
@@ -415,7 +482,7 @@ void setup() {
   bootStep(ST_STORAGE);
   if (froze != ST_STORAGE && froze != ST_LOAD && froze != ST_SAVE) storageOk = storageBegin();
   bootStep(ST_LOAD);
-  if (!storageOk || !storageLoadActions(actions)) defaultActions();
+  loadActions(0);
   if (storageOk) { storageLoadSettings(settings); storageLoadLayout(layout); }
   inputDialInvert = settings.dialInvert;
   inputDialButtons = settings.dialButtons;
@@ -440,7 +507,10 @@ void loop() {
     hostMode = false;
     bool changed = stateMask[0] || appMask;
     memset(stateMask, 0, sizeof stateMask);   // without the app nobody knows the states
-    if (currentPage != 0 || changed) showPage(0);   // standalone actions belong to the home page
+    // the page stays if it has actions of its own, otherwise home has them
+    if (!pageActions && currentPage != 0) showPage(0);
+    else if (changed) { int p = currentPage; currentPage = -1; showPage(p); currentPage = p; }
+    historyLen = 0;
     if (!(safeMode && bootReport.stage == ST_KEYBOARD)) {
       Keyboard.releaseAll();
       Keyboard.consumerRelease();
@@ -448,12 +518,15 @@ void loop() {
   }
   portWasOpen = portOpen;
 
+  healthStage(ST_INPUT);
+  inputService();
+  if (pendingPage >= 0) showPage(pendingPage);
   netPoll(Serial);
   healthStage(ST_PROTOCOL);
   protocolPoll();
   healthStage(ST_INPUT);
-  InputEvent e;
-  while (inputPop(e)) handleInput(e);
+  inputService();
+  if (pendingPage >= 0) showPage(pendingPage);
   uint8_t m[3];
   for (int i = 0; i < 16 && midiRead(m); i++)
     if (portOpen) protocolSend(MSG_MIDI_IN, 0, m, 3);

@@ -40,6 +40,7 @@ pub mod msg {
     pub const FW_DATA: u8 = 0x1B;
     pub const FW_END: u8 = 0x1C;
     pub const NET_SETUP: u8 = 0x1D;
+    pub const PAGE_ACTIONS: u8 = 0x1E;
     pub const CAPS: u8 = 0x84;
     pub const DIAL_PRESS: u8 = 0x92;
     pub const ACK: u8 = 0x80;
@@ -99,6 +100,8 @@ pub struct Caps {
     pub states: bool,
     /// The deck is a MIDI device too.
     pub midi: bool,
+    /// Firmware 0.10: every page has its own actions, and keys can change pages without the app.
+    pub page_actions: bool,
     /// x0, y0, span x, span y, key width, key height. See Layout in the firmware's Config.h.
     pub layout: [i16; 6],
 }
@@ -106,7 +109,7 @@ pub struct Caps {
 /// Firmware before 0.4 cannot describe itself.
 impl Default for Caps {
     fn default() -> Self {
-        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, layout: [0; 6] }
+        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, layout: [0; 6] }
     }
 }
 
