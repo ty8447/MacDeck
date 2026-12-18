@@ -1,6 +1,7 @@
 #include "Home.h"
 #include "Config.h"
 #include "Net.h"
+#include "Extras.h"
 #include <LittleFS.h>
 #include <mqtt_client.h>
 
@@ -73,7 +74,23 @@ static void sayHello() {
   snprintf(topic, sizeof topic, "homeassistant/sensor/macdeck_%s/battery/config", id);
   snprintf(body, sizeof body, "{\"name\":\"Battery\",\"unique_id\":\"macdeck_%s_battery\",\"state_topic\":\"%s/battery\",\"device_class\":\"battery\",\"unit_of_measurement\":\"%%\",\"entity_category\":\"diagnostic\",%s}", id, base, device);
   say(topic, body, true);
+  // the sensors that this deck has
+  struct S { bool on; const char *key, *name, *cls, *unit; } list[] = {
+    {extrasHasClimate(), "temperature", "Temperature", "temperature", "\u00b0C"}, {extrasHasClimate(), "humidity", "Humidity", "humidity", "%"},
+    {extrasHasSensor(), "illuminance", "Light", "illuminance", "lx"}};
+  for (auto &s : list) {
+    if (!s.on) continue;
+    snprintf(topic, sizeof topic, "homeassistant/sensor/macdeck_%s/%s/config", id, s.key);
+    snprintf(body, sizeof body, "{\"name\":\"%s\",\"unique_id\":\"macdeck_%s_%s\",\"state_topic\":\"%s/%s\",\"device_class\":\"%s\",\"unit_of_measurement\":\"%s\",\"state_class\":\"measurement\",%s}", s.name, id, s.key, base, s.key, s.cls, s.unit, device);
+    say(topic, body, true);
+  }
+  if (extrasHasSensor()) {
+    snprintf(topic, sizeof topic, "homeassistant/binary_sensor/macdeck_%s/hand/config", id);
+    snprintf(body, sizeof body, "{\"name\":\"Hand near\",\"unique_id\":\"macdeck_%s_hand\",\"state_topic\":\"%s/hand\",\"device_class\":\"occupancy\",%s}", id, base, device);
+    say(topic, body, true);
+  }
   homeBattery(battery);
+  homeRoom();
 }
 
 void homeBegin() {
@@ -138,6 +155,23 @@ void homeBattery(int percent) {
   snprintf(topic, sizeof topic, "%s/battery", base);
   snprintf(v, sizeof v, "%d", percent);
   say(topic, v, true);
+}
+
+void homeRoom() {
+  static uint32_t at;
+  static int8_t handWas = -1;
+  if (!up) { at = 0; handWas = -1; return; }
+  char topic[48], v[16];
+  bool h = extrasHand();
+  if (extrasHasSensor() && h != handWas) { handWas = h; snprintf(topic, sizeof topic, "%s/hand", base); say(topic, h ? "ON" : "OFF", true); }
+  if (at && millis() - at < 60000) return;
+  at = millis() | 1;
+  float c, r;
+  if (extrasClimate(c, r)) {
+    snprintf(topic, sizeof topic, "%s/temperature", base); snprintf(v, sizeof v, "%.1f", c); say(topic, v, true);
+    snprintf(topic, sizeof topic, "%s/humidity", base); snprintf(v, sizeof v, "%.0f", r); say(topic, v, true);
+  }
+  if (extrasLux() >= 0) { snprintf(topic, sizeof topic, "%s/illuminance", base); snprintf(v, sizeof v, "%d", extrasLux()); say(topic, v, true); }
 }
 
 const char *homeState() { return !cfg.on ? "off" : up ? "connected" : "connecting"; }

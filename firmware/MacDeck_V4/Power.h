@@ -9,3 +9,5 @@ void powerScreen(bool on);
 bool powerOnCable();       // USB power is there
 bool powerCharging();
 int powerBattery();        // percent, or -1 without a battery
+bool powerHasGauge();      // the battery block is fitted
+void powerStatus(bool on); // the status light, on the fourth pin of the PCA9536

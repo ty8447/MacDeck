@@ -1432,6 +1432,14 @@
   "The deck did not accept that file. Choose the layout.json that the board maker made for this deck": "El deck no aceptó ese archivo. Elige el layout.json que hizo el creador de placas para este deck",
   "The deck refused the new firmware. Nothing was changed": "El deck rechazó el firmware nuevo. No se cambió nada",
   "Enter the address of Home Assistant, such as 192.168.1.20 or homeassistant.local": "Escribe la dirección de Home Assistant, como 192.168.1.20 o homeassistant.local",
-  "The user name has at most 32 characters, the password at most 64": "El nombre de usuario tiene como máximo 32 caracteres, la contraseña 64"
+  "The user name has at most 32 characters, the password at most 64": "El nombre de usuario tiene como máximo 32 caracteres, la contraseña 64",
+  "Key buzz": "Vibración de las teclas",
+  "Strong": "Fuerte",
+  "Brightness follows the room": "El brillo sigue a la habitación",
+  "The light sensor also wakes the screen when a hand comes near. Without the app, the deck dims by itself after the time set above.": "El sensor de luz también despierta la pantalla cuando se acerca una mano. Sin la app, el deck se atenúa solo tras el tiempo fijado arriba.",
+  "In the room: {} °C, {} % humidity": "En la habitación: {1} °C, {2} % de humedad",
+  "When I close this window": "Al cerrar esta ventana",
+  "Keep running in the tray": "Seguir en la bandeja del sistema",
+  "Closing the window quits Mac Deck. The deck then works on its own: pages, timers and shortcuts, but no live values or plugins until you start Mac Deck again.": "Cerrar la ventana cierra Mac Deck. El deck sigue solo: páginas, temporizadores y atajos, pero sin valores en directo ni plugins hasta que vuelvas a abrir Mac Deck."
  }
 }

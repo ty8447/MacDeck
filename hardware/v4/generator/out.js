@@ -98,6 +98,23 @@ function marks(d, l) {
   const big = (p) => { const q = require('./design').court(p); return [p.x, p.y, (q.x1 - q.x0) / 2, (q.y1 - q.y0) / 2, (q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2]; };
   const mx = d.panel.x + d.panel.w / 2, s = d.panel;
   const edge = (x0, y0, x1, y1, dash = 0) => { const lines = []; for (const [a, b, c, e] of [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]) { const n = Math.round(Math.hypot(c - a, e - b) / 0.5); let run = null, last = null; for (let i = 0; i <= n; i++) { const px = a + (c - a) * i / n, py = b + (e - b) * i / n, ok = i < n && !(dash && i % dash > dash / 2) && clear([px - 0.15, py - 0.15, px + 0.15, py + 0.15]); if (ok && !run) run = [px, py]; if (!ok && run) { lines.push([...run, ...(i === n ? [px, py] : last)]); run = null; } last = [px, py]; } } out.push({ w: 0.2, lines }); for (const [a, b, c, e] of lines) taken.push([Math.min(a, c) - 0.2, Math.min(b, e) - 0.2, Math.max(a, c) + 0.2, Math.max(b, e) + 0.2]); };
+  // the blocks a deck works without: a dashed box around the parts of each, with its name. Parts of one block that lie
+  // apart get a box each
+  const { BLOCKS, court } = require('./design');
+  for (const [k, b] of Object.entries(BLOCKS)) {
+    const mine = d.parts.filter((p) => p.block === k && (p.side === l || (l === 'B' && FP[p.fp].pads.some((q) => q[5] && q[5].hole)))).map((p) => court(p));
+    const heaps = [];
+    for (const c of mine) {
+      const near = heaps.filter((h) => h.some((o) => Math.max(o.x0 - c.x1, c.x0 - o.x1, o.y0 - c.y1, c.y0 - o.y1) < 5));
+      const one = [c, ...near.flat()]; for (const h of near) heaps.splice(heaps.indexOf(h), 1); heaps.push(one);
+    }
+    for (const h of heaps) {
+      const m = 0.8, x0 = Math.min(...h.map((c) => c.x0)) - m, y0 = Math.min(...h.map((c) => c.y0)) - m, x1 = Math.max(...h.map((c) => c.x1)) + m, y1 = Math.max(...h.map((c) => c.y1)) + m;
+      edge(x0, y0, x1, y1, 3);
+      const n = b.box.length * 0.4;
+      say(b.box, [[(x0 + x1) / 2, y1 + 0.9], [(x0 + x1) / 2, y0 - 0.9], [x0 - n - 0.3, (y0 + y1) / 2], [x1 + n + 0.3, (y0 + y1) / 2], [x0 + n, y1 + 0.9], [x1 - n, y1 + 0.9], [x0 + n, y0 - 0.9], [x1 - n, y0 - 0.9]], 1);
+    }
+  }
   if (l === 'T' && d.name === 'button') {
     // the name is across from the dials
     const up = d.opt.dials.endsWith('bottom'), ly = up ? (d.windows.reduce((m, k) => Math.max(m, k.y + k.h / 2), 0) + d.board.y1) / 2 + 1 : s.y - 6.2;
@@ -148,9 +165,10 @@ const csv = (rows) => rows.map((r) => r.map((c) => /[",]/.test(String(c)) ? `"${
 // what the parts are for, in words that help to buy the right one
 const ABOUT = {
   'ESP32-S3-WROOM': 'The controller with Wi-Fi and Bluetooth, 32 MB flash, 16 MB PSRAM', 'LGA-8': 'Storage for pictures, 512 MB, soldered SD with four data wires', 'TS-1088': 'Switch, 3.9 x 3 x 2 mm', PEC11R: 'Push dial, 24 steps', USB4145: 'USB-C socket with data wires, looks out of the back, 7.5 mm high', 'S2B-PH-SM4-TB': 'Battery socket, JST PH with 2 pins', PTS645V: 'Power button for battery use, looks out of the side',
+  'TSSOP-10': 'Drives the vibration motor of the key buzz', 'SM04B-SRSS-TB': 'I2C socket, Qwiic and STEMMA QT, 4 pins 1 mm apart', LED0603: 'Status light, green, 0603', 'APDS-9960': 'Light, hand and gesture sensor', 'DFN-4-SHT': 'Temperature and humidity sensor',
   'VQFN-16': 'Battery charger', 'TDFN-8': 'Battery gauge', 'SON-8C7': 'Clock that keeps the time, also while the deck is off', 'VSON-14': 'Power supply, 3.3 V', 'TSSOP-24': 'Reads 16 keys and dial contacts', 'SOIC-8': 'Four more pins for slow signals: charger and screen on', 'HTSSOP-24': 'Power supply for the inside of the screen', TC33X: 'Trimmer, 50 k, against flicker', 'PIN-2': 'Two holes for the wires of the screen lamps', 'SOD-123': 'Schottky diode, 40 V 1 A', 'SOT-23': 'Double Schottky diode',
 };
-const VALUE = { 'USBLC6-2SC6': 'Protects the USB socket from sparks', 'AP3032KTR-G1': 'Power supply for the screen lamps', 'MAX16054AZT+T': 'Turns presses of the power button into on and off' };
+const VALUE = { 'Vibration motor': 'Two holes for the wires of a vibration motor: a 10 mm coin motor for 3 V, or a linear one', 'USBLC6-2SC6': 'Protects the USB socket from sparks', 'AP3032KTR-G1': 'Power supply for the screen lamps', 'MAX16054AZT+T': 'Turns presses of the power button into on and off' };
 // part numbers for the small ones, as a suggestion: capacitors by Samsung, coils by Changjiang, resistors by Yageo
 const SMALL = {
   'C0603 100nF': 'CL10B104KB8NNNC', 'C0603 1uF': 'CL10A105KB8NNNC', 'C0603 1uF 25V': 'CL10A105KB8NNNC', 'C0603 4.7uF': 'CL10A475KO8NNNC', 'C0603 10uF': 'CL10A106KP8NNNC', 'C0805 22uF': 'CL21A226MAYNNWE', 'C0805 22uF 25V': 'CL21A226MAYNNWE', 'C0805 1uF 50V': 'CL21B105KBFNNNE', 'C0603 10nF': 'CL10B103KB8NNNC', 'C0603 470pF': 'CL10B471KB8NNNC',
@@ -164,7 +182,7 @@ function suggest(fp, value) {
 /** The parts in groups: [{value, fp, refs, qty, about, size, mpn}]. part: its number, empty when anything of that size will do. */
 function groups(d) {
   const all = new Map();
-  for (const p of d.parts) { if (p.skip || p.fp === 'HOLE') continue; const k = p.value + '|' + p.fp; if (!all.has(k)) all.set(k, { value: p.value, fp: p.fp, refs: [] }); all.get(k).refs.push(p.ref); }
+  for (const p of d.parts) { if (p.skip || p.fp === 'HOLE') continue; const k = p.value + '|' + p.fp + '|' + (p.block || ''); if (!all.has(k)) all.set(k, { value: p.value, fp: p.fp, block: p.block || '', refs: [] }); all.get(k).refs.push(p.ref); }
   return [...all.values()].map((g) => {
     const small = /^[RC]0/.test(g.fp) || g.fp === 'L4x4', [v, volts] = g.value.split(' '), size = small ? (g.fp === 'L4x4' ? '4 x 4 mm' : g.fp.slice(1)) : '';
     const about = g.fp[0] === 'R' ? `Resistor ${v}\u03a9, 1 %, ${size}` : g.fp[0] === 'C' ? `Capacitor ${v.replace('u', '\u00b5')}, ${(volts || (parseFloat(v) >= 10 && v.endsWith('uF') ? '10V' : '16V')).replace('V', ' V')} or more, ${size}` : g.fp === 'L4x4' ? `Coil ${v.replace('u', '\u00b5')}, 1.5 A or more, ${size}` : VALUE[g.value] || ABOUT[g.fp] || (g.fp.startsWith('TE-') ? `Socket for the screen cable, ${g.fp.slice(-2)} pins, 0.5 mm, contacts at the top` : g.fp.startsWith('FH12') ? 'Socket for the ribbon between the two boards, 8 pins, 0.5 mm' : '');
@@ -177,7 +195,7 @@ const extras = (all) => [{ value: all.screen.name, about: `Screen, ${all.screen.
 const apart = (all) => Math.ceil((all.screen.t + 0.3) * 2) / 2;
 function lists(d) {
   return {
-    'parts.csv': csv([['Comment', 'Designator', 'Footprint', 'Quantity', 'Description', 'Part number'], ...groups(d).map((g) => [g.value, g.refs.join(','), g.fp, g.qty, g.about, g.part])]),
+    'parts.csv': csv([['Comment', 'Designator', 'Footprint', 'Quantity', 'Description', 'Part number', 'Optional block'], ...groups(d).map((g) => [g.value, g.refs.join(','), g.fp, g.qty, g.about, g.part, g.block ? require('./design').BLOCKS[g.block].title : ''])]),
     'positions.csv': csv([['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'], ...d.parts.filter((p) => !p.skip && p.fp !== 'HOLE').map((p) => [p.ref, p.x.toFixed(3) + 'mm', p.y.toFixed(3) + 'mm', p.side === 'T' ? 'Top' : 'Bottom', ((p.rot % 360) + 360) % 360])]),
   };
 }

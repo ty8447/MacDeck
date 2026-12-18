@@ -4,7 +4,9 @@
 #include <LittleFS.h>
 #include <SD_MMC.h>
 
-fs::FS &pictures = SD_MMC;
+fs::FS *pictureFs = &LittleFS;
+static bool onChip;
+bool storageOnChip() { return onChip; }
 static char path[24];
 
 const char *keyPath(int page, int key, bool anim, bool alt) {
@@ -12,13 +14,13 @@ const char *keyPath(int page, int key, bool anim, bool alt) {
   return path;
 }
 bool storageHasLook(int page, int key, bool alt) {
-  return SD_MMC.exists(keyPath(page, key, false, alt)) || SD_MMC.exists(keyPath(page, key, true, alt));
+  return pictures.exists(keyPath(page, key, false, alt)) || pictures.exists(keyPath(page, key, true, alt));
 }
 void storagePageDir(int page) {
   char d[8];
   snprintf(d, sizeof d, "/p/%02d", page);
-  if (!SD_MMC.exists("/p")) SD_MMC.mkdir("/p");
-  if (!SD_MMC.exists(d)) SD_MMC.mkdir(d);
+  if (!pictures.exists("/p")) pictures.mkdir("/p");
+  if (!pictures.exists(d)) pictures.mkdir(d);
 }
 static void removeDir(fs::FS &fs, const char *dir) {
   File d = fs.open(dir);
@@ -37,29 +39,31 @@ bool smallBegin() { return LittleFS.begin(true); }
 
 bool storageBegin() {
   if (!board.ok) return false;
-  if (!SD_MMC.setPins(board.sdClock, board.sdCommand, board.sdData[0], board.sdData[1], board.sdData[2], board.sdData[3])) return false;
-  // formats itself the first time
-  return SD_MMC.begin("/sdcard", false, true, SDMMC_FREQ_HIGHSPEED);
+  // the storage chip formats itself the first time. Without it, the pictures go into the controller's own flash
+  onChip = SD_MMC.setPins(board.sdClock, board.sdCommand, board.sdData[0], board.sdData[1], board.sdData[2], board.sdData[3])
+        && SD_MMC.begin("/sdcard", false, true, SDMMC_FREQ_HIGHSPEED);
+  pictureFs = onChip ? (fs::FS *)&SD_MMC : (fs::FS *)&LittleFS;
+  return true;
 }
 
-uint64_t storageTotal() { return SD_MMC.totalBytes(); }
-uint64_t storageUsed() { return SD_MMC.usedBytes(); }
+uint64_t storageTotal() { return onChip ? SD_MMC.totalBytes() : LittleFS.totalBytes(); }
+uint64_t storageUsed() { return onChip ? SD_MMC.usedBytes() : LittleFS.usedBytes(); }
 
 bool storageSaveIcon(int page, int key, bool alt, uint16_t w, uint16_t h, const uint8_t *pixels) {
   storagePageDir(page);
-  SD_MMC.remove(keyPath(page, key, true, alt));
-  File f = SD_MMC.open(keyPath(page, key, false, alt), "w");
+  pictures.remove(keyPath(page, key, true, alt));
+  File f = pictures.open(keyPath(page, key, false, alt), "w");
   if (!f) return false;
   uint16_t hdr[2] = {w, h};
   size_t n = (size_t)w * h * 2;
   bool ok = f.write((const uint8_t *)hdr, 4) == 4 && f.write(pixels, n) == n;
   f.close();
-  if (!ok) SD_MMC.remove(keyPath(page, key, false, alt));
+  if (!ok) pictures.remove(keyPath(page, key, false, alt));
   return ok;
 }
 
 bool storageDrawIcon(int page, int key, bool alt) {
-  File f = SD_MMC.open(keyPath(page, key, false, alt), "r");
+  File f = pictures.open(keyPath(page, key, false, alt), "r");
   if (!f) return false;
   uint16_t hdr[2];
   if (f.read((uint8_t *)hdr, 4) != 4 || hdr[0] == 0 || hdr[1] == 0 || hdr[0] > layout.w || hdr[1] > layout.h) { f.close(); return false; }
@@ -71,14 +75,14 @@ bool storageDrawIcon(int page, int key, bool alt) {
 }
 
 void storageDeleteLook(int page, int key, bool alt) {
-  SD_MMC.remove(keyPath(page, key, false, alt));
-  SD_MMC.remove(keyPath(page, key, true, alt));
+  pictures.remove(keyPath(page, key, false, alt));
+  pictures.remove(keyPath(page, key, true, alt));
 }
 void storageDeleteKey(int page, int key) { storageDeleteLook(page, key, false); storageDeleteLook(page, key, true); }
 void storageDeletePage(int page) {
   char d[8];
   snprintf(d, sizeof d, "/p/%02d", page);
-  if (SD_MMC.exists(d)) removeDir(SD_MMC, d);
+  if (pictures.exists(d)) removeDir(pictures, d);
 }
 void storageDeleteAllPages() { for (int p = 0; p < PAGES; p++) storageDeletePage(p); }
 
@@ -120,14 +124,14 @@ bool storageSaveSettings(const Settings &s) {
   return ok;
 }
 bool storageSaveMeta(const uint8_t *data, uint32_t len) {
-  File f = SD_MMC.open("/meta.bin", "w");   // next to the pictures it describes
+  File f = pictures.open("/meta.bin", "w");   // next to the pictures it describes
   if (!f) return false;
   bool ok = f.write(data, len) == len;
   f.close();
   return ok;
 }
 uint32_t storageLoadMeta(uint8_t *dst, uint32_t max) {
-  File f = SD_MMC.open("/meta.bin", "r");
+  File f = pictures.open("/meta.bin", "r");
   if (!f) return 0;
   uint32_t n = f.read(dst, max);
   f.close();

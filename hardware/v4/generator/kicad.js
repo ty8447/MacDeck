@@ -16,6 +16,7 @@ const uuid = (s) => `(uuid "${id(s)}")`, font = (h, w, more = '') => `(effects (
 const MODEL = {
   R0603: ['Resistor_SMD.3dshapes/R_0603_1608Metric'], C0603: ['Capacitor_SMD.3dshapes/C_0603_1608Metric'], C0805: ['Capacitor_SMD.3dshapes/C_0805_2012Metric'], 'SOD-123': ['Diode_SMD.3dshapes/D_SOD-123'],
   L4x4: ['Inductor_SMD.3dshapes/L_Changjiang_FNR4020S'], 'TS-1088': ['Button_Switch_SMD.3dshapes/SW_SPST_TS-1088-xR020'], 'SOT-23-6': ['Package_TO_SOT_SMD.3dshapes/SOT-23-6', 90], 'TSSOP-24': ['Package_SO.3dshapes/TSSOP-24_4.4x7.8mm_P0.65mm'], 'SOIC-8': ['Package_SO.3dshapes/SOIC-8_3.9x4.9mm_P1.27mm'],
+  'TSSOP-10': ['Package_SO.3dshapes/TSSOP-10_3x3mm_P0.5mm'], 'SM04B-SRSS-TB': ['Connector_JST.3dshapes/JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal'], LED0603: ['LED_SMD.3dshapes/LED_0603_1608Metric'],
   'TDFN-8': ['Package_DFN_QFN.3dshapes/DFN-8-1EP_2x2mm_P0.5mm_EP0.6x1.2mm'], 'ESP32-S3-WROOM': ['RF_Module.3dshapes/ESP32-S3-WROOM-2'], 'FH12-8S-0.5SH': ['Connector_FFC-FPC.3dshapes/Hirose_FH12-8S-0.5SH_1x08-1MP_P0.50mm_Horizontal'], PTS645V: ['Button_Switch_THT.3dshapes/SW_Tactile_SPST_Angled_PTS645Vx58-2LFS'],
   'VQFN-16': ['Package_DFN_QFN.3dshapes/QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm'], 'VSON-14': ['Package_DFN_QFN.3dshapes/DFN-14-1EP_3x4mm_P0.5mm_EP1.7x3.3mm', 90],
   'HTSSOP-24': ['Package_SO.3dshapes/HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.4x4.68mm'], 'SOT-23': ['Package_TO_SOT_SMD.3dshapes/SOT-23'], 'PIN-2': ['Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x02_P2.54mm_Vertical', 270, -1.27],

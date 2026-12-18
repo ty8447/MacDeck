@@ -26,6 +26,12 @@ const FP = {
     ...row(4, (i) => [`${9 + i}`, 1.4, 0.75 - i * 0.5, 0.6, 0.24]), ...row(4, (i) => [`${13 + i}`, 0.75 - i * 0.5, -1.4, 0.24, 0.6]), ['17', 0, 0, 1.68, 1.68]], body: [3, 3], court: [3.8, 3.8], h: 1, vias: [[-0.5, -0.5], [0.5, 0.5]] },
   'VSON-14': { pads: [...row(7, (i) => [`${1 + i}`, -1.5 + i * 0.5, -1.4, 0.24, 0.6]), ...row(7, (i) => [`${8 + i}`, 1.5 - i * 0.5, 1.4, 0.24, 0.6]), ['15', 0, 0, 2.85, 1.58]], body: [4, 3], court: [4.4, 3.8], h: 1, vias: [[-1, 0], [0, 0], [1, 0]] },
   'TDFN-8': { pads: [...row(4, (i) => [`${1 + i}`, -0.9875, -0.75 + i * 0.5, 0.775, 0.25]), ...row(4, (i) => [`${5 + i}`, 0.9875, 0.75 - i * 0.5, 0.775, 0.25]), ['9', 0, 0, 0.8, 1.2]], body: [2, 2], court: [3, 2.4], h: 0.8, vias: [[0, 0]] },
+  'TSSOP-10': { pads: row(10, (i) => i < 5 ? [`${i + 1}`, -2.15, -1 + i * 0.5, 1.45, 0.3] : [`${i + 1}`, 2.15, 1 - (i - 5) * 0.5, 1.45, 0.3]), body: [3, 3], court: [6.26, 3.5], h: 1.1 },
+  // the cable goes in at the side away from the pins
+  'SM04B-SRSS-TB': { pads: [...row(4, (i) => [`${i + 1}`, -1.5 + i, -2, 0.6, 1.55]), ['MP', -2.8, 1.875, 1.2, 1.8], ['MP', 2.8, 1.875, 1.2, 1.8]], body: [6, 4.25, 0, 0.45], court: [7.8, 6.56], h: 2.95 },
+  LED0603: { pads: [['1', -0.7875, 0, 0.875, 0.95], ['2', 0.7875, 0, 0.875, 0.95]], body: [1.6, 0.8], court: [2.96, 1.46], h: 0.6 },     // 1 is the cathode
+  'APDS-9960': { pads: [...row(4, (i) => [`${i + 1}`, -1.455 + i * 0.97, -0.7, 0.72, 0.6]), ...row(4, (i) => [`${5 + i}`, 1.455 - i * 0.97, 0.7, 0.72, 0.6])], body: [3.94, 2.36], court: [4.44, 2.86], h: 1.35 },
+  'DFN-4-SHT': { pads: [['1', -0.7, -0.4, 0.5, 0.3], ['2', -0.7, 0.4, 0.5, 0.3], ['3', 0.7, 0.4, 0.5, 0.3], ['4', 0.7, -0.4, 0.5, 0.3]], body: [1.5, 1.5], court: [2.4, 2], h: 0.5 },
   // Micro Crystal C7, as KiCad draws it from the maker's manual
   'SON-8C7': { pads: [...row(4, (i) => [`${1 + i}`, -0.65, -1.35 + i * 0.9, 0.95, 0.65]), ...row(4, (i) => [`${5 + i}`, 0.65, 1.35 - i * 0.9, 0.95, 0.65])], body: [1.5, 3.2], court: [2.76, 3.86], h: 0.8 },
   'LGA-8': { pads: row(8, (i) => i < 4 ? [`${i + 1}`, -3.75, -1.905 + i * 1.27, 1.2, 0.6] : [`${i + 1}`, 3.75, 1.905 - (i - 4) * 1.27, 1.2, 0.6]), body: [8, 6], court: [8.9, 6.2], h: 0.95 },
@@ -88,21 +94,35 @@ function spare(picture, n, pitch, window, low) {
 
 function options(o = {}) {
   const grid = o.grid || '5x3', dials = o.dials || '4-sides', keys = o.keys || 'normal';
+  const leave = (Array.isArray(o.leave) ? o.leave : String(o.leave || '').split(',')).map((s) => s.trim()).filter(Boolean);
+  for (const b of leave) if (!(b in BLOCKS)) throw new Error('Blocks to leave out: ' + Object.keys(BLOCKS).join(', '));
   const [cols, rows] = grid.split('x').map(Number);
   if (!(keys in KEYS)) throw new Error('Keys: ' + Object.keys(KEYS).join(', '));
   if (!(cols >= MIN.cols && cols <= MAX.cols && rows >= MIN.rows && rows <= mostRows(cols, keys))) throw new Error(`No screen fits ${grid} ${keys} keys. The most is 10x6 normal or 9x5 large keys, the least 3x2`);
   if (!(dials in DIALS)) throw new Error('Dials: ' + Object.keys(DIALS).join(', '));
   if (!dialsFor(cols, rows, keys).includes(dials)) throw new Error(`The board for ${grid} ${keys} keys is too small for six dials there`);
-  return { grid, cols, rows, dials, keys };
+  return { grid, cols, rows, dials, keys, leave };
 }
 
 // ---------------------------------------------------------------- the board
 // What the two boards have in common: where the screen is, and how far they reach above and below it.
 const ABOVE = 9, BELOW = 7, BELOW_KEYS = 12;
+// Blocks that a deck works without. Each has a box of its own on the board, and the firmware looks for it at power-on.
+const BLOCKS = {
+  battery: { title: 'Battery', box: 'BATTERY', about: 'Runs the deck without a cable: battery socket, gauge and the power button. The charger stays, because USB power goes through it', refs: ['J3', 'U6', 'C11', 'U12', 'C25', 'S1'] },
+  clock: { title: 'Clock', box: 'CLOCK', about: 'Keeps the time while the deck is off, so clock and date keys work without a computer', refs: ['U15', 'C28', 'R33', 'C29'] },
+  storage: { title: 'Picture storage', box: 'STORAGE', about: '512 MB for pictures and animations. Without it, pictures go into the controller\'s own flash: about 20 MB', refs: ['U2', 'R9', 'R10', 'R11', 'R12', 'R13', 'C4', 'C5'] },
+  sensor: { title: 'Light and hand sensor', box: 'LIGHT + HAND', about: 'Brightness follows the room, and the screen wakes when a hand comes near. Needs a small opening in the front', refs: ['U16', 'C49', 'C50'] },
+  climate: { title: 'Temperature and humidity', box: 'TEMP', about: 'For a key, and for Home Assistant', refs: ['U17', 'C51'] },
+  buzz: { title: 'Key buzz', box: 'BUZZ', about: 'A click you can feel, from a small vibration motor on two wires', refs: ['U18', 'C52', 'C53', 'J7'] },
+  status: { title: 'Status light', box: 'STATUS', about: 'Shows charging, and whether the deck is connected', refs: ['D7', 'R34'] },
+  port: { title: 'I2C port', box: 'I2C PORT', about: 'A Qwiic or STEMMA QT socket for more sensors, plugged in without soldering', refs: ['J8'] },
+};
 function design(choice) {
   const opt = options(choice), { cols, rows } = opt, S = screenFor(cols, rows, opt.keys), many = S.plug === 50, fix = (v) => +v.toFixed(2);
   const px = 19.3, py = fix(Math.max(0.1, 75.9 - S.h)), PANEL = { ...S, x: px, y: py, active: [px + S.active[0], py + S.active[1], S.active[2], S.active[3]] };
   const sides = opt.dials.endsWith('sides'), bottom = opt.dials.endsWith('bottom'), band = sides ? 21.3 : 3, px1 = fix(px + S.w), top = fix(py + S.h + ABOVE), low = fix(py - BELOW_KEYS);
+  const sx = fix(px + S.w * 0.62), sy = fix(top - 4.4);   // the sensors, in the free strip above the screen
   const antenna = { x0: px + 6.9, x1: px + 26.1, y0: fix(top - 6.1), y1: top + 1 };
   const button = { name: 'button', title: 'Button board', opt, screen: S, panel: PANEL, parts: [], nets: new Set(), planes: {}, antenna, keep: [{ x0: px - 0.6, y0: py - 0.6, x1: px1 + 0.6, y1: py + S.h + 0.6 }],
     board: { x0: fix(px - band), y0: bottom ? fix(low - 19.7) : low, x1: fix(px1 + band), y1: top, r: 2 } };
@@ -166,6 +186,14 @@ function design(choice) {
   const link = { 1: '3V3', 2: 'GND', 3: 'SCL', 4: 'GND', 5: 'SDA', 6: 'KEY_INT', 7: 'GND', 8: '3V3', MP: 'GND' };
   add('J6', 'FH12-8S-0.5SH', 'FH12-8S-0.5SH(55)', [lx, fix(py - 3.6), 0], link, { label: 'MAIN BOARD' });
   add('C26', 'C0603', '10uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'J6.8' });
+
+  // ---- sensors, on the front above the screen: light and hand (0x39), temperature and humidity (0x44). Their own interrupt
+  // pins stay free: the firmware asks them.
+  add('U16', 'APDS-9960', 'APDS-9960', [sx, sy, 0, 'T'], { 1: 'SDA', 3: 'PROX_LED', 4: 'PROX_LED', 5: '3V3', 6: 'GND', 7: 'SCL', 8: '3V3' });
+  add('C49', 'C0603', '1uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U16.8' });
+  add('C50', 'C0603', '1uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U16.5' });
+  add('U17', 'DFN-4-SHT', 'SHT40-AD1B', [fix(sx + 8), sy, 0, 'T'], { 1: 'SDA', 2: 'SCL', 3: '3V3', 4: 'GND' });
+  add('C51', 'C0603', '100nF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U17.3' });
 
   // ---- key chips: as many as the signals need, each signal on the chip that is nearest
   for (const k of keys) signals.push({ net: `KEY${k.n}`, x: k.x, y: k.y });
@@ -244,7 +272,17 @@ function design(choice) {
   add('R16', 'R0603', '5.1k', near(), { 1: 'CC2', 2: 'GND' }, { by: 'J1.B5' });
   add('U5', 'VQFN-16', 'BQ24075RGTR', [fix(R + 5.3), fix(py + 12), 180], { 1: 'TS', 2: 'VBAT', 3: 'VBAT', 4: 'GND', 5: 'GND', 6: 'VSYS', 7: 'USB_OK', 8: 'GND', 9: 'CHARGING', 10: 'VSYS', 11: 'VSYS', 12: 'ILIM', 13: 'VBUS', 15: 'SYSOFF', 16: 'ISET', 17: 'GND' });
   // four more pins for slow signals. Its own pull-ups serve the two outputs of the charger
-  add('U14', 'SOIC-8', 'PCA9536DR', [fix(R - 8.5), fix(py + 11), 0], { 1: 'CHARGING', 2: 'USB_OK', 3: 'DISP', 4: 'GND', 6: 'SCL', 7: 'SDA', 8: '3V3' });
+  add('U14', 'SOIC-8', 'PCA9536DR', [fix(R - 8.5), fix(py + 11), 0], { 1: 'CHARGING', 2: 'USB_OK', 3: 'DISP', 4: 'GND', 5: 'STATUS', 6: 'SCL', 7: 'SDA', 8: '3V3' });
+  // the status light, on its fourth pin, which pulls it down
+  add('D7', 'LED0603', 'LTST-C191KGKT', [fix(px1 - 34), fix(top - 3.5), 0], { 1: 'STATUS', 2: 'STATUS_A' });
+  add('R34', 'R0603', '1k', near(), { 1: 'STATUS_A', 2: '3V3' }, { by: 'D7.2' });
+  // a socket for more I2C sensors: Qwiic and STEMMA QT have this order
+  add('J8', 'SM04B-SRSS-TB', 'SM04B-SRSS-TB', [fix(px1 - 48), fix(top - 3.6), 180], { 1: 'GND', 2: '3V3', 3: 'SDA', 4: 'SCL', MP: 'GND' });
+  // the key buzz (0x5A): it drives a coin motor or a linear one on the two wires. EN stays on: the chip sleeps by itself
+  add('U18', 'TSSOP-10', 'DRV2605LDGSR', [fix(px1 - 40), fix(py + 30), 0], { 1: 'BUZZ_REG', 2: 'SCL', 3: 'SDA', 4: 'GND', 5: '3V3', 6: '3V3', 7: 'MOTOR_P', 8: 'GND', 9: 'MOTOR_N', 10: '3V3' });
+  add('C52', 'C0603', '1uF', near(), { 1: 'BUZZ_REG', 2: 'GND' }, { by: 'U18.1' });
+  add('C53', 'C0603', '1uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U18.10' });
+  add('J7', 'PIN-2', 'Vibration motor', [fix(px1 - 40), fix(py + 36.5), 0], { 1: 'MOTOR_P', 2: 'MOTOR_N' }, { label: 'MOTOR' });
   add('C27', 'C0603', '100nF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U14.8' });
   add('C8', 'C0603', '4.7uF', near(), { 1: 'VBUS', 2: 'GND' }, { by: 'U5.13' });
   add('C9', 'C0603', '10uF', near(), { 1: 'VSYS', 2: 'GND' }, { by: 'U5.10' });
@@ -255,7 +293,7 @@ function design(choice) {
   add('U6', 'TDFN-8', 'MAX17048G+T10', [fix(px1 - 15), fix(py + 34), 0], { 1: 'GND', 2: 'VBAT', 3: 'VBAT', 4: 'GND', 6: 'GND', 7: 'SCL', 8: 'SDA', 9: 'GND' });
   add('C11', 'C0603', '100nF', near(), { 1: 'VBAT', 2: 'GND' }, { by: 'U6.3' });
   // the clock: runs from 3.3 V, and from the battery when the deck is off. Its own crystal is inside. Alarm and clock pins unused
-  add('U15', 'SON-8C7', 'RV-3028-C7 32.768KHZ 1PPM-TA-QC', [fix(px1 - 10), fix(py + 34), 0], { 3: 'SCL', 4: 'SDA', 5: 'GND', 6: 'RTC_BAT', 7: '3V3', 8: 'GND' });
+  add('U15', 'SON-8C7', 'RV-3028-C7 32.768KHZ 1PPM-TA-QC', [fix(px1 - 27), fix(py + 44), 0], { 3: 'SCL', 4: 'SDA', 5: 'GND', 6: 'RTC_BAT', 7: '3V3', 8: 'GND' });
   add('C28', 'C0603', '100nF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U15.7' });
   add('R33', 'R0603', '100', near(), { 1: 'VBAT', 2: 'RTC_BAT' }, { by: 'U15.6' });
   add('C29', 'C0603', '100nF', near(), { 1: 'RTC_BAT', 2: 'GND' }, { by: 'U15.6' });
@@ -269,7 +307,7 @@ function design(choice) {
   add('C17', 'C0805', '22uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U7.5' });
   add('R20', 'R0603', '1M', near(), { 1: '3V3', 2: 'FB33' }, { by: 'U7.3' });
   add('R21', 'R0603', '180k', near(), { 1: 'FB33', 2: 'GND' }, { by: 'U7.3' });
-  add('J3', 'S2B-PH-SM4-TB', 'S2B-PH-SM4-TB', [fix(px1 - 5.4), fix(py + 45), 270], { 1: 'VBAT', 2: 'GND', MP: 'GND' }, { label: 'BATTERY' });
+  add('J3', 'S2B-PH-SM4-TB', 'S2B-PH-SM4-TB', [fix(px1 - 5.4), fix(py + 45), 270], { 1: 'VBAT', 2: 'GND', MP: 'GND' });
   // the button for battery use: one press switches on, the next one off. Until the first press the battery stays off.
   add('S1', 'PTS645V', 'PTS645VL58-2LFS', [fix(px1 - 23.75), fix(top - 2.9), 0], { 1: 'POWER', 2: 'GND', MP: 'GND' }, { label: 'POWER' });
   add('U12', 'SOT-23-6', 'MAX16054AZT+T', [fix(px1 - 5), fix(py + 34), 0], { 1: 'POWER', 2: 'GND', 3: 'GND', 4: 'SYSOFF', 6: 'VBAT' });
@@ -296,6 +334,7 @@ function design(choice) {
   for (const [d, list] of [[button, [...four, ...own]], [main, four]]) { on = d; list.forEach(([x, y], i) => add(`H${i + 1}`, 'HOLE', 'M2', [fix(x), fix(y), 0, 'T'], {})); }
 
   Object.assign(button, { keys, windows, panels, dials, size, pitch, chips });
+  for (const [k, b] of Object.entries(BLOCKS)) for (const p of [...button.parts, ...main.parts]) if (b.refs.includes(p.ref)) { p.block = k; if (opt.leave.includes(k)) p.skip = true; }
   for (const d of [button, main]) { d.nets = [...d.nets].sort(); place(d); }
   const all = { parts: [...button.parts, ...main.parts], opt, screen: S, panel: PANEL, keys, panels, dials, chips, size, button, main, boards: [button, main] };
   all.firmware = firmware(all);
@@ -427,4 +466,4 @@ function firmware(d) {
   };
 }
 
-module.exports = { KEYS, SCREENS, screenFor, design, options, pads, court, hit, onBoard, FP, MIN, MAX, mostRows, DIALS, dialsFor };
+module.exports = { BLOCKS, KEYS, SCREENS, screenFor, design, options, pads, court, hit, onBoard, FP, MIN, MAX, mostRows, DIALS, dialsFor };

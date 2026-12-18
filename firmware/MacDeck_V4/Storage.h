@@ -15,11 +15,16 @@ struct Settings {
   uint8_t dialButtons = 1;
   uint8_t highlight = 1;
   uint8_t bluetooth = 1;     // the deck shows itself as a Bluetooth keyboard
+  uint8_t buzz = 1;          // key buzz: 0 off, 1 light, 2 strong
+  uint8_t autoLight = 1;     // brightness follows the room
+  uint8_t dimAfter = 2;      // minutes without a key or a hand, then dim. 0: never
 };
 
 typedef uint8_t ActionTable[MAX_SLOTS][ACTION_MAX];
 
-extern fs::FS &pictures;       // the SD storage
+extern fs::FS *pictureFs;      // the SD storage, or the controller's own flash when there is none
+#define pictures (*pictureFs)
+bool storageOnChip();          // pictures are on the storage chip
 const char *keyPath(int page, int key, bool anim, bool alt);
 bool storageHasLook(int page, int key, bool alt);
 

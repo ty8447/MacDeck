@@ -664,9 +664,11 @@ fn main() {
         if let RunEvent::WindowEvent { event: tauri::WindowEvent::Destroyed, .. } = &event {
             send(&app.state::<Engine>(), Cmd::Test(false));
         }
-        // Closing the editor window must not quit: the deck keeps working from the tray.
+        // Closing the editor window does not quit, unless the user asked for that: the deck keeps working from the tray.
         if let RunEvent::ExitRequested { code: None, api, .. } = event {
-            api.prevent_exit();
+            if !app.state::<Engine>().shared.lock().unwrap().config.close_quits {
+                api.prevent_exit();
+            }
         }
     });
 }

@@ -2396,9 +2396,11 @@ impl State {
             }
         }
         let invert = self.d.id().and_then(|id| cfg.decks.get(id)?.invert).unwrap_or(cfg.dial_invert);
-        let sh = hash_of(&[cfg.brightness, invert, buttons as u8, cfg.highlight as u8]);
-        let all = [invert, buttons as u8, cfg.highlight as u8];
-        let known = if states { 3 } else if knows_push { 2 } else { 1 };
+        let dim = cfg.dim_after.min(60) as u8;
+        let sh = hash_of(&[cfg.brightness, invert, buttons as u8, cfg.highlight as u8, cfg.buzz, cfg.auto_light as u8, dim]);
+        // a V4 also takes its Bluetooth keyboard (stays on), the buzz, the light sensor and when to dim on its own
+        let all = [invert, buttons as u8, cfg.highlight as u8, 1, cfg.buzz, cfg.auto_light as u8, dim];
+        let known = if !caps.storage.is_empty() { 7 } else if states { 3 } else if knows_push { 2 } else { 1 };
         if man.settings != sh
             && link.request(msg::BRIGHTNESS, &[cfg.brightness, 1]).is_ok()
             && link.request(msg::SETTINGS, &all[..known]).is_ok()

@@ -3,7 +3,7 @@
 #include <Wire.h>
 
 static const uint8_t PCA = 0x41, GAUGE = 0x36;
-static uint8_t pcaOut = 0;
+static uint8_t pcaOut = 0x08;            // the status light is off when its pin is high
 
 static bool writeReg(uint8_t chip, uint8_t reg, uint8_t v) {
   Wire.beginTransmission(chip);
@@ -23,7 +23,7 @@ static int readReg(uint8_t chip, uint8_t reg, int n) {
 void powerBegin() {
   Wire.begin(8, 9, 400000);
   // every pin an input but DISP
-  uint8_t outs = board.screenOn.set() ? 1 << board.screenOn.bit : 0;
+  uint8_t outs = (board.screenOn.set() ? 1 << board.screenOn.bit : 0) | 0x08;
   writeReg(PCA, 1, pcaOut);
   writeReg(PCA, 3, 0x0F & ~outs);
 }
@@ -43,6 +43,14 @@ static bool low(const ChipPin &p) {
 }
 bool powerOnCable() { return low(board.usb); }
 bool powerCharging() { return low(board.charging); }
+
+void powerStatus(bool on) {
+  uint8_t was = pcaOut;
+  pcaOut = on ? pcaOut & ~0x08 : pcaOut | 0x08;
+  if (pcaOut != was) writeReg(PCA, 1, pcaOut);
+}
+
+bool powerHasGauge() { Wire.beginTransmission(GAUGE); return Wire.endTransmission() == 0; }
 
 int powerBattery() {
   int mv = readReg(GAUGE, 0x02, 2);          // 78.125 uV a step

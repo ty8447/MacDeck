@@ -11,6 +11,7 @@ One firmware serves every size the [board maker](../../hardware/v4/README.md) ma
 - **Bluetooth**: the deck is a wireless keyboard, so its keys work on a paired computer, tablet or phone without the app. The app can also reach it over Bluetooth, for everything but storing pictures, which is too slow there. The app gets in only with a key it gave the deck over USB, so pairing alone does not let anyone else change it.
 - **Time**: from the clock chip on the main board, from the app when it connects, and from the internet on Wi-Fi. Keys that show the time or the date are drawn by the deck itself when the app is not there, so they keep working on the deck alone.
 - **Home Assistant**: on Wi-Fi, without a computer. See below.
+- **Optional blocks**: it looks for each at power-on and works without any of them. Without the storage chip the pictures go into the controller's own flash (about 24 MB). With the light and hand sensor, brightness follows the room, a hand wakes the screen, and the screen dims when nobody is there. The key buzz clicks on every press, the status light shows the connection and charging, and temperature, humidity, light and a hand near go to Home Assistant.
 - **Battery**: the gauge, and whether the cable powers it and charges it, are in what the deck tells the app. The POWER button needs no firmware.
 - Everything V3 does on its own: pages and profiles, timers and stopwatches, dial functions, animations, second looks, safe updates that go back by themselves, safe mode after a freeze.
 
@@ -40,6 +41,6 @@ The deck then shows up in Home Assistant under Settings, Devices, as **Mac Deck*
 - It builds: 1.5 MB of the 4 MB program area.
 - `tools/board_test.cpp` reads all 462 `layout.json` files the board maker can make, as the deck does.
 - `tools/crypto_test.cpp`: the Wi-Fi encryption against the test vector of RFC 8439.
-- Nothing of the clock chip or Home Assistant has run yet.
+- Nothing of the clock chip, Home Assistant or the optional blocks has run yet.
 
 Still to prove on a real board: the screen timings (in `Board.cpp`, a `layout.json` can bring its own), the key chips and dials, the storage, USB, Wi-Fi and Bluetooth range, and the battery gauge.

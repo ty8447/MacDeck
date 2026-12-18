@@ -1061,6 +1061,20 @@ async function renderSettings(box) {
   hc.onchange = () => { config.highlight = hc.checked; changed({ grid: false }); };
   hl.append(hc, el('span', '', 'Light up a key while I hold it'));
   box.append(hl);
+  const bl = st.caps && st.caps.blocks;
+  if (bl && bl.buzz) {
+    box.append(el('label', '', 'Key buzz'), seg([[0, 'Off'], [1, 'Light'], [2, 'Strong']], config.buzz ?? 1, (v) => { config.buzz = v; changed({ grid: false }); renderInspector(); }));
+  }
+  if (bl && bl.sensor) {
+    const al = el('label', 'inline'), ac = el('input');
+    ac.type = 'checkbox';
+    ac.checked = config.auto_light !== false;
+    ac.onchange = () => { config.auto_light = ac.checked; changed({ grid: false }); };
+    al.append(ac, el('span', '', 'Brightness follows the room'));
+    box.append(al);
+    box.append(el('p', 'hint', 'The light sensor also wakes the screen when a hand comes near. Without the app, the deck dims by itself after the time set above.'));
+  }
+  if (st.caps && st.caps.room) box.append(el('p', 'hint', `In the room: ${st.caps.room[0].toFixed(1)} °C, ${Math.round(st.caps.room[1])} % humidity`));
   if (st.caps && !st.caps.states) box.append(el('p', 'hint', 'The light needs firmware 0.5 or newer on the deck.'));
   pluginList(box);
   section(box, 'Music');
@@ -1136,7 +1150,8 @@ async function renderSettings(box) {
   };
   auto.append(cb, el('span', '', 'Start with my computer (in the tray, no window)'));
   box.append(auto);
-  box.append(el('p', 'hint', 'Closing this window keeps the deck working: Mac Deck stays in the tray and uses almost no CPU. Use the tray icon to open it again or to quit.'));
+  box.append(el('label', '', 'When I close this window'), seg([[false, 'Keep running in the tray'], [true, 'Quit Mac Deck']], !!config.close_quits, (v) => { config.close_quits = v; changed({ grid: false }); renderInspector(); }));
+  box.append(el('p', 'hint', config.close_quits ? 'Closing the window quits Mac Deck. The deck then works on its own: pages, timers and shortcuts, but no live values or plugins until you start Mac Deck again.' : 'Closing this window keeps the deck working: Mac Deck stays in the tray and uses almost no CPU. Use the tray icon to open it again or to quit.'));
   const about = el('p', 'hint', 'Mac Deck by ty8447 and contributors, github.com/ty8447/MacDeck. Free software under the GNU GPL 3, without any warranty: you may share and change it if you keep this notice and publish your changes under the same license.');
   box.append(about);
   window.__TAURI__.app.getVersion().then((v) => { about.textContent = about.textContent.replace('Mac Deck by', `Mac Deck ${v} by`); }).catch(() => {});

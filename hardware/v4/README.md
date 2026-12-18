@@ -96,6 +96,23 @@ The deck is meant to work three ways, each on its own or several at once. The bo
 
 The [V4 firmware](../../firmware/MacDeck_V4/README.md) does all three. Bluetooth here is Bluetooth Low Energy, the only kind the ESP32-S3 has. Windows 10 and 11, macOS, Linux, iPads and Android pair with it as a keyboard. A page of new pictures is a few hundred kilobytes, which takes far longer over Bluetooth than over Wi-Fi, so the app sends pictures over the cable or Wi-Fi when it can, and over Bluetooth only the rest.
 
+## Optional blocks
+
+The deck works with only the controller, its power supply, USB, the screen and its lamps, the ribbon and the key chips. Everything else is a block of its own in a dashed box with its name on the board, so you can solder it now, add it later or leave it out. The firmware looks for each block at power-on. On the page, untick a block and the parts list, the price and the 3D view leave it out; the boards stay the same.
+
+| Block | Board | What it adds | Without it |
+| --- | --- | --- | --- |
+| Battery | main | Runs without a cable: socket, gauge (MAX17048) and the power button. The charger stays, because USB power goes through it | Runs from the cable |
+| Clock | main | Keeps the time while the deck is off (RV-3028-C7) | The time comes from the app or the internet after each start |
+| Picture storage | main | 512 MB for pictures and animations | Pictures go into the controller's own flash: about 24 MB |
+| Light and hand sensor | button, front | Brightness follows the room, the screen wakes when a hand comes near and dims when nobody is there (APDS-9960). The case needs a small opening in front of it | Brightness stays as set |
+| Temperature and humidity | button, front | For Home Assistant and the app (SHT40). It is only 1.5 mm: best left to the board maker's assembly | |
+| Key buzz | main | A click you can feel (DRV2605L and a 10 mm coin motor or a linear one on two wires) | |
+| Status light | main | Green: on while connected, a short blink while charging | |
+| I2C port | main | A Qwiic or STEMMA QT socket for more sensors, plugged in without soldering | |
+
+All of them sit on the two I2C wires that the boards already share, so none takes a pin of the controller.
+
 ## Without a computer
 
 The main board has a clock chip (RV-3028-C7) on the same two I2C wires as the battery gauge, so it needs no pin of the controller. It runs from 3.3 V, and from the battery while the deck is off, at 45 nA, so it keeps the time for as long as the battery holds charge. Without a battery it keeps the time while the deck has power, and the app or the internet sets it again. Clock and date keys then show the real time on the deck alone.
@@ -114,7 +131,8 @@ On Wi-Fi the deck can also talk to Home Assistant by itself, with no computer: e
 - The power supply of the 8 and 10.1 inch screens, and how fast the controller can draw on them. Both are near the limit of what it can do.
 - The screen cables. Their width, length and contacts come from the drawings of the five screens below. Another screen of the same size can have another cable: compare it before you order. If a cable is longer or stiffer than planned, its socket sits in the wrong place.
 - The power button and its chip.
-- The clock chip on the battery while the deck is off. It is 3.2 x 1.5 mm, the smallest part to solder.
+- The clock chip on the battery while the deck is off. It is 3.2 x 1.5 mm.
+- The optional blocks, and the deck without each of them.
 - How fast the storage is. It has all four data wires, and its maker promises at least 8 MB/s for writing. The pictures of a page should stay in the memory of the controller, so that a key press never waits for the storage.
 - Wi-Fi and Bluetooth range next to the metal back of the screen.
 

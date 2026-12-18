@@ -21,6 +21,7 @@
 #include "Clock.h"
 #include "Rtc.h"
 #include "Home.h"
+#include "Extras.h"
 #include <USB.h>
 #include <LittleFS.h>
 
@@ -342,7 +343,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
     }
     case MSG_BRIGHTNESS:
       if (len < 1) { st = ACK_BAD_LENGTH; break; }
-      displayBrightness(p[0]);
+      extrasBrightness(p[0]);
       if (len > 1 && (p[1] & 1)) { settings.brightness = p[0]; st = storageSaveSettings(settings) ? ACK_OK : ACK_STORAGE; }
       break;
     case MSG_SET_ACTION: {     // older apps: the home page only
@@ -388,12 +389,16 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       if (p[0] & 1) { animStopAll(); storageDeleteAllPages(); showPage(0); }
       if (p[0] & 2) { storageDeleteActions(); memset(actions, 0, sizeof actions); pageActions = false; }
       break;
-    case MSG_SETTINGS:         // dial directions, dial buttons, highlight, Bluetooth keyboard
-      if (len < 1 || len > 4) { st = ACK_BAD_LENGTH; break; }
+    case MSG_SETTINGS:         // dial directions, dial buttons, highlight, Bluetooth keyboard, buzz, light, dimming
+      if (len < 1 || len > 7) { st = ACK_BAD_LENGTH; break; }
       settings.dialInvert = inputDialInvert = p[0] & 0x3F;
       if (len >= 2) settings.dialButtons = inputDialButtons = p[1] & 1;
       if (len >= 3) settings.highlight = p[2] & 1;
       if (len >= 4) settings.bluetooth = p[3] & 1;   // from the next start
+      if (len >= 5) settings.buzz = min(p[4], (uint8_t)2);
+      if (len >= 6) settings.autoLight = p[5] & 1;
+      if (len >= 7) settings.dimAfter = min(p[6], (uint8_t)60);
+      extrasSettings(settings.buzz, settings.autoLight, settings.dimAfter);
       st = storageSaveSettings(settings) ? ACK_OK : ACK_STORAGE;
       break;
     case MSG_SAVE_ICON: {
@@ -462,17 +467,21 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       flashKey(p[0], rd16(p + 1), min(rd16(p + 3), (uint16_t)3000));
       break;
     case MSG_GET_CAPS: {
-      static char js[1200];
+      static char js[1400];
       int battery = powerBattery();
+      char room[40] = "null";
+      float tc, rh;
+      if (extrasClimate(tc, rh)) snprintf(room, sizeof room, "[%.1f,%.0f]", tc, rh);
       int n = snprintf(js, sizeof js,
         "{\"model\":\"" BOARD_MODEL "\",\"chip\":\"esp32s3\",\"id\":\"%s\",\"cols\":%d,\"rows\":%d,\"dials\":%d,\"dial_buttons\":\"yes\","
         "\"links\":[\"usb\",\"wifi\",\"bluetooth\"],\"wifi\":\"%s\",\"address\":\"%s\",\"bluetooth\":\"%s\",\"via\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,"
         "\"battery\":%s,\"battery_level\":%d,\"charging\":%s,\"states\":true,\"page_actions\":true,\"dial_modes\":%d,\"midi\":true,\"needs_board\":%s,"
-        "\"clock\":\"%s\",\"time_known\":%s,\"home\":\"%s\",\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d],\"panels\":[",
+        "\"clock\":\"%s\",\"time_known\":%s,\"home\":\"%s\",\"storage\":\"%s\",\"blocks\":{\"battery\":%s,\"sensor\":%s,\"climate\":%s,\"buzz\":%s},\"room\":%s,\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d],\"panels\":[",
         deckId(), COLS, ROWS, DIALS, netState(), netAddress(), settings.bluetooth ? (bleKeyboardReady() ? "paired" : "on") : "off",
         usb ? "usb" : bt ? "bluetooth" : "wifi", updateRolledBack() ? "true" : "false", updateOnTrial() ? "true" : "false",
         battery >= 0 ? "true" : "false", battery, powerCharging() ? "true" : "false", MODES, board.ok ? "false" : "true",
-        rtcFound() ? "chip" : "memory", clockKnown() ? "true" : "false", homeState(),
+        rtcFound() ? "chip" : "memory", clockKnown() ? "true" : "false", homeState(), storageOnChip() ? "chip" : "flash",
+        powerHasGauge() ? "true" : "false", extrasHasSensor() ? "true" : "false", extrasHasClimate() ? "true" : "false", extrasHasBuzz() ? "true" : "false", room,
         SCREEN_W, SCREEN_H, layout.x0, layout.y0, layout.spanX, layout.spanY, layout.w, layout.h);
       for (int i = 0; i < board.panels && n < (int)sizeof js - 40; i++)
         n += snprintf(js + n, sizeof js - n, "%s[%d,%d,%d,%d]", i ? "," : "", board.panel[i][0], board.panel[i][1], board.panel[i][2], board.panel[i][3]);
@@ -592,6 +601,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
 static void handleInput(const InputEvent &e) {
   bool portOpen = protocolLinkOpen();
   homeInput(e.kind, e.index, e.value);
+  if (e.kind == 1 || e.value) extrasPressed();
   if (portOpen) {
     uint8_t p[2] = {e.index, (uint8_t)e.value};
     protocolSend(e.kind == 1 ? MSG_DIAL : e.kind == 2 ? MSG_DIAL_PRESS : MSG_KEY, 0, p, 2);
@@ -674,7 +684,9 @@ void setup() {
   boardLoad();
   powerBegin();
   clockBegin();
+  extrasBegin();
   storageLoadSettings(settings);
+  extrasSettings(settings.buzz, settings.autoLight, settings.dimAfter);
 
   bootStep(ST_KEYBOARD);
   USB.productName("Mac Deck V4");
@@ -699,7 +711,7 @@ void setup() {
   inputBegin();
   bootStep(ST_DRAW);
   if (displayOk) {
-    displayBrightness(settings.brightness);
+    extrasBrightness(settings.brightness);
     if (froze == ST_NONE) bootPicture();
     if (froze == ST_DRAW) for (int k = 0; k < KEYS; k++) displayDefaultTile(k);
     else showPage(0);
@@ -754,6 +766,10 @@ void loop() {
   if (millis() - batteryAt > 60000) { batteryAt = millis(); int b = powerBattery(); bleBattery(b); homeBattery(b); }
   healthStage(ST_NET);
   clockPoll(netJoined());
+  static uint32_t chargeAt; static bool charging;
+  if (millis() - chargeAt > 1000) { chargeAt = millis(); charging = powerCharging(); }
+  extrasPoll(portOpen || netOpen() || bleOpen(), charging);
+  homeRoom();
   homePoll(netJoined());
   tickClocks();
   delay(1);   // lets the idle task run, which keeps its watchdog quiet

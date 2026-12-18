@@ -125,14 +125,29 @@ pub struct Caps {
     pub time_known: bool,
     /// V4: Home Assistant, "off", "connecting" or "connected". Empty before.
     pub home: String,
+    /// V4: "chip" or "flash", where the pictures are.
+    pub storage: String,
+    /// V4: the optional blocks that it found.
+    pub blocks: Blocks,
+    /// V4 with the temperature sensor: degrees Celsius and percent humidity.
+    pub room: Option<(f32, f32)>,
     /// x0, y0, span x, span y, key width, key height. See Layout in the firmware's Config.h.
     pub layout: [i16; 6],
+}
+
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Blocks {
+    pub battery: bool,
+    pub sensor: bool,
+    pub climate: bool,
+    pub buzz: bool,
 }
 
 /// Firmware before 0.4 cannot describe itself.
 impl Default for Caps {
     fn default() -> Self {
-        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, dial_modes: 0, chip: "rp2040".into(), needs_board: false, bluetooth: "off".into(), battery_level: -1, charging: false, clock: String::new(), time_known: false, home: String::new(), layout: [0; 6] }
+        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, dial_modes: 0, chip: "rp2040".into(), needs_board: false, bluetooth: "off".into(), battery_level: -1, charging: false, clock: String::new(), time_known: false, home: String::new(), storage: String::new(), blocks: Blocks::default(), room: None, layout: [0; 6] }
     }
 }
 
@@ -435,10 +450,11 @@ mod tests {
     #[test]
     fn v4_describes_itself() {
         // as the V4 firmware writes it, for a deck that has its board file and one that does not
-        let full = r#"{"model":"Mac Deck V4","chip":"esp32s3","id":"3485180A1B2C","cols":5,"rows":3,"dials":4,"dial_buttons":"optional","links":["usb","wifi","bluetooth"],"wifi":"off","address":"","bluetooth":"paired","via":"usb","safe_update":true,"rolled_back":false,"trial":false,"battery":true,"battery_level":81,"charging":false,"states":true,"page_actions":true,"dial_modes":4,"midi":true,"needs_board":false,"screen":[800,480],"layout":[96,92,609,296,100,100],"panels":[[10,20,30,40]]}"#;
+        let full = r#"{"model":"Mac Deck V4","chip":"esp32s3","id":"3485180A1B2C","cols":5,"rows":3,"dials":4,"dial_buttons":"optional","links":["usb","wifi","bluetooth"],"wifi":"off","address":"","bluetooth":"paired","via":"usb","safe_update":true,"rolled_back":false,"trial":false,"battery":true,"battery_level":81,"charging":false,"states":true,"page_actions":true,"dial_modes":4,"midi":true,"needs_board":false,"clock":"chip","time_known":true,"home":"off","storage":"flash","blocks":{"battery":false,"sensor":true,"climate":true,"buzz":true},"room":[21.5,40],"screen":[800,480],"layout":[96,92,609,296,100,100],"panels":[[10,20,30,40]]}"#;
         let c: Caps = serde_json::from_str(full).unwrap();
         assert_eq!((c.chip.as_str(), c.needs_board, c.battery_level, c.dial_modes, c.layout[4]), ("esp32s3", false, 81, 4, 100));
-        let new = r#"{"model":"Mac Deck V4","chip":"esp32s3","id":"3485180A1B2C","cols":0,"rows":0,"dials":0,"dial_buttons":"optional","links":["usb","wifi","bluetooth"],"wifi":"off","address":"","bluetooth":"on","via":"usb","safe_update":true,"rolled_back":false,"trial":false,"battery":false,"battery_level":-1,"charging":false,"states":true,"page_actions":true,"dial_modes":4,"midi":true,"needs_board":true,"screen":[0,0],"layout":[100,100,0,0,100,100],"panels":[]}"#;
+        let new = r#"{"model":"Mac Deck V4","chip":"esp32s3","id":"3485180A1B2C","cols":0,"rows":0,"dials":0,"dial_buttons":"optional","links":["usb","wifi","bluetooth"],"wifi":"off","address":"","bluetooth":"on","via":"usb","safe_update":true,"rolled_back":false,"trial":false,"battery":false,"battery_level":-1,"charging":false,"states":true,"page_actions":true,"dial_modes":4,"midi":true,"needs_board":true,"room":null,"screen":[0,0],"layout":[100,100,0,0,100,100],"panels":[]}"#;
+        assert_eq!((c.storage.as_str(), c.blocks.buzz, c.blocks.battery, c.room), ("flash", true, false, Some((21.5, 40.0))));
         assert!(serde_json::from_str::<Caps>(new).unwrap().needs_board);
         assert_eq!(Caps::default().chip, "rp2040");
     }

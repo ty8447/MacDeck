@@ -601,6 +601,12 @@ pub struct Config {
     pub dial_invert: u8,
     /// The deck draws a frame around a key while it is held.
     pub highlight: bool,
+    /// V4 with the key buzz: 0 off, 1 light, 2 strong.
+    pub buzz: u8,
+    /// V4 with the light sensor: brightness follows the room.
+    pub auto_light: bool,
+    /// Closing the window quits the app, instead of leaving it in the tray.
+    pub close_quits: bool,
     /// Minutes without using the computer or the deck, 0 = never.
     pub dim_after: u32,
     pub off_after: u32,
@@ -641,7 +647,7 @@ impl Default for Config {
     fn default() -> Self {
         let mut home = Page::default();
         home.name = "Home".into();
-        Config { version: 1, pages: vec![home], brightness: 255, dial_invert: 0, highlight: true, dim_after: 0, off_after: 0, rest_after: 0, rest_page: String::new(), album_colors: false, templates: Vec::new(), buttons: Vec::new(), calendar: String::new(), obs: Obs::default(), locked: String::new(), language: String::new(), decks: Default::default() }
+        Config { version: 1, pages: vec![home], brightness: 255, dial_invert: 0, highlight: true, buzz: 1, auto_light: true, close_quits: false, dim_after: 0, off_after: 0, rest_after: 0, rest_page: String::new(), album_colors: false, templates: Vec::new(), buttons: Vec::new(), calendar: String::new(), obs: Obs::default(), locked: String::new(), language: String::new(), decks: Default::default() }
     }
 }
 

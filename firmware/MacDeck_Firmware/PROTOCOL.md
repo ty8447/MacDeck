@@ -61,7 +61,7 @@ Every app-to-deck frame gets an `ACK` with the same `seq`. Wait for it before se
 | 0x08 | SET_MODE | 0 = standalone, 1 = host |
 | 0x09 | RUN_ACTION | down u8 (1 press, 0 release, 2 tap), then an action. The deck runs it as its own keyboard, so the app needs no macOS Accessibility permission to send keys |
 | 0x0A | CLEAR | what u8: bit0 = images, bit1 = actions. Clears flash and redraws the defaults |
-| 0x0B | SETTINGS | encoder invert bits u8 (bit 0 dial 1, bit 1 dial 2, up to 4), then optionally dial buttons u8 (1 = the dials have push switches), then optionally highlight u8 (1 = frame around a held key, the default) |
+| 0x0B | SETTINGS | encoder invert bits u8 (bit 0 dial 1, bit 1 dial 2, up to 4), then optionally dial buttons u8 (1 = the dials have push switches), then optionally highlight u8 (1 = frame around a held key, the default). A V4 also takes the Bluetooth keyboard u8 (1 = on), the key buzz u8 (0 off, 1 light, 2 strong), brightness from the room u8 and the minutes until it dims without a key or a hand u8 (0 never) |
 | 0x0C | REBOOT | 0 = restart, 1 = restart into the USB bootloader (RPI-RP2 drive) for a firmware update |
 | 0x0D | SAVE_ICON | page u8, key u8, w u16, h u16, pixels. Stores a key's icon on a page (0–63) in flash. Redrawn at once if that page is showing. Key + 0x80 stores its second look (also for ANIM_BEGIN and ANIM_FRAME) |
 | 0x0E | SHOW_PAGE | page u8. Draws that page from flash and starts its animations: the cheap way to switch pages |
@@ -131,7 +131,7 @@ Key combos and media keys are held for as long as the deck key is held. Dials ta
 
 ## V4
 
-The V4 (ESP32-S3, `firmware/MacDeck_V4`) speaks the same protocol. Its CAPS has `"chip":"esp32s3"`, `"links":["usb","wifi","bluetooth"]`, `"battery_level"` (percent, or -1 without a battery), `"charging"`, `"bluetooth"` (`off`, `on` or `paired`) and `"panels"`, the cutouts for information in pixels, `"clock"` (`chip` when it has the clock chip, `memory` when not), `"time_known"` and `"home"` (`off`, `connecting` or `connected`). A new V4 does not know its board: CAPS says `"needs_board":true`, HELLO gives 0 keys, and it takes nothing but HELLO, GET_CAPS, SET_BOARD, REBOOT and the update messages until it has its `layout.json`. Its firmware updates are the ESP32 program itself (`MacDeck_V4.ino.bin`), with the same FW_BEGIN, FW_DATA and FW_END, over USB or Wi-Fi. HELLO's storage figures are capped at 4 GB.
+The V4 (ESP32-S3, `firmware/MacDeck_V4`) speaks the same protocol. Its CAPS has `"chip":"esp32s3"`, `"links":["usb","wifi","bluetooth"]`, `"battery_level"` (percent, or -1 without a battery), `"charging"`, `"bluetooth"` (`off`, `on` or `paired`) and `"panels"`, the cutouts for information in pixels, `"clock"` (`chip` when it has the clock chip, `memory` when not), `"time_known"`, `"home"` (`off`, `connecting` or `connected`), `"storage"` (`chip`, or `flash` when the pictures are in the controller's own flash), `"blocks"` (which of `battery`, `sensor`, `climate` and `buzz` it found) and `"room"` (degrees Celsius and percent humidity, or null). A new V4 does not know its board: CAPS says `"needs_board":true`, HELLO gives 0 keys, and it takes nothing but HELLO, GET_CAPS, SET_BOARD, REBOOT and the update messages until it has its `layout.json`. Its firmware updates are the ESP32 program itself (`MacDeck_V4.ino.bin`), with the same FW_BEGIN, FW_DATA and FW_END, over USB or Wi-Fi. HELLO's storage figures are capped at 4 GB.
 
 ## Bluetooth
 
