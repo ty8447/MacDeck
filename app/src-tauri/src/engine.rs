@@ -449,6 +449,9 @@ struct Deck {
     /// A flash is on the screen. When it ends the deck draws the key from storage, without live text.
     flash_until: Option<Instant>,
     gestures: HashMap<u8, Gesture>,
+    /// Unlock keys held now, and keys that need one and were refused, so their release does nothing either.
+    unlocks: std::collections::HashSet<u8>,
+    refused: std::collections::HashSet<u8>,
     /// Keys that count down before they do something.
     waits: HashMap<(String, u8), Wait>,
     /// Held keys that repeat, and when they do next.
@@ -491,6 +494,8 @@ impl Deck {
             clocks_sent: String::new(),
             flash_until: None,
             gestures: HashMap::new(),
+            unlocks: Default::default(),
+            refused: Default::default(),
             waits: HashMap::new(),
             repeats: HashMap::new(),
             sounds_held: HashMap::new(),
@@ -2317,7 +2322,15 @@ impl State {
             let mut out: Vec<Vec<u8>> = vec![vec![0]; if knows_push { push0 + dials } else { push0 } + if modes > 0 { dials * (modes as usize - 1) * 3 } else { 0 }];
             // the deck alone cannot count down, so such a key does nothing without the app
             for k in 0..g.keys() {
-                if let Some(b) = page.keys.get(g.spot(k) as usize).filter(|key| key.wait == 0).and_then(|key| blob(&key.action)) {
+                let Some(key) = page.keys.get(g.spot(k) as usize) else { continue };
+                let b = match &key.action {
+                    Action::Unlock if caps.unlock => Some(vec![8]),
+                    a if key.wait == 0 => blob(a),
+                    _ => None,
+                };
+                // the deck dims it and runs it only while an unlock key is held
+                let b = if caps.unlock && key.needs_unlock { Some([vec![9], b.unwrap_or(vec![0])].concat().into_iter().take(64).collect()) } else { b };
+                if let Some(b) = b {
                     out[k as usize] = b;
                 }
             }
@@ -2550,6 +2563,26 @@ impl State {
         }
         let Some(mut k) = self.page_now().keys.get(key as usize).cloned() else { return };
         let at = self.at(key);
+        // by key, so a page change while it is held does not leave it unlocked
+        if !down && self.d.unlocks.remove(&key) {
+            return;
+        }
+        if matches!(k.action, Action::Unlock) {
+            if down {
+                self.d.unlocks.insert(key);
+            }
+            return;
+        }
+        if k.needs_unlock && !self.d.testing {
+            if down && self.d.unlocks.is_empty() {
+                self.d.refused.insert(key);
+                self.flash(&Some(at.clone()), RED, 300);
+                return;
+            }
+            if !down && self.d.refused.remove(&key) {
+                return;
+            }
+        }
         if down && !self.d.testing {
             let before = k.action.is_none();
             for a in [&mut k.action, &mut k.hold, &mut k.double, &mut k.triple] {
@@ -2940,7 +2973,8 @@ impl State {
             self.set_status(|s| s.error = None);
         }
         match a {
-            Action::None => {}
+            // on_key handles it: from a multi-action or a test it does nothing
+            Action::None | Action::Unlock => {}
             Action::Plugin { .. } => {
                 self.plugin_check(a, origin);
                 self.host.press(self.hand(255), true, self.on_page(origin).as_ref());

@@ -112,6 +112,8 @@ That is for 5 x 3 keys and 2 dials. In general, with K keys and D dials: the key
 | 5 | Page (firmware 0.10) | 0 and the page to show, or 1 for the page shown before and the page to show when there is none (0xFF: stay). The deck remembers the last 8 pages |
 | 6 | Timer (firmware 0.11) | 0 for a timer or 1 for a stopwatch, then seconds u32. The deck counts and shows the time itself while the app is away, with a red frame while it runs. A press starts or stops a timer, and stops or continues a stopwatch |
 | 7 | Dial function (firmware 0.11) | dial u8, how many functions (up to `dial_modes` in CAPS), then their names, each with a 0 after it. A press switches the dial to its next function, and the key shows that function's name |
+| 8 | Unlock key (`unlock` in CAPS) | none. While it is held, keys with type 9 work |
+| 9 | Needs the unlock key (`unlock` in CAPS) | then the key's own action, or 0 for none. It runs only while an unlock key is held, otherwise the key flashes red. The deck draws such keys dimmed until then, also when the app is connected |
 
 Key combos and media keys are held for as long as the deck key is held. Dials tap once per click.
 

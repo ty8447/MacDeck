@@ -1440,6 +1440,11 @@
   "In the room: {} °C, {} % humidity": "Dans la pièce : {1} °C, {2} % d’humidité",
   "When I close this window": "Quand je ferme cette fenêtre",
   "Keep running in the tray": "Rester dans la zone de notification",
-  "Closing the window quits Mac Deck. The deck then works on its own: pages, timers and shortcuts, but no live values or plugins until you start Mac Deck again.": "Fermer la fenêtre quitte Mac Deck. Le deck fonctionne alors seul : pages, minuteurs et raccourcis, mais pas de valeurs en direct ni de plugins jusqu’au prochain démarrage de Mac Deck."
+  "Closing the window quits Mac Deck. The deck then works on its own: pages, timers and shortcuts, but no live values or plugins until you start Mac Deck again.": "Fermer la fenêtre quitte Mac Deck. Le deck fonctionne alors seul : pages, minuteurs et raccourcis, mais pas de valeurs en direct ni de plugins jusqu’au prochain démarrage de Mac Deck.",
+  "Unlock": "Déverrouiller",
+  "Needs the unlock key: only works while an unlock key is held": "Nécessite la touche de déverrouillage : ne fonctionne que pendant qu’une touche de déverrouillage est maintenue",
+  "No key is an unlock key yet. Give one key the action \"Unlock key\".": "Aucune touche n’est encore une touche de déverrouillage. Donnez à une touche l’action « Touche de déverrouillage ».",
+  "Unlock key (hold it to use locked keys)": "Touche de déverrouillage (la maintenir pour utiliser les touches verrouillées)",
+  "While you hold this key, the keys marked \"Needs the unlock key\" work. They look dimmed until then. It also works on the deck without this app.": "Tant que vous maintenez cette touche, les touches marquées « Nécessite la touche de déverrouillage » fonctionnent. Jusque-là elles paraissent assombries. Cela marche aussi sur le deck sans cette app."
  }
 }

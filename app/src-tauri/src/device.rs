@@ -111,6 +111,8 @@ pub struct Caps {
     pub page_actions: bool,
     /// Firmware 0.11: how many functions of a dial the deck switches by itself, and it runs timers and stopwatches. 0 before.
     pub dial_modes: u8,
+    /// V3 firmware 0.12 and V4 firmware 0.14: it knows the unlock key and dims the keys that need it.
+    pub unlock: bool,
     /// "rp2040" (V3) or "esp32s3" (V4), which takes another firmware file.
     pub chip: String,
     /// A V4 that does not know its board yet: it needs the layout.json of the board maker.
@@ -147,7 +149,7 @@ pub struct Blocks {
 /// Firmware before 0.4 cannot describe itself.
 impl Default for Caps {
     fn default() -> Self {
-        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, dial_modes: 0, chip: "rp2040".into(), needs_board: false, bluetooth: "off".into(), battery_level: -1, charging: false, clock: String::new(), time_known: false, home: String::new(), storage: String::new(), blocks: Blocks::default(), room: None, layout: [0; 6] }
+        Caps { model: "Mac Deck".into(), id: "unknown".into(), dials: 2, dial_buttons: "no".into(), links: vec!["usb".into()], wifi: "off".into(), address: String::new(), safe_update: false, rolled_back: false, trial: false, battery: false, states: false, midi: false, page_actions: false, dial_modes: 0, unlock: false, chip: "rp2040".into(), needs_board: false, bluetooth: "off".into(), battery_level: -1, charging: false, clock: String::new(), time_known: false, home: String::new(), storage: String::new(), blocks: Blocks::default(), room: None, layout: [0; 6] }
     }
 }
 

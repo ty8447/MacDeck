@@ -1440,6 +1440,11 @@
   "In the room: {} °C, {} % humidity": "En la habitación: {1} °C, {2} % de humedad",
   "When I close this window": "Al cerrar esta ventana",
   "Keep running in the tray": "Seguir en la bandeja del sistema",
-  "Closing the window quits Mac Deck. The deck then works on its own: pages, timers and shortcuts, but no live values or plugins until you start Mac Deck again.": "Cerrar la ventana cierra Mac Deck. El deck sigue solo: páginas, temporizadores y atajos, pero sin valores en directo ni plugins hasta que vuelvas a abrir Mac Deck."
+  "Closing the window quits Mac Deck. The deck then works on its own: pages, timers and shortcuts, but no live values or plugins until you start Mac Deck again.": "Cerrar la ventana cierra Mac Deck. El deck sigue solo: páginas, temporizadores y atajos, pero sin valores en directo ni plugins hasta que vuelvas a abrir Mac Deck.",
+  "Unlock": "Desbloquear",
+  "Needs the unlock key: only works while an unlock key is held": "Necesita la tecla de desbloqueo: solo funciona mientras se mantiene una tecla de desbloqueo",
+  "No key is an unlock key yet. Give one key the action \"Unlock key\".": "Aún no hay ninguna tecla de desbloqueo. Asigna a una tecla la acción «Tecla de desbloqueo».",
+  "Unlock key (hold it to use locked keys)": "Tecla de desbloqueo (mantenla para usar las teclas bloqueadas)",
+  "While you hold this key, the keys marked \"Needs the unlock key\" work. They look dimmed until then. It also works on the deck without this app.": "Mientras mantienes esta tecla, funcionan las teclas marcadas con «Necesita la tecla de desbloqueo». Hasta entonces se ven atenuadas. También funciona en el deck sin esta app."
  }
 }

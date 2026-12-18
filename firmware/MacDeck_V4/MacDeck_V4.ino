@@ -102,8 +102,16 @@ static void frame(int k, int in, int t, uint16_t color) {
 }
 
 // The highlight of a held key: white, with a dark line inside so it also shows on a white picture.
+// The unlock key: keys with ACT_GUARD work only while one is held, and look dimmed until then. By key, so a page
+// change while it is held cannot leave the deck unlocked.
+static uint64_t unlockMask, guardPassed;
+static bool locked(int k) { return k < KEYS && actions[k][0] == ACT_GUARD && !unlockMask; }
+
 void keyPainted(int k) {
-  if (!(heldMask >> k & 1) || !settings.highlight || !displayOk) return;
+  if (!displayOk) return;
+  // dimmed: every other line black, so it also works over pictures and animations
+  if (locked(k)) for (int y = 1; y < layout.h; y += 2) displayFillRect(tileX(k), tileY(k) + y, layout.w, 1, 0);
+  if (!(heldMask >> k & 1) || !settings.highlight) return;
   // wide, so it shows around a finger
   frame(k, 0, 8, 0xFFFF);
   frame(k, 8, 2, 0x0000);
@@ -128,6 +136,10 @@ static void redrawKey(int k) {
   drawKey(k);
   if (storageOk) animStartKey(currentPage, k);
   keyPainted(k);
+}
+
+static void unlockChanged() {
+  for (int k = 0; k < KEYS; k++) if (actions[k][0] == ACT_GUARD && !flashEnd[k] && !(appMask >> k & 1)) redrawKey(k);
 }
 
 // A colored frame around a key for a moment: the app's way to say "that worked" or "that failed".
@@ -475,7 +487,7 @@ void handleMessage(uint8_t type, uint8_t seq, const uint8_t *p, uint32_t len) {
       int n = snprintf(js, sizeof js,
         "{\"model\":\"" BOARD_MODEL "\",\"chip\":\"esp32s3\",\"id\":\"%s\",\"cols\":%d,\"rows\":%d,\"dials\":%d,\"dial_buttons\":\"yes\","
         "\"links\":[\"usb\",\"wifi\",\"bluetooth\"],\"wifi\":\"%s\",\"address\":\"%s\",\"bluetooth\":\"%s\",\"via\":\"%s\",\"safe_update\":true,\"rolled_back\":%s,\"trial\":%s,"
-        "\"battery\":%s,\"battery_level\":%d,\"charging\":%s,\"states\":true,\"page_actions\":true,\"dial_modes\":%d,\"midi\":true,\"needs_board\":%s,"
+        "\"battery\":%s,\"battery_level\":%d,\"charging\":%s,\"states\":true,\"page_actions\":true,\"dial_modes\":%d,\"unlock\":true,\"midi\":true,\"needs_board\":%s,"
         "\"clock\":\"%s\",\"time_known\":%s,\"home\":\"%s\",\"storage\":\"%s\",\"blocks\":{\"battery\":%s,\"sensor\":%s,\"climate\":%s,\"buzz\":%s},\"room\":%s,\"screen\":[%d,%d],\"layout\":[%d,%d,%d,%d,%d,%d],\"panels\":[",
         deckId(), COLS, ROWS, DIALS, netState(), netAddress(), settings.bluetooth ? (bleKeyboardReady() ? "paired" : "on") : "off",
         usb ? "usb" : bt ? "bluetooth" : "wifi", updateRolledBack() ? "true" : "false", updateOnTrial() ? "true" : "false",
@@ -607,15 +619,33 @@ static void handleInput(const InputEvent &e) {
     protocolSend(e.kind == 1 ? MSG_DIAL : e.kind == 2 ? MSG_DIAL_PRESS : MSG_KEY, 0, p, 2);
   }
   if (e.kind == 0) highlightKey(e.index, e.value);
+  // the unlock key, with and without the app: the deck draws the dimmed keys
+  if (e.kind == 0 && e.index < 64) {
+    uint64_t bit = 1ULL << e.index, was = unlockMask;
+    if (e.value && actions[e.index][0] == ACT_UNLOCK) unlockMask |= bit;
+    else if (!e.value) unlockMask &= ~bit;
+    if (!was != !unlockMask) unlockChanged();
+    if (was != unlockMask) return;
+  }
   if (hostMode && portOpen) return;   // the app decides
   if (e.kind != 1) {
     const uint8_t *a = actions[e.kind == 2 ? SLOT_DIAL_PRESS0 + e.index : e.index];
     int m = e.kind == 2 ? dialMode[e.index] : 0;
     if (m) a = actions[SLOT_MODE0 + (e.index * (MODES - 1) + m - 1) * 3 + 2];
+    size_t n = actionLen(a);
+    if (e.kind == 0 && a[0] == ACT_GUARD) {
+      uint64_t bit = 1ULL << e.index;
+      if (e.value && !unlockMask) { guardPassed &= ~bit; flashKey(e.index, 0xF800, 300); return; }
+      if (e.value) guardPassed |= bit;
+      else if (!(guardPassed & bit)) return;
+      else guardPassed &= ~bit;
+      a++;
+      n = a[0] ? ACTION_MAX - 1 : 0;
+    }
     if (a[0] == ACT_PAGE) { if (e.value) goPage(a); }
     else if (a[0] == ACT_TIMER) { if (e.value && e.kind == 0) pressTimer(e.index, a); }
     else if (a[0] == ACT_DIAL_NEXT) { if (e.value) nextMode(a); }
-    else actionRun(a, actionLen(a), e.value ? PHASE_PRESS : PHASE_RELEASE);
+    else if (a[0] != ACT_UNLOCK) actionRun(a, n, e.value ? PHASE_PRESS : PHASE_RELEASE);
   } else {
     int clicks = e.value;
     int m = dialMode[e.index];

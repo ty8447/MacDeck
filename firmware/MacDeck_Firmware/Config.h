@@ -3,7 +3,7 @@
 
 // Pins, keys, dials and screen are in Board.h. This file works out the rest.
 #include "Board.h"
-#define FW_VERSION "0.11.0"
+#define FW_VERSION "0.12.0"
 #define PROTOCOL_VERSION 1
 
 const int COLS = sizeof PIN_COLS, ROWS = sizeof PIN_ROWS, KEYS = COLS * ROWS, DIALS = BOARD_DIALS;

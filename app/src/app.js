@@ -195,6 +195,7 @@ function summary(a) {
     case 'mic_mute': return 'Mic mute';
     case 'focus': return `Focus ${a.work} min`;
     case 'stopwatch': return 'Stopwatch';
+    case 'unlock': return 'Unlock';
     case 'reset': return 'Reset timer';
     case 'join': return 'Join meeting';
     case 'timer': return `Timer ${clockLength(a.seconds)}`;
@@ -425,6 +426,7 @@ function renderGrid() {
     d.title = sm;
     if (key.on) d.append(el('span', 'two'));
     if (key.pinned) d.append(el('span', 'pin', '📌'));
+    if (key.needs_unlock) { d.classList.add('guarded'); d.append(el('span', 'pin lock', '🔒')); }
     if (sm && !pluginPicture(key, `${page().id}.${i}`) && !key.title.trim() && !liveSample(key) && !key.image) d.append(el('span', 'tag', sm));
     if (missing(key).length) { const w = el('span', 'lacks', '!'); w.title = `Still needed: ${missing(key).map((x) => tr(x)).join(', ')}`; d.append(w); }
     if (sel.kind === 'key' && sel.index === i) d.classList.add('sel');
@@ -713,6 +715,8 @@ function renderKey(box, i) {
   };
   drawMore();
   if (!whole.wait) box.append(more);
+  if (whole.action.type !== 'unlock') box.append(check('Needs the unlock key: only works while an unlock key is held', !!whole.needs_unlock, (v) => { if (v) whole.needs_unlock = true; else delete whole.needs_unlock; changed(); }));
+  if (whole.needs_unlock && !config.pages.some((p) => p.keys.some((k) => k.action.type === 'unlock'))) box.append(el('p', 'hint', 'No key is an unlock key yet. Give one key the action "Unlock key".'));
   if (config.locked !== 'all') box.append(check('Also works while the computer is locked', !!whole.locked, (v) => { if (v) whole.locked = true; else delete whole.locked; changed({ grid: false }); }));
   const tools = el('div', 'row');
   const test = el('button', 'ghost', 'Test');
@@ -1172,14 +1176,14 @@ const TYPES = [
   ['none', 'Nothing'], ['hotkey', 'Keyboard shortcut'], ['text', 'Type text'], ['media', 'Media and volume'],
   ['open', 'Open an app, file or website'], ['close_app', 'Close an app'], ['obs', 'OBS Studio'], ['midi', 'MIDI (music programs)'], ['osc', 'OSC (lighting, show control)'], ['web', 'Web request (no browser)'], ['command', 'Run a command'],
   ['timer', 'Countdown timer'], ['focus', 'Focus timer with breaks'], ['stopwatch', 'Stopwatch'], ['reset', "Reset this key's timer"], ['join', 'Join the next meeting'],
-  ['page', 'Go to a page or profile'], ['deck', 'Deck brightness and sleep'], ['dial_next', "Switch a dial's function"],
+  ['page', 'Go to a page or profile'], ['deck', 'Deck brightness and sleep'], ['dial_next', "Switch a dial's function"], ['unlock', 'Unlock key (hold it to use locked keys)'],
   ['mic_mute', 'Mute the microphone'], ['sound', 'Play a sound'], ...(IS_MAC ? [] : [['app_volume', "One app's volume"], ['sound_device', 'Switch sound device']]),
   ['window', 'Window and computer'], ...(IS_WIN ? [['click', 'Mouse click'], ['mouse', 'Mouse recording'], ['scroll', 'Scroll']] : []),
   ['multi', 'Multi-action (several steps)'], ['cycle', 'Alternate (next action each press)'], ['random', 'Random action'],
 ];
 const TYPE_GROUPS = [
   ['Keyboard and media', ['hotkey', 'text', 'media']], ['Programs', ['open', 'close_app', 'obs', 'midi', 'osc', 'web', 'command']], ['Time', ['timer', 'focus', 'stopwatch', 'reset', 'join']],
-  ['Mac Deck', ['page', 'deck', 'dial_next']], ['Sound', ['mic_mute', 'app_volume', 'sound_device', 'sound']], ['Windows and mouse', ['window', 'click', 'mouse', 'scroll']], ['Several actions', ['multi', 'cycle', 'random']],
+  ['Mac Deck', ['page', 'deck', 'dial_next', 'unlock']], ['Sound', ['mic_mute', 'app_volume', 'sound_device', 'sound']], ['Windows and mouse', ['window', 'click', 'mouse', 'scroll']], ['Several actions', ['multi', 'cycle', 'random']],
 ];
 function defaultAction(type) {
   switch (type) {
@@ -1197,7 +1201,7 @@ function defaultAction(type) {
     case 'scroll': return { type, amount: -1, horizontal: false };
     case 'page': return { type, target: 'next' };
     case 'multi': return { type, steps: [] };
-    case 'mic_mute': case 'stopwatch': case 'reset': case 'join': return { type };
+    case 'mic_mute': case 'stopwatch': case 'reset': case 'join': case 'unlock': return { type };
     case 'focus': return { type, work: 25, rest: 5, long: 15 };
     case 'timer': return { type, seconds: 600 };
     case 'midi': return { type, port: '', kind: 'note', channel: 1, number: 60, value: 127, step: 0 };
@@ -1491,6 +1495,7 @@ function actionEditor(obj, prop, opts, onChange) {
       wrap.append(el('p', 'hint', 'Press to start or pause. Work and breaks follow each other by themselves, with a sound and a flash. Every fourth break is the long one.'));
     }
     if (a.type === 'stopwatch') wrap.append(el('p', 'hint', 'Press to start or stop.'));
+    if (a.type === 'unlock') wrap.append(el('p', 'hint', 'While you hold this key, the keys marked "Needs the unlock key" work. They look dimmed until then. It also works on the deck without this app.'));
     if (a.type === 'reset') wrap.append(el('p', 'hint', 'Choose this for holding or double-pressing a key with a timer, focus timer or stopwatch.'));
     if (a.type === 'join') wrap.append(el('p', 'hint', config.calendar ? 'Opens the Zoom, Teams, Meet or Webex link of the next meeting in your calendar.' : 'Add the address of your calendar under Deck settings > Calendar first.'));
     if (a.type === 'timer') {

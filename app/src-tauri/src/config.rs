@@ -104,6 +104,8 @@ pub enum Action {
     },
     /// The next function of a dial, see `Dial::more`.
     DialNext { dial: u8 },
+    /// While held, keys with `needs_unlock` work. Only for keys.
+    Unlock,
     /// HID consumer usage: 0xE9 volume up, 0xEA down, 0xE2 mute, 0xCD play/pause ...
     Media { usage: u16 },
     /// A program, file, folder or URL, opened the way the OS would open it.
@@ -251,7 +253,7 @@ impl Action {
     /// May run while the computer is locked: it neither opens, types nor sends anything.
     pub fn harmless(&self) -> bool {
         match self {
-            Action::None | Action::Media { .. } | Action::MicMute | Action::AppVolume { .. } | Action::SoundDevice { .. } | Action::Deck { .. } | Action::DialNext { .. } => true,
+            Action::None | Action::Media { .. } | Action::MicMute | Action::AppVolume { .. } | Action::SoundDevice { .. } | Action::Deck { .. } | Action::DialNext { .. } | Action::Unlock => true,
             Action::Page { .. } | Action::Timer { .. } | Action::Focus { .. } | Action::Stopwatch | Action::Reset | Action::Midi { .. } => true,
             Action::Multi { steps } => steps.iter().all(|s| s.action.harmless()),
             Action::Cycle { steps } | Action::Random { steps } => steps.iter().all(Action::harmless),
@@ -381,6 +383,9 @@ pub struct Key {
     /// Works while the computer is locked, whatever `Config::locked` says.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub locked: bool,
+    /// Does nothing, and looks dimmed, unless an unlock key (`Action::Unlock`) is held.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub needs_unlock: bool,
 }
 
 impl Default for Key {
@@ -411,6 +416,7 @@ impl Default for Key {
             repeat: false,
             pinned: false,
             locked: false,
+            needs_unlock: false,
             title_font: String::new(),
             title_style: String::new(),
             back: None,

@@ -1440,6 +1440,11 @@
   "In the room: {} °C, {} % humidity": "Im Raum: {1} °C, {2} % Luftfeuchte",
   "When I close this window": "Wenn ich dieses Fenster schließe",
   "Keep running in the tray": "Im Infobereich weiterlaufen",
-  "Closing the window quits Mac Deck. The deck then works on its own: pages, timers and shortcuts, but no live values or plugins until you start Mac Deck again.": "Das Schließen des Fensters beendet Mac Deck. Das Deck arbeitet dann allein: Seiten, Timer und Tastenkürzel, aber keine Live-Werte oder Plugins, bis du Mac Deck wieder startest."
+  "Closing the window quits Mac Deck. The deck then works on its own: pages, timers and shortcuts, but no live values or plugins until you start Mac Deck again.": "Das Schließen des Fensters beendet Mac Deck. Das Deck arbeitet dann allein: Seiten, Timer und Tastenkürzel, aber keine Live-Werte oder Plugins, bis du Mac Deck wieder startest.",
+  "Unlock": "Entsperren",
+  "Needs the unlock key: only works while an unlock key is held": "Braucht die Entsperrtaste: funktioniert nur, solange eine Entsperrtaste gehalten wird",
+  "No key is an unlock key yet. Give one key the action \"Unlock key\".": "Noch ist keine Taste eine Entsperrtaste. Gib einer Taste die Aktion „Entsperrtaste“.",
+  "Unlock key (hold it to use locked keys)": "Entsperrtaste (halten, um gesperrte Tasten zu nutzen)",
+  "While you hold this key, the keys marked \"Needs the unlock key\" work. They look dimmed until then. It also works on the deck without this app.": "Solange du diese Taste hältst, funktionieren die Tasten mit „Braucht die Entsperrtaste“. Bis dahin sehen sie abgedunkelt aus. Das klappt auch auf dem Deck ohne diese App."
  }
 }

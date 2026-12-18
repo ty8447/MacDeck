@@ -17,6 +17,7 @@ Windows, macOS and Linux decides what they do. One app and one firmware run ever
 - **One key, several jobs:** different actions for press, hold, double and triple press, several steps in a row, or a recording
   of the mouse that plays once, many times or until you stop it (Windows).
 - **Hold to confirm:** a key can count down with a ring before it acts, and letting go cancels it.
+- **Unlock key:** keys you do not want to press by accident stay dimmed and do nothing until you hold an unlock key, also on the deck without the app.
 - **Works with the lock screen**: choose which keys work while the computer is locked.
 - **Templates** for whole pages: streaming, music, meetings, video editing and more, and you can make your own.
 - **Moving icons:** about 90 ready ones, and an icon editor with layers, several movements on top of each other, and key frames.
