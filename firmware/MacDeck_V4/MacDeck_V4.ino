@@ -13,6 +13,7 @@
 #include "Protocol.h"
 #include "Health.h"
 #include "Anim.h"
+#include "Cache.h"
 #include "Update.h"
 #include "Net.h"
 #include "Ble.h"
@@ -784,6 +785,7 @@ void loop() {
     if (portOpen) protocolSend(MSG_MIDI_IN, 0, m, 3);
   healthStage(ST_ANIM);
   animTick();
+  picIdle(currentPage);              // a slow SD card: its pictures go into PSRAM while nothing else is going on
   healthStage(ST_UPDATE);
   updateTick(displayOk && storageOk && !safeMode);
   if (!(hostMode && portOpen)) tickRuns();

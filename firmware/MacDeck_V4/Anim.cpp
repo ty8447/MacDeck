@@ -1,6 +1,7 @@
 #include "Anim.h"
 #include "Storage.h"
 #include "Display.h"
+#include "Cache.h"
 
 struct Player {
   File f;
@@ -21,6 +22,7 @@ bool animBegin(int page, int key, bool alt) {
 }
 
 bool animAppend(int page, int key, bool alt, const uint8_t *rec, uint32_t len) {
+  picForget(keyPath(page, key, true, alt));
   File f = pictures.open(keyPath(page, key, true, alt), "a");
   if (!f) return false;
   bool ok = f.write(rec, len) == len;
@@ -61,7 +63,7 @@ static bool drawFrame(int key) {
 
 void animStartKey(int page, int k) {
   animStop(k);
-  File f = pictures.open(keyPath(page, k, true, keyShowsAlt(page, k)), "r");
+  File f = picOpen(keyPath(page, k, true, keyShowsAlt(page, k)));
   if (!f) return;
   if (f.size() < 10) { f.close(); return; }
   players[k].f = f;

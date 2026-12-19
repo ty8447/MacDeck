@@ -1,6 +1,7 @@
 #include "Storage.h"
 #include "Board.h"
 #include "Display.h"
+#include "Cache.h"
 #include <LittleFS.h>
 #include <SD_MMC.h>
 
@@ -52,6 +53,8 @@ uint64_t storageUsed() { return onChip ? SD_MMC.usedBytes() : LittleFS.usedBytes
 bool storageSaveIcon(int page, int key, bool alt, uint16_t w, uint16_t h, const uint8_t *pixels) {
   storagePageDir(page);
   pictures.remove(keyPath(page, key, true, alt));
+  picForget(keyPath(page, key, true, alt));
+  picForget(keyPath(page, key, false, alt));
   File f = pictures.open(keyPath(page, key, false, alt), "w");
   if (!f) return false;
   uint16_t hdr[2] = {w, h};
@@ -63,7 +66,7 @@ bool storageSaveIcon(int page, int key, bool alt, uint16_t w, uint16_t h, const 
 }
 
 bool storageDrawIcon(int page, int key, bool alt) {
-  File f = pictures.open(keyPath(page, key, false, alt), "r");
+  File f = picOpen(keyPath(page, key, false, alt));
   if (!f) return false;
   uint16_t hdr[2];
   if (f.read((uint8_t *)hdr, 4) != 4 || hdr[0] == 0 || hdr[1] == 0 || hdr[0] > layout.w || hdr[1] > layout.h) { f.close(); return false; }
@@ -76,13 +79,16 @@ bool storageDrawIcon(int page, int key, bool alt) {
 
 void storageDeleteLook(int page, int key, bool alt) {
   pictures.remove(keyPath(page, key, false, alt));
+  picForget(keyPath(page, key, false, alt));
   pictures.remove(keyPath(page, key, true, alt));
+  picForget(keyPath(page, key, true, alt));
 }
 void storageDeleteKey(int page, int key) { storageDeleteLook(page, key, false); storageDeleteLook(page, key, true); }
 void storageDeletePage(int page) {
   char d[8];
   snprintf(d, sizeof d, "/p/%02d", page);
   if (pictures.exists(d)) removeDir(pictures, d);
+  picForgetAll();
 }
 void storageDeleteAllPages() { for (int p = 0; p < PAGES; p++) storageDeletePage(p); }
 

@@ -3,7 +3,7 @@
 
 // Mac Deck V4: one firmware for every size the board maker makes. What a board has (screen, keys, dials and where
 // each one is wired) comes from the board maker's layout.json, which the app sends once over USB (Board.h).
-#define FW_VERSION "0.15.0"
+#define FW_VERSION "0.16.0"
 #define BOARD_MODEL "Mac Deck V4"
 #define PROTOCOL_VERSION 1
 
