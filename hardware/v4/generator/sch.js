@@ -30,6 +30,10 @@ const CHIP = {
   'HTSSOP-24': [{ 1: 'FB', 2: 'DLY1', 3: 'DLY2', 4: 'VIN', 5: 'SW', 6: 'SW', 7: 'PGND', 8: 'PGND', 9: 'SUP', 10: 'VCOM', 11: 'IN', 12: 'FBP', 13: 'CTRL', 14: 'ADJ', 15: 'VGH', 16: 'CPI', 17: 'DRVP', 18: 'DRVN', 19: 'GND', 20: 'REF', 21: 'FBN', 22: 'COMP', 23: 'GD', 24: 'FDLY', 25: 'PAD' }, ['4', '13', '24', '22', '2', '3', '14', '20', '21', '18', '19', '7', '8', '25'], ['5', '6', '9', '1', '17', '16', '12', '15', '11', '10', '23']],
   'SOT-23': [{ 1: 'A1', 2: 'K2', 3: 'K1/A2' }, ['1'], ['3', '2']],
   'SOT-23-P': [{ 1: 'G', 2: 'S', 3: 'D' }, ['3', '1'], ['2']],
+  'SOT-23-C': [{ 1: 'A1', 2: 'A2', 3: 'K' }, ['1', '2'], ['3']],
+  'MSOP-8': [{ 1: 'OSCI', 2: 'OSCO', 3: 'INT', 4: 'VSS', 5: 'SDA', 6: 'SCL', 7: 'CLKOUT', 8: 'VDD' }, ['6', '5', '3', '7'], ['8', '1', '2', '4']],
+  'XTAL-3215': [{ 1: '1', 2: '2' }, ['1'], ['2']],
+  'MSD-104031': [{ 1: 'DAT2', 2: 'DAT3', 3: 'CMD', 4: 'VDD', 5: 'CLK', 6: 'VSS', 7: 'DAT0', 8: 'DAT1', 9: 'DET1', 10: 'DET2', MP: 'SHIELD' }, ['5', '3', '7', '8', '1', '2'], ['4', '6', 'MP', '9', '10']],
   TC33X: [{ 1: 'END', 2: 'WIPER', 3: 'END' }, ['1', '3'], ['2']],
   'PIN-2': [{ 1: '+', 2: '-' }, [], ['1', '2']],
   MAX16054: [{ 1: 'IN', 2: 'GND', 3: 'CLEAR', 4: '/OUT', 5: 'OUT', 6: 'VCC' }, ['6', '1', '3', '2'], ['4', '5']],
@@ -102,7 +106,7 @@ function schematic(d) {
   block('BACKLIGHT', 4800, refs('U8 L2 D2 C18 C19 R22 R23'));
   if (part('U13')) block('VOLTAGES OF THE SCREEN', 9800, refs('U13 D4 D5 D6 RV1 L3 D3 C30 C31 C32 R24 R25 C33 C35 C36 R26 C34 C37 C38 C39 C40 C41 R27 R28 C42 C43 C44 C45 C46 R29 R30 R31 R32 C47 C48'));
   block('STORAGE FOR PICTURES (OPTIONAL)', 5600, refs('U2 R9 R10 R11 R12 R13 C4 C5'));
-  block('CLOCK (OPTIONAL)', 4800, refs('U15 C28 R33 C29'));
+  block('CLOCK (OPTIONAL)', 4800, refs('U15 Y1 D8 C28'));
   block('KEY BUZZ (OPTIONAL)', 4800, refs('U18 C52 C53 J7'));
   block('STATUS LIGHT AND I2C PORT (OPTIONAL)', 4800, refs('D7 R34 J8'));
   block('SENSORS (OPTIONAL)', 5600, refs('U16 C49 C50 U17 C51'));

@@ -19,7 +19,7 @@ const MODEL = {
   'TSSOP-10': ['Package_SO.3dshapes/TSSOP-10_3x3mm_P0.5mm'], 'SM04B-SRSS-TB': ['Connector_JST.3dshapes/JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal'], LED0603: ['LED_SMD.3dshapes/LED_0603_1608Metric'],
   'TDFN-8': ['Package_DFN_QFN.3dshapes/DFN-8-1EP_2x2mm_P0.5mm_EP0.6x1.2mm'], 'ESP32-S3-WROOM': ['RF_Module.3dshapes/ESP32-S3-WROOM-2'], 'FH12-8S-0.5SH': ['Connector_FFC-FPC.3dshapes/Hirose_FH12-8S-0.5SH_1x08-1MP_P0.50mm_Horizontal'], PTS645V: ['Button_Switch_THT.3dshapes/SW_Tactile_SPST_Angled_PTS645Vx58-2LFS'],
   'VQFN-16': ['Package_DFN_QFN.3dshapes/QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm'], 'VSON-14': ['Package_DFN_QFN.3dshapes/DFN-14-1EP_3x4mm_P0.5mm_EP1.7x3.3mm', 90],
-  'HTSSOP-24': ['Package_SO.3dshapes/HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.4x4.68mm'], 'SOT-23': ['Package_TO_SOT_SMD.3dshapes/SOT-23'], 'SOT-23-P': ['Package_TO_SOT_SMD.3dshapes/SOT-23'], 'PIN-2': ['Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x02_P2.54mm_Vertical', 270, -1.27],
+  'HTSSOP-24': ['Package_SO.3dshapes/HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.4x4.68mm'], 'SOT-23': ['Package_TO_SOT_SMD.3dshapes/SOT-23'], 'SOT-23-P': ['Package_TO_SOT_SMD.3dshapes/SOT-23'], 'SOT-23-C': ['Package_TO_SOT_SMD.3dshapes/SOT-23'], 'MSOP-8': ['Package_SO.3dshapes/MSOP-8_3x3mm_P0.65mm'], 'XTAL-3215': ['Crystal.3dshapes/Crystal_SMD_3215-2Pin_3.2x1.5mm'], 'MSD-104031': ['Connector_Card.3dshapes/microSD_HC_Molex_104031-0811'], 'PIN-2': ['Connector_PinHeader_2.54mm.3dshapes/PinHeader_1x02_P2.54mm_Vertical', 270, -1.27],
 };
 
 module.exports = function kicad(d, w, s) {

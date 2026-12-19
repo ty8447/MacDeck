@@ -39,7 +39,7 @@ bool smallBegin() { return LittleFS.begin(true); }
 
 bool storageBegin() {
   if (!board.ok) return false;
-  // the storage chip formats itself the first time. Without it, the pictures go into the controller's own flash
+  // the micro SD card (or the storage chip of the first boards) is formatted the first time. Without it, the pictures go into the controller's own flash
   onChip = SD_MMC.setPins(board.sdClock, board.sdCommand, board.sdData[0], board.sdData[1], board.sdData[2], board.sdData[3])
         && SD_MMC.begin("/sdcard", false, true, SDMMC_FREQ_HIGHSPEED);
   pictureFs = onChip ? (fs::FS *)&SD_MMC : (fs::FS *)&LittleFS;

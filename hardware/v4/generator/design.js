@@ -17,7 +17,12 @@ const FP = {
   'TS-1088': { pads: two(2.225, 1.05, 2), body: [3.9, 3], court: [6, 3.5], h: 2 },
   'SOT-23-6': { pads: row(6, (i) => i < 3 ? [`${i + 1}`, -0.95 + i * 0.95, 1.35, 0.6, 1.56] : [`${i + 1}`, 0.95 - (i - 3) * 0.95, -1.35, 0.6, 1.56]), body: [2.9, 1.6], court: [3.4, 4.8], h: 1.45 },
   'SOT-23': { pads: [['1', -0.9375, -0.95, 1.475, 0.6], ['2', -0.9375, 0.95, 1.475, 0.6], ['3', 0.9375, 0, 1.475, 0.6]], body: [1.3, 2.9], court: [3.86, 3.4], h: 1.1 },
-  // the same case, with a transistor in it
+  // the same case, with a transistor in it, and with two diodes that share the cathode
+  'SOT-23-C': { pads: [['1', -0.9375, -0.95, 1.475, 0.6], ['2', -0.9375, 0.95, 1.475, 0.6], ['3', 0.9375, 0, 1.475, 0.6]], body: [1.3, 2.9], court: [3.86, 3.4], h: 1.1 },
+  'MSOP-8': { pads: [['1', -2.1125, -0.975, 1.625, 0.4], ['2', -2.1125, -0.325, 1.625, 0.4], ['3', -2.1125, 0.325, 1.625, 0.4], ['4', -2.1125, 0.975, 1.625, 0.4], ['5', 2.1125, 0.975, 1.625, 0.4], ['6', 2.1125, 0.325, 1.625, 0.4], ['7', 2.1125, -0.325, 1.625, 0.4], ['8', 2.1125, -0.975, 1.625, 0.4]], body: [3, 3], court: [5.4, 3.6], h: 1.1 },
+  // micro SD socket, push-push. The card goes in from the side with the pins
+  'MSD-104031': { pads: [['1', -3.105, -5.45, 0.85, 1.1], ['2', -2.005, -5.45, 0.85, 1.1], ['3', -0.905, -5.45, 0.85, 1.1], ['4', 0.195, -5.45, 0.85, 1.1], ['5', 1.295, -5.45, 0.85, 1.1], ['6', 2.395, -5.45, 0.85, 1.1], ['7', 3.495, -5.45, 0.85, 1.1], ['8', 4.545, -5.45, 0.75, 1.1], ['9', -5.74, 0.7, 1.2, 1], ['10', -5.74, 4.4, 1.2, 1], ['MP', -5.565, -5.325, 1.55, 1.35], ['MP', -2.24, 5.375, 1.9, 1.35], ['MP', 3.73, 5.375, 1.9, 1.35], ['MP', 5.755, -5.1, 1.17, 1.8]], body: [11.95, 11.4, 0.02, 0], court: [13.68, 13.05, 0, 0.025], h: 1.45 },
+  'XTAL-3215': { pads: [['1', 1.25, 0, 1, 1.8], ['2', -1.25, 0, 1, 1.8]], body: [3.2, 1.5], court: [4.0, 2.3], h: 0.9 },
   'SOT-23-P': { pads: [['1', -0.9375, -0.95, 1.475, 0.6], ['2', -0.9375, 0.95, 1.475, 0.6], ['3', 0.9375, 0, 1.475, 0.6]], body: [1.3, 2.9], court: [3.86, 3.4], h: 1.1 },
   'HTSSOP-24': { pads: [...row(24, (i) => i < 12 ? [`${i + 1}`, -2.8625, -3.575 + i * 0.65, 1.575, 0.4] : [`${i + 1}`, 2.8625, 3.575 - (i - 12) * 0.65, 1.575, 0.4]), ['25', 0, 0, 2.4, 4.68]], body: [4.4, 7.8], court: [7.8, 8.3], h: 1.2,
     vias: [[-0.65, -1.6], [0.65, -1.6], [-0.65, 0], [0.65, 0], [-0.65, 1.6], [0.65, 1.6]] },
@@ -112,8 +117,8 @@ const ABOVE = 9, BELOW = 7, BELOW_KEYS = 12;
 // Blocks that a deck works without. Each has a box of its own on the board, and the firmware looks for it at power-on.
 const BLOCKS = {
   battery: { title: 'Battery', box: 'BATTERY', about: 'Runs the deck without a cable: battery socket, gauge and the power button. The charger stays, because USB power goes through it', refs: ['J3', 'Q1', 'R35', 'U6', 'C11', 'U12', 'C25', 'S1'] },
-  clock: { title: 'Clock', box: 'CLOCK', about: 'Keeps the time while the deck is off, so clock and date keys work without a computer', refs: ['U15', 'C28', 'R33', 'C29'] },
-  storage: { title: 'Picture storage', box: 'STORAGE', about: '512 MB for pictures and animations. Without it, pictures go into the controller\'s own flash: about 20 MB', refs: ['U2', 'R9', 'R10', 'R11', 'R12', 'R13', 'C4', 'C5'] },
+  clock: { title: 'Clock', box: 'CLOCK', about: 'Keeps the time while the deck is off, so clock and date keys work without a computer', refs: ['U15', 'Y1', 'D8', 'C28'] },
+  storage: { title: 'Picture storage', box: 'STORAGE', about: 'A micro SD card of any size for pictures and animations. Without it, pictures go into the controller\'s own flash: about 24 MB', refs: ['U2', 'R9', 'R10', 'R11', 'R12', 'R13', 'C4', 'C5'] },
   sensor: { title: 'Light and hand sensor', box: 'LIGHT + HAND', about: 'Brightness follows the room, and the screen wakes when a hand comes near. Needs a small opening in the front', refs: ['U16', 'C49', 'C50'] },
   climate: { title: 'Temperature and humidity', box: 'TEMP', about: 'For a key, and for Home Assistant', refs: ['U17', 'C51'] },
   buzz: { title: 'Key buzz', box: 'BUZZ', about: 'A click you can feel, from a small vibration motor on two wires', refs: ['U18', 'C52', 'C53', 'J7'] },
@@ -241,10 +246,11 @@ function design(choice) {
   add('R8', 'R0603', '4.7k', near(), { 1: 'SDA', 2: '3V3' }, { by: 'U1.17' });
 
   // ---- storage
-  add('U2', 'LGA-8', 'MKDV4GCL-ABB', [fix(px + 8), fix(py + 29), 90], { 1: 'SD_D2', 2: 'SD_D3', 3: 'SD_CLK', 4: 'GND', 5: 'SD_CMD', 6: 'SD_D0', 7: 'SD_D1', 8: '3V3' });
-  [['SD_CMD', 5], ['SD_D0', 6], ['SD_D1', 7], ['SD_D2', 1], ['SD_D3', 2]].forEach(([n, p], i) => add(`R${9 + i}`, 'R0603', '10k', near(), { 1: n, 2: '3V3' }, { by: `U2.${p}` }));
-  add('C4', 'C0603', '100nF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U2.8' });
-  add('C5', 'C0603', '4.7uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U2.8' });
+  // a micro SD card at the edge of the board: any size, from any shop. The card goes in from the edge
+  add('U2', 'MSD-104031', '1040310811', [fix(px + 7), fix(py + 29), 90], { 1: 'SD_D2', 2: 'SD_D3', 3: 'SD_CMD', 4: '3V3', 5: 'SD_CLK', 6: 'GND', 7: 'SD_D0', 8: 'SD_D1', MP: 'GND' });
+  [['SD_CMD', 3], ['SD_D0', 7], ['SD_D1', 8], ['SD_D2', 1], ['SD_D3', 2]].forEach(([n, p], i) => add(`R${9 + i}`, 'R0603', '10k', near(), { 1: n, 2: '3V3' }, { by: `U2.${p}` }));
+  add('C4', 'C0603', '100nF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U2.4' });
+  add('C5', 'C0603', '4.7uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U2.4' });
 
   // ---- screen
   // pins in the middle of the grid that the wires use: a wide wire only just fits between them
@@ -295,10 +301,12 @@ function design(choice) {
   add('U6', 'TDFN-8', 'MAX17048G+T10', [fix(px1 - 15), fix(py + 34), 0], { 1: 'GND', 2: 'VBAT', 3: 'VBAT', 4: 'GND', 6: 'GND', 7: 'SCL', 8: 'SDA', 9: 'GND' });
   add('C11', 'C0603', '100nF', near(), { 1: 'VBAT', 2: 'GND' }, { by: 'U6.3' });
   // the clock: runs from 3.3 V, and from the battery when the deck is off. Its own crystal is inside. Alarm and clock pins unused
-  add('U15', 'SON-8C7', 'RV-3028-C7 32.768KHZ 1PPM-TA-QC', [fix(px1 - 27), fix(py + 44), 0], { 3: 'SCL', 4: 'SDA', 5: 'GND', 6: 'RTC_BAT', 7: '3V3', 8: 'GND' });
-  add('C28', 'C0603', '100nF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U15.7' });
-  add('R33', 'R0603', '100', near(), { 1: 'VBAT', 2: 'RTC_BAT' }, { by: 'U15.6' });
-  add('C29', 'C0603', '100nF', near(), { 1: 'RTC_BAT', 2: 'GND' }, { by: 'U15.6' });
+  // the clock: a common, cheap chip and its crystal right next to it. It runs from 3.3 V, or from the battery when that is
+  // higher or the deck is off: the two diodes pick the higher one
+  add('U15', 'MSOP-8', 'BM8563EMA', [fix(px1 - 27), fix(py + 44), 0], { 1: 'RTC_XI', 2: 'RTC_XO', 4: 'GND', 5: 'SDA', 6: 'SCL', 8: 'RTC_VDD' });
+  add('Y1', 'XTAL-3215', 'ABS07-32.768KHZ-T', [fix(px1 - 27), fix(py + 47.6), 0], { 1: 'RTC_XI', 2: 'RTC_XO' });
+  add('D8', 'SOT-23-C', 'BAT54C', near(), { 1: '3V3', 2: 'VBAT', 3: 'RTC_VDD' }, { by: 'U15.8' });
+  add('C28', 'C0603', '100nF', near(), { 1: 'RTC_VDD', 2: 'GND' }, { by: 'U15.8' });
   add('U7', 'VSON-14', 'TPS63020DSJR', [fix(R - 0.8), fix(py + 21.5), 0], { 1: 'VSYS', 2: 'GND', 3: 'FB33', 4: '3V3', 5: '3V3', 6: 'L1B', 7: 'L1B', 8: 'L1A', 9: 'L1A', 10: 'VSYS', 11: 'VSYS', 12: 'VSYS', 13: 'GND', 14: 'RESET', 15: 'GND' });
   add('L1', 'L4x4', '1.5uH', [fix(R - 6.9), fix(py + 21.5), 270], { 1: 'L1A', 2: 'L1B' });
   add('C12', 'C0603', '10uF', near(), { 1: 'VSYS', 2: 'GND' }, { by: 'U7.10' });

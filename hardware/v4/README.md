@@ -103,8 +103,8 @@ The deck works with only the controller, its power supply, USB, the screen and i
 | Block | Board | What it adds | Without it |
 | --- | --- | --- | --- |
 | Battery | main | Runs without a cable: socket, gauge (MAX17048), the power button, and a transistor that keeps a battery wired the wrong way round from doing harm. The charger stays, because USB power goes through it | Runs from the cable |
-| Clock | main | Keeps the time while the deck is off (RV-3028-C7) | The time comes from the app or the internet after each start |
-| Picture storage | main | 512 MB for pictures and animations (MKDV4GCL-ABB, or any SD NAND in LGA-8, 6 x 8 mm, with the same pins, such as XTSD04GLGEAG; 1 or 2 Gbit ones work with less room) | Pictures go into the controller's own flash: about 24 MB |
+| Clock | main | Keeps the time while the deck is off (BM8563 or PCF8563 with a 32.768 kHz crystal, under a dollar together) | The time comes from the app or the internet after each start |
+| Picture storage | main | A micro SD card for pictures and animations, in a socket at the edge of the board (Molex 104031-0811). Any card from 1 to 32 GB; the deck formats it the first time, so use an empty one | Pictures go into the controller's own flash: about 24 MB |
 | Light and hand sensor | button, front | Brightness follows the room, the screen wakes when a hand comes near and dims when nobody is there (APDS-9960). The case needs a small opening in front of it | Brightness stays as set |
 | Temperature and humidity | button, front | For Home Assistant and the app (SHT40). It is only 1.5 mm: best left to the board maker's assembly | |
 | Key buzz | main | A click you can feel (DRV2605L and a 10 mm coin motor or a linear one on two wires) | |
@@ -115,7 +115,7 @@ All of them sit on the two I2C wires that the boards already share, so none take
 
 ## Without a computer
 
-The main board has a clock chip (RV-3028-C7) on the same two I2C wires as the battery gauge, so it needs no pin of the controller. It runs from 3.3 V, and from the battery while the deck is off, at 45 nA, so it keeps the time for as long as the battery holds charge. Without a battery it keeps the time while the deck has power, and the app or the internet sets it again. Clock and date keys then show the real time on the deck alone.
+The main board has a clock chip (BM8563, the same as the NXP PCF8563) with its crystal on the same two I2C wires as the battery gauge, so it needs no pin of the controller. Two diodes give it 3.3 V or the battery, whichever is higher. It takes about a quarter of a microamp while the deck is off, so it keeps the time for as long as the battery holds charge. Without a battery it keeps the time while the deck has power, and the app or the internet sets it again. Clock and date keys then show the real time on the deck alone.
 
 On Wi-Fi the deck can also talk to Home Assistant by itself, with no computer: every key and dial shows up there as an event for automations, and the battery as a sensor. Bluetooth stays free to be the keyboard of a computer at the same time. See the [firmware](../../firmware/MacDeck_V4/README.md#home-assistant).
 
@@ -131,7 +131,7 @@ On Wi-Fi the deck can also talk to Home Assistant by itself, with no computer: e
 - The power supply of the 8 and 10.1 inch screens, and how fast the controller can draw on them. Both are near the limit of what it can do.
 - The screen cables. Their width, length and contacts come from the drawings of the five screens below. Another screen of the same size can have another cable: compare it before you order. If a cable is longer or stiffer than planned, its socket sits in the wrong place.
 - The power button and its chip.
-- The clock chip on the battery while the deck is off. It is 3.2 x 1.5 mm.
+- The clock chip on the battery while the deck is off. Boards made before December 2026 have an RV-3028-C7 there instead, and a soldered 512 MB storage chip instead of the card; the firmware knows both.
 - The optional blocks, and the deck without each of them.
 - How fast the storage is. It has all four data wires, and its maker promises at least 8 MB/s for writing. The pictures of a page should stay in the memory of the controller, so that a key press never waits for the storage.
 - Wi-Fi and Bluetooth range next to the metal back of the screen.

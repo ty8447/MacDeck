@@ -24,7 +24,7 @@ typedef uint8_t ActionTable[MAX_SLOTS][ACTION_MAX];
 
 extern fs::FS *pictureFs;      // the SD storage, or the controller's own flash when there is none
 #define pictures (*pictureFs)
-bool storageOnChip();          // pictures are on the storage chip
+bool storageOnChip();          // pictures are on the SD card or the storage chip
 const char *keyPath(int page, int key, bool anim, bool alt);
 bool storageHasLook(int page, int key, bool alt);
 
