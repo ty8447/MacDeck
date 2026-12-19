@@ -104,7 +104,7 @@ The deck works with only the controller, its power supply, USB, the screen and i
 | --- | --- | --- | --- |
 | Battery | main | Runs without a cable: socket, gauge (MAX17048), the power button, and a transistor that keeps a battery wired the wrong way round from doing harm. The charger stays, because USB power goes through it | Runs from the cable |
 | Clock | main | Keeps the time while the deck is off (RV-3028-C7) | The time comes from the app or the internet after each start |
-| Picture storage | main | 512 MB for pictures and animations | Pictures go into the controller's own flash: about 24 MB |
+| Picture storage | main | 512 MB for pictures and animations (MKDV4GCL-ABB, or any SD NAND in LGA-8, 6 x 8 mm, with the same pins, such as XTSD04GLGEAG; 1 or 2 Gbit ones work with less room) | Pictures go into the controller's own flash: about 24 MB |
 | Light and hand sensor | button, front | Brightness follows the room, the screen wakes when a hand comes near and dims when nobody is there (APDS-9960). The case needs a small opening in front of it | Brightness stays as set |
 | Temperature and humidity | button, front | For Home Assistant and the app (SHT40). It is only 1.5 mm: best left to the board maker's assembly | |
 | Key buzz | main | A click you can feel (DRV2605L and a 10 mm coin motor or a linear one on two wires) | |

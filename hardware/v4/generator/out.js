@@ -182,20 +182,30 @@ function suggest(fp, value) {
 /** The parts in groups: [{value, fp, refs, qty, about, size, mpn}]. part: its number, empty when anything of that size will do. */
 function groups(d) {
   const all = new Map();
-  for (const p of d.parts) { if (p.skip || p.fp === 'HOLE') continue; const k = p.value + '|' + p.fp + '|' + (p.block || ''); if (!all.has(k)) all.set(k, { value: p.value, fp: p.fp, block: p.block || '', refs: [] }); all.get(k).refs.push(p.ref); }
-  return [...all.values()].map((g) => {
+  // the same part is one line, wherever it is used. blocks: which optional blocks use some of them, and how many
+  for (const p of d.parts) { if (p.skip || p.fp === 'HOLE') continue; const k = p.value + '|' + p.fp; if (!all.has(k)) all.set(k, { value: p.value, fp: p.fp, blocks: {}, needed: 0, refs: [] }); const g = all.get(k); g.refs.push(p.ref); if (p.block) g.blocks[p.block] = (g.blocks[p.block] || 0) + 1; else g.needed++; }
+  const sorted = [...all.values()].sort((a, b) => kind(a) - kind(b) || amount(a.value) - amount(b.value) || a.fp.localeCompare(b.fp) || a.value.localeCompare(b.value));
+  return sorted.map((g) => {
+    g.block = g.needed ? '' : Object.keys(g.blocks).join(',');
     const small = /^[RC]0/.test(g.fp) || g.fp === 'L4x4', [v, volts] = g.value.split(' '), size = small ? (g.fp === 'L4x4' ? '4 x 4 mm' : g.fp.slice(1)) : '';
     const about = g.fp[0] === 'R' ? `Resistor ${v}\u03a9, 1 %, ${size}` : g.fp[0] === 'C' ? `Capacitor ${v.replace('u', '\u00b5')}, ${(volts || (parseFloat(v) >= 10 && v.endsWith('uF') ? '10V' : '16V')).replace('V', ' V')} or more, ${size}` : g.fp === 'L4x4' ? `Coil ${v.replace('u', '\u00b5')}, 1.5 A or more, ${size}` : VALUE[g.value] || ABOUT[g.fp] || (g.fp.startsWith('TE-') ? `Socket for the screen cable, ${g.fp.slice(-2)} pins, 0.5 mm, contacts at the top` : g.fp.startsWith('FH12') ? 'Socket for the ribbon between the two boards, 8 pins, 0.5 mm' : '');
     return { ...g, qty: g.refs.length, about, size, small, part: small ? suggest(g.fp, g.value) : g.fp === 'PIN-2' ? '' : g.value };
   });
 }
+/** Parts of a kind together: chips, transistors and diodes, coils, resistors, capacitors, connectors, switches and dials. */
+const ORDER = ['U', 'Q', 'D', 'L', 'R', 'RV', 'C', 'J', 'SW', 'S', 'ENC', 'E'];
+function kind(g) { const a = /^[A-Z]+/.exec(g.refs[0])[0], i = ORDER.indexOf(a); return i < 0 ? ORDER.length : i; }
+/** 4.7k, 100nF, 1M ... as a number, to sort by; anything else 0. */
+function amount(v) { const m = /^(\d+(?:\.\d+)?)([pnumkMR]?)/.exec(v); if (!m) return 0; return +m[1] * ({ p: 1e-12, n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, M: 1e6 }[m[2]] || 1); }
+/** Which optional blocks a line belongs to, in words: '' when the deck always needs some of them. */
+function optional(g) { const t = (k) => require('./design').BLOCKS[k].title, keys = Object.keys(g.blocks || {}); if (!keys.length) return ''; return g.needed ? `${keys.map((k) => `${g.blocks[k]} for ${t(k)}`).join(', ')}` : keys.map(t).join(', '); }
 /** What else it takes: [{value, about, qty}]. all: both boards. */
 const extras = (all) => [{ value: all.screen.name, about: `Screen, ${all.screen.w} x ${all.screen.h} mm, ${all.screen.plug} pin cable`, qty: 1 }, { value: 'Ribbon cable', about: 'Between the two boards: 8 wires, 0.5 mm apart, 60 mm long, contacts on opposite sides at the two ends', qty: 1 }, ...(all.dials.length ? [{ value: 'Knob', about: 'For the dials, 6 mm shaft', qty: all.dials.length }] : []), { value: 'LiPo battery', about: 'Only if you want to use it without a cable: 3.7 V, with protection and a JST PH plug. Compare + and - with the board first', qty: 1 }, { value: 'M2 standoff', about: `Between the two boards, ${apart(all)} mm long`, qty: 4 }, { value: 'M2 screw', about: 'For the standoffs and the case', qty: all.button.parts.filter((p) => p.fp === 'HOLE').length + 4 }];
 /** From the back of the button board to the front of the main board: the screen and a thin sheet of tape or foam. */
 const apart = (all) => Math.ceil((all.screen.t + 0.3) * 2) / 2;
 function lists(d) {
   return {
-    'parts.csv': csv([['Comment', 'Designator', 'Footprint', 'Quantity', 'Description', 'Part number', 'Optional block'], ...groups(d).map((g) => [g.value, g.refs.join(','), g.fp, g.qty, g.about, g.part, g.block ? require('./design').BLOCKS[g.block].title : ''])]),
+    'parts.csv': csv([['Comment', 'Designator', 'Footprint', 'Quantity', 'Description', 'Part number', 'Optional block'], ...groups(d).map((g) => [g.value, g.refs.join(','), g.fp, g.qty, g.about, g.part, optional(g)])]),
     'positions.csv': csv([['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'], ...d.parts.filter((p) => !p.skip && p.fp !== 'HOLE').map((p) => [p.ref, p.x.toFixed(3) + 'mm', p.y.toFixed(3) + 'mm', p.side === 'T' ? 'Top' : 'Bottom', ((p.rot % 360) + 360) % 360])]),
   };
 }
@@ -219,4 +229,4 @@ function picture(d, w, side, wires = true, bodies = true) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}">${s}</svg>`;
 }
 
-module.exports = { apart, csv, gerbers, lists, groups, extras, picture, spot, outline, holes, ring, marks };
+module.exports = { optional, apart, csv, gerbers, lists, groups, extras, picture, spot, outline, holes, ring, marks };

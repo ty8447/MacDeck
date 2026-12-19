@@ -241,7 +241,7 @@ function design(choice) {
   add('R8', 'R0603', '4.7k', near(), { 1: 'SDA', 2: '3V3' }, { by: 'U1.17' });
 
   // ---- storage
-  add('U2', 'LGA-8', 'XTSD04GLGEAG', [fix(px + 8), fix(py + 29), 90], { 1: 'SD_D2', 2: 'SD_D3', 3: 'SD_CLK', 4: 'GND', 5: 'SD_CMD', 6: 'SD_D0', 7: 'SD_D1', 8: '3V3' });
+  add('U2', 'LGA-8', 'MKDV4GCL-ABB', [fix(px + 8), fix(py + 29), 90], { 1: 'SD_D2', 2: 'SD_D3', 3: 'SD_CLK', 4: 'GND', 5: 'SD_CMD', 6: 'SD_D0', 7: 'SD_D1', 8: '3V3' });
   [['SD_CMD', 5], ['SD_D0', 6], ['SD_D1', 7], ['SD_D2', 1], ['SD_D3', 2]].forEach(([n, p], i) => add(`R${9 + i}`, 'R0603', '10k', near(), { 1: n, 2: '3V3' }, { by: `U2.${p}` }));
   add('C4', 'C0603', '100nF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U2.8' });
   add('C5', 'C0603', '4.7uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U2.8' });

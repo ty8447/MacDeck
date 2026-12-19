@@ -4,6 +4,7 @@
 const { names } = require('./sch');
 const SHEET = {
   'ESP32-S3-WROOM-2-N32R16V': ['Espressif', 'https://documentation.espressif.com/esp32-s3-wroom-2_datasheet_en.pdf', { Processor: 'Two cores, up to 240 MHz', Memory: '32 MB flash, 16 MB PSRAM', Radio: '2.4 GHz Wi-Fi and Bluetooth LE 5', Supply: '3.0 to 3.6 V', Temperature: '-40 to 65 °C' }, 'The end with the antenna needs free space: no copper, screws or metal near it.'],
+  'MKDV4GCL-ABB': ['MK', 'https://www.lcsc.com/product-detail/C7500178.html', { Size: '4 Gbit, which is 512 MB', Supply: '2.7 to 3.6 V', Clock: 'Up to 50 MHz' }, 'Works like an SD card that is soldered in. Any SD NAND in LGA-8 (6 x 8 mm) with the same pins fits, such as XTSD04GLGEAG or CSNP4GCR01-AMW, or one with less room (1 or 2 Gbit).'],
   XTSD04GLGEAG: ['XTX', 'https://www.lcsc.com/product-detail/C558839.html', { Size: '4 Gbit, which is 512 MB', Supply: '2.7 to 3.6 V', Clock: 'Up to 50 MHz' }, 'Works like an SD card that is soldered in.'],
   TCA9555PWR: ['Texas Instruments', 'https://www.ti.com/lit/ds/symlink/tca9555.pdf', { Pins: '16 inputs or outputs', Supply: '1.65 to 5.5 V', Bus: 'I2C, up to 400 kHz', Standby: '3.5 µA at most' }],
   PCA9536DR: ['Texas Instruments', 'https://www.ti.com/lit/ds/symlink/pca9536.pdf', { Pins: '4 inputs or outputs', Supply: '2.3 to 5.5 V', Bus: 'I2C, up to 400 kHz, address 0x41', Standby: '1 µA at most' }],

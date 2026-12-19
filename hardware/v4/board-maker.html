@@ -18,7 +18,7 @@ button{font:inherit;font-weight:600;padding:11px 20px;border:0;border-radius:10p
 #tip{position:fixed;z-index:5;display:flex;gap:12px;align-items:center;width:max-content;max-width:min(390px,94vw);padding:10px 12px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 8px 28px #0005;pointer-events:none;font-size:.9rem;line-height:1.4}
 .pic{flex:none;display:grid;place-items:center;width:112px;height:84px;border-radius:8px;background:#dfe4ec}.pic img{max-width:104px;max-height:78px}#tip b,td b{overflow-wrap:anywhere}#tip span,td span{display:block;color:var(--soft)}
 h2{margin:28px 0 4px;font-size:1.25rem}.wide{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}table{border-collapse:collapse;width:100%;min-width:640px}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}tr:last-child td{border-bottom:0}th{font-size:.85rem;color:var(--soft)}
-td .pic{width:72px;height:54px}td .pic img{max-width:68px;max-height:50px}#total{margin:12px 0 0;color:var(--ink)}#total small{display:block;color:var(--soft);font-size:.85rem}td:nth-child(3),th:nth-child(3),td:nth-child(4),th:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}td:nth-child(4){white-space:nowrap}td:nth-child(5){font-size:.85rem;color:var(--soft);max-width:240px}tbody tr:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}tbody tr.on{background:color-mix(in srgb,var(--accent) 26%,transparent);box-shadow:inset 5px 0 var(--accent)}a{color:var(--accent)}
+td .pic{width:72px;height:54px}td .pic img{max-width:68px;max-height:50px}#total{margin:12px 0 0;color:var(--ink)}#total small{display:block;color:var(--soft);font-size:.85rem}td:nth-child(3),th:nth-child(3),td:nth-child(4),th:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}td:nth-child(4){white-space:nowrap}td:nth-child(5){font-size:.85rem;color:var(--soft);max-width:240px}tbody tr:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}tbody tr.done td:not(:last-child){opacity:.5}tbody tr.done b{text-decoration:line-through}.got{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}#bomgot{color:var(--soft)}tbody tr.on{background:color-mix(in srgb,var(--accent) 26%,transparent);box-shadow:inset 5px 0 var(--accent)}a{color:var(--accent)}
 #tip.open{position:absolute;display:block;width:min(430px,94vw);max-width:none;padding:14px;pointer-events:auto;max-height:min(560px,80vh);overflow:auto}#tip .top{display:flex;gap:12px;align-items:center;padding-right:34px}#tip .shut{position:absolute;right:8px;top:8px;width:32px;height:32px;padding:0;font-size:1.2rem;line-height:1;background:none;color:var(--ink);box-shadow:none}
 #tip dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:12px 0 0}#tip dt{color:var(--soft)}#tip dd{margin:0}#tip .turn{margin:8px 0 0;color:var(--ink)}#tip .hint{margin:10px 0 0;color:var(--ink)}#tip .acts{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:12px 0 0}#tip button,td button.see{padding:6px 12px;font-size:.85rem;border-radius:99px;white-space:nowrap}
 #tip h3{margin:14px 0 4px;font-size:.95rem}#tip h3 span{display:inline;font-weight:400}#tip svg.pins{width:100%;max-height:250px;background:#15171b;border-radius:8px}#tip table{min-width:0;font-size:.82rem;margin-top:8px}#tip th,#tip td{padding:4px 6px;text-align:left;white-space:normal;max-width:none;color:var(--ink);vertical-align:top}#tip td span{font-size:.95em}#tip tbody tr.on{box-shadow:none}
@@ -35,8 +35,8 @@ td .pic{width:72px;height:54px}td .pic img{max-width:68px;max-height:50px}#total
 <div id="tip" hidden></div>
 <dialog id="warn" aria-labelledby="warnhead"><h2 id="warnhead">Review the board before you order it</h2><p>Not all board configurations have been physically tested, and this version has not been built at all yet. Please look over the boards, the parts and the sizes yourself before you send anything out to be made.</p><p>A print of the 3D models shows you if everything fits.</p><div class="row"><button class="quiet" id="stop">Cancel</button><button id="sure">I understand, make the files</button></div></dialog>
 <div class="pics"><figure><figcaption>Button board, front</figcaption><div id="side0"></div></figure><figure><figcaption>Button board, back</figcaption><div id="side1"></div></figure><figure><figcaption>Main board, front (looks at the screen)</figcaption><div id="side2"></div></figure><figure><figcaption>Main board, back</figcaption><div id="side3"></div></figure></div>
-<h2>Parts for one Mac Deck</h2><p>A first list to plan with, so check it before you order. <b>View on Board</b> goes up to the 3D view, close to the first of those parts, and lights up all of them, even through the boards.</p>
-<div class="wide"><table><thead><tr><th scope="col">Picture</th><th scope="col">Part</th><th scope="col">Qty</th><th scope="col">Cost</th><th scope="col">Where</th><th scope="col">Find it</th></tr></thead><tbody id="bom"></tbody></table></div><p id="total"></p>
+<h2>Parts for one Mac Deck</h2><p>A first list to plan with, so check it before you order. The same part is one line, and parts of a kind are next to each other. Tick <b>Ordered</b> as you buy them: this browser remembers the ticks on this computer, also for other sizes. <b>View on Board</b> goes up to the 3D view, close to the first of those parts, and lights up all of them, even through the boards.</p>
+<div class="wide"><table><thead><tr><th scope="col">Picture</th><th scope="col">Part</th><th scope="col">Qty</th><th scope="col">Cost</th><th scope="col">Where</th><th scope="col">Find it</th><th scope="col">Ordered</th></tr></thead><tbody id="bom"></tbody></table></div><p id="total"></p><div class="row"><button class="quiet" id="bomcsv">Download the parts list (CSV)</button><button class="quiet" id="bomclear">Clear the ticks</button><span id="bomgot" role="status"></span></div>
 <form id="live"><p><b>Latest prices.</b> Mouser gives its prices to this page when you have a key. The key is free: make a My Mouser account and ask for a <a href="https://www.mouser.com/api-search/" target="_blank" rel="noreferrer noopener">Search API key</a>. This page sends it to Mouser and nobody else.</p><div class="row"><input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="Your Mouser key" aria-label="Your Mouser key"><button id="ask">Get the latest prices</button><label><input type="checkbox" id="keep"> Remember the key in this browser</label></div><p id="got" role="status"></p></form>
 <section id="limits"><h2>Can a board maker make it?</h2><p>The boards are drawn for the standard service of JLCPCB and PCBWay, and the page stops if anything is below their limits. Once the files are made, your two boards are in this list too. All sizes are in mm.</p><div class="wide"><table><thead id="limhead"></thead><tbody id="limbody"></tbody></table></div><p id="limnote" style="margin-top:10px;font-size:.9rem"></p></section>
 <p style="margin-top:10px;font-size:.85rem">Pictures: drawn from the 3D models of the KiCad libraries (CC BY-SA 4.0). Where KiCad has no model, the page shows a similar part or draws its own.</p>
@@ -287,7 +287,7 @@ function design(choice) {
   add('R8', 'R0603', '4.7k', near(), { 1: 'SDA', 2: '3V3' }, { by: 'U1.17' });
 
   // ---- storage
-  add('U2', 'LGA-8', 'XTSD04GLGEAG', [fix(px + 8), fix(py + 29), 90], { 1: 'SD_D2', 2: 'SD_D3', 3: 'SD_CLK', 4: 'GND', 5: 'SD_CMD', 6: 'SD_D0', 7: 'SD_D1', 8: '3V3' });
+  add('U2', 'LGA-8', 'MKDV4GCL-ABB', [fix(px + 8), fix(py + 29), 90], { 1: 'SD_D2', 2: 'SD_D3', 3: 'SD_CLK', 4: 'GND', 5: 'SD_CMD', 6: 'SD_D0', 7: 'SD_D1', 8: '3V3' });
   [['SD_CMD', 5], ['SD_D0', 6], ['SD_D1', 7], ['SD_D2', 1], ['SD_D3', 2]].forEach(([n, p], i) => add(`R${9 + i}`, 'R0603', '10k', near(), { 1: n, 2: '3V3' }, { by: `U2.${p}` }));
   add('C4', 'C0603', '100nF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U2.8' });
   add('C5', 'C0603', '4.7uF', near(), { 1: '3V3', 2: 'GND' }, { by: 'U2.8' });
@@ -1130,20 +1130,30 @@ function suggest(fp, value) {
 /** The parts in groups: [{value, fp, refs, qty, about, size, mpn}]. part: its number, empty when anything of that size will do. */
 function groups(d) {
   const all = new Map();
-  for (const p of d.parts) { if (p.skip || p.fp === 'HOLE') continue; const k = p.value + '|' + p.fp + '|' + (p.block || ''); if (!all.has(k)) all.set(k, { value: p.value, fp: p.fp, block: p.block || '', refs: [] }); all.get(k).refs.push(p.ref); }
-  return [...all.values()].map((g) => {
+  // the same part is one line, wherever it is used. blocks: which optional blocks use some of them, and how many
+  for (const p of d.parts) { if (p.skip || p.fp === 'HOLE') continue; const k = p.value + '|' + p.fp; if (!all.has(k)) all.set(k, { value: p.value, fp: p.fp, blocks: {}, needed: 0, refs: [] }); const g = all.get(k); g.refs.push(p.ref); if (p.block) g.blocks[p.block] = (g.blocks[p.block] || 0) + 1; else g.needed++; }
+  const sorted = [...all.values()].sort((a, b) => kind(a) - kind(b) || amount(a.value) - amount(b.value) || a.fp.localeCompare(b.fp) || a.value.localeCompare(b.value));
+  return sorted.map((g) => {
+    g.block = g.needed ? '' : Object.keys(g.blocks).join(',');
     const small = /^[RC]0/.test(g.fp) || g.fp === 'L4x4', [v, volts] = g.value.split(' '), size = small ? (g.fp === 'L4x4' ? '4 x 4 mm' : g.fp.slice(1)) : '';
     const about = g.fp[0] === 'R' ? `Resistor ${v}\u03a9, 1 %, ${size}` : g.fp[0] === 'C' ? `Capacitor ${v.replace('u', '\u00b5')}, ${(volts || (parseFloat(v) >= 10 && v.endsWith('uF') ? '10V' : '16V')).replace('V', ' V')} or more, ${size}` : g.fp === 'L4x4' ? `Coil ${v.replace('u', '\u00b5')}, 1.5 A or more, ${size}` : VALUE[g.value] || ABOUT[g.fp] || (g.fp.startsWith('TE-') ? `Socket for the screen cable, ${g.fp.slice(-2)} pins, 0.5 mm, contacts at the top` : g.fp.startsWith('FH12') ? 'Socket for the ribbon between the two boards, 8 pins, 0.5 mm' : '');
     return { ...g, qty: g.refs.length, about, size, small, part: small ? suggest(g.fp, g.value) : g.fp === 'PIN-2' ? '' : g.value };
   });
 }
+/** Parts of a kind together: chips, transistors and diodes, coils, resistors, capacitors, connectors, switches and dials. */
+const ORDER = ['U', 'Q', 'D', 'L', 'R', 'RV', 'C', 'J', 'SW', 'S', 'ENC', 'E'];
+function kind(g) { const a = /^[A-Z]+/.exec(g.refs[0])[0], i = ORDER.indexOf(a); return i < 0 ? ORDER.length : i; }
+/** 4.7k, 100nF, 1M ... as a number, to sort by; anything else 0. */
+function amount(v) { const m = /^(\d+(?:\.\d+)?)([pnumkMR]?)/.exec(v); if (!m) return 0; return +m[1] * ({ p: 1e-12, n: 1e-9, u: 1e-6, m: 1e-3, k: 1e3, M: 1e6 }[m[2]] || 1); }
+/** Which optional blocks a line belongs to, in words: '' when the deck always needs some of them. */
+function optional(g) { const t = (k) => require('./design').BLOCKS[k].title, keys = Object.keys(g.blocks || {}); if (!keys.length) return ''; return g.needed ? `${keys.map((k) => `${g.blocks[k]} for ${t(k)}`).join(', ')}` : keys.map(t).join(', '); }
 /** What else it takes: [{value, about, qty}]. all: both boards. */
 const extras = (all) => [{ value: all.screen.name, about: `Screen, ${all.screen.w} x ${all.screen.h} mm, ${all.screen.plug} pin cable`, qty: 1 }, { value: 'Ribbon cable', about: 'Between the two boards: 8 wires, 0.5 mm apart, 60 mm long, contacts on opposite sides at the two ends', qty: 1 }, ...(all.dials.length ? [{ value: 'Knob', about: 'For the dials, 6 mm shaft', qty: all.dials.length }] : []), { value: 'LiPo battery', about: 'Only if you want to use it without a cable: 3.7 V, with protection and a JST PH plug. Compare + and - with the board first', qty: 1 }, { value: 'M2 standoff', about: `Between the two boards, ${apart(all)} mm long`, qty: 4 }, { value: 'M2 screw', about: 'For the standoffs and the case', qty: all.button.parts.filter((p) => p.fp === 'HOLE').length + 4 }];
 /** From the back of the button board to the front of the main board: the screen and a thin sheet of tape or foam. */
 const apart = (all) => Math.ceil((all.screen.t + 0.3) * 2) / 2;
 function lists(d) {
   return {
-    'parts.csv': csv([['Comment', 'Designator', 'Footprint', 'Quantity', 'Description', 'Part number', 'Optional block'], ...groups(d).map((g) => [g.value, g.refs.join(','), g.fp, g.qty, g.about, g.part, g.block ? require('./design').BLOCKS[g.block].title : ''])]),
+    'parts.csv': csv([['Comment', 'Designator', 'Footprint', 'Quantity', 'Description', 'Part number', 'Optional block'], ...groups(d).map((g) => [g.value, g.refs.join(','), g.fp, g.qty, g.about, g.part, optional(g)])]),
     'positions.csv': csv([['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'], ...d.parts.filter((p) => !p.skip && p.fp !== 'HOLE').map((p) => [p.ref, p.x.toFixed(3) + 'mm', p.y.toFixed(3) + 'mm', p.side === 'T' ? 'Top' : 'Bottom', ((p.rot % 360) + 360) % 360])]),
   };
 }
@@ -1167,7 +1177,7 @@ function picture(d, w, side, wires = true, bodies = true) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}">${s}</svg>`;
 }
 
-module.exports = { apart, csv, gerbers, lists, groups, extras, picture, spot, outline, holes, ring, marks };
+module.exports = { optional, apart, csv, gerbers, lists, groups, extras, picture, spot, outline, holes, ring, marks };
 
 },
 './sch': function (module, require) {
@@ -1795,6 +1805,7 @@ module.exports = { part, extra, number, date: P.date, set: (map) => { today = ma
 const { names } = require('./sch');
 const SHEET = {
   'ESP32-S3-WROOM-2-N32R16V': ['Espressif', 'https://documentation.espressif.com/esp32-s3-wroom-2_datasheet_en.pdf', { Processor: 'Two cores, up to 240 MHz', Memory: '32 MB flash, 16 MB PSRAM', Radio: '2.4 GHz Wi-Fi and Bluetooth LE 5', Supply: '3.0 to 3.6 V', Temperature: '-40 to 65 °C' }, 'The end with the antenna needs free space: no copper, screws or metal near it.'],
+  'MKDV4GCL-ABB': ['MK', 'https://www.lcsc.com/product-detail/C7500178.html', { Size: '4 Gbit, which is 512 MB', Supply: '2.7 to 3.6 V', Clock: 'Up to 50 MHz' }, 'Works like an SD card that is soldered in. Any SD NAND in LGA-8 (6 x 8 mm) with the same pins fits, such as XTSD04GLGEAG or CSNP4GCR01-AMW, or one with less room (1 or 2 Gbit).'],
   XTSD04GLGEAG: ['XTX', 'https://www.lcsc.com/product-detail/C558839.html', { Size: '4 Gbit, which is 512 MB', Supply: '2.7 to 3.6 V', Clock: 'Up to 50 MHz' }, 'Works like an SD card that is soldered in.'],
   TCA9555PWR: ['Texas Instruments', 'https://www.ti.com/lit/ds/symlink/tca9555.pdf', { Pins: '16 inputs or outputs', Supply: '1.65 to 5.5 V', Bus: 'I2C, up to 400 kHz', Standby: '3.5 µA at most' }],
   PCA9536DR: ['Texas Instruments', 'https://www.ti.com/lit/ds/symlink/pca9536.pdf', { Pins: '4 inputs or outputs', Supply: '2.3 to 5.5 V', Bus: 'I2C, up to 400 kHz, address 0x41', Standby: '1 µA at most' }],
@@ -1979,7 +1990,7 @@ module.exports = { on, path, list };
   "TPS63020DSJR": { "p": [[1, 3.34], [10, 2.51]] }, "RV-3028-C7 32.768KHZ 1PPM-TA-QC": { "p": [[1, 2.53], [100, 1.53]] }, "DRV2605LDGSR": { "p": [[1, 2.62], [10, 1.89]] }, "APDS-9960": { "p": [[1, 3.33], [10, 2.86]] }, "SHT40-AD1B": { "p": [[1, 1.75], [10, 1.42]] }, "LTST-C191KGKT": { "p": [[1, 0.29], [10, 0.21]] }, "SM04B-SRSS-TB": { "p": [[1, 0.55], [10, 0.45]] }, "MAX17048G+T10": { "p": [[1, 4.61], [10, 3.5]] }, "MAX16054AZT+T": { "p": [[1, 4.72], [10, 3.59]] }, "AP3032KTR-G1": { "p": [[1, 0.31], [10, 0.21]] }, "TPS65150PWPR": { "p": [[1, 3.38]] }, "USBLC6-2SC6": { "p": [[1, 0.54], [100, 0.21]] },
   "PEC11R-4215F-S0024": { "p": [[1, 2.95], [10, 2.375]] }, "USB4145-03-0230-C": { "p": [[1, 0.89], [10, 0.756]], "guess": true }, "FH12-8S-0.5SH(55)": { "p": [[1, 1.72]] }, "4-2492111-0": { "p": [[1, 2.09]] }, "5-2492111-0": { "p": [[1, 3.07]] }, "S2B-PH-SM4-TB": { "p": [[1, 0.49], [10, 0.417]] }, "PTS645VL58-2LFS": { "p": [[1, 0.42], [10, 0.363]] }, "TC33X-2-503E": { "p": [[1, 0.28]] },
   "B5819W": { "p": [[1, 0.23], [100, 0.086]] }, "DMG2305UX-7": { "p": [[1, 0.14], [100, 0.05]] }, "BAT54S": { "p": [[1, 0.16], [10, 0.1]] }, "CL10B104KB8NNNC": { "p": [[1, 0.1], [10, 0.032]] }, "CL10A106KP8NNNC": { "p": [[1, 0.2], [10, 0.113]] }, "CL21A226MAYNNWE": { "p": [[1, 0.32]] },
-  "TS-1088-AR02016": { "p": [[1, 0.054]], "shop": "LCSC" }, "XTSD04GLGEAG": { "p": [[1, 5.3]], "shop": "LCSC" }, "FNR4020S100MT": { "p": [[1, 0.082]], "shop": "LCSC" }, "FNR4020S4R7MT": { "p": [[1, 0.082]], "shop": "LCSC", "guess": true }, "FNR4020S1R5NT": { "p": [[1, 0.082]], "shop": "LCSC", "guess": true }
+  "TS-1088-AR02016": { "p": [[1, 0.054]], "shop": "LCSC" }, "XTSD04GLGEAG": { "p": [[1, 5.3]], "shop": "LCSC" }, "MKDV4GCL-ABB": { "p": [[1, 11.83], [10, 10.7]], "shop": "LCSC" }, "FNR4020S100MT": { "p": [[1, 0.082]], "shop": "LCSC" }, "FNR4020S4R7MT": { "p": [[1, 0.082]], "shop": "LCSC", "guess": true }, "FNR4020S1R5NT": { "p": [[1, 0.082]], "shop": "LCSC", "guess": true }
  },
  "kinds": { "R0603": [[1, 0.1], [10, 0.028]], "C0603": [[1, 0.1], [10, 0.04]], "C0805": [[1, 0.2]], "PIN-2": [[1, 0.2]] },
  "screens": { "4.3": { "p": [[1, 29.95]], "shop": "Adafruit 1591" }, "5": { "p": [[1, 35]], "shop": "eBay" }, "7": { "p": [[1, 87.87]] }, "8": { "p": [[1, 69]], "shop": "DisplayModule" }, "10.1": { "p": [[1, 95.35]], "shop": "Online Components" } },
@@ -2244,16 +2255,32 @@ const like = (fp) => ART[fp] && ART[fp].like ? '<span>Picture of a similar part<
 const number = (g) => g.small && g.part ? `<span>For example ${g.part}</span>` : '';
 const price = (c) => c ? `${c.guess ? '~' : ''}$${c.sum.toFixed(2)}${c.shop && c.shop !== 'DigiKey' ? `<span>${safe(c.shop)}${c.live ? ' today' : ''}</span>` : ''}${c.live && !c.stock ? '<span>None in stock</span>' : ''}` : '';
 const see = (kind, name) => view && kind !== '' ? `<button class="see quiet" aria-label="View ${safe(name)} on the board">View on Board</button>` : '';
+// the ticks of the parts list, kept in this browser
+const GOT = 'macdeck-ordered', gotKey = (g) => g.part || g.value + '|' + g.fp;
+const gotSet = () => { try { return new Set(JSON.parse(localStorage.getItem(GOT) || '[]')); } catch { return new Set(); } };
+const gotSave = (set) => { try { localStorage.setItem(GOT, JSON.stringify([...set])); } catch { /* private mode: the ticks last until the page closes */ } };
+const tick = (k) => `<td><input type="checkbox" class="got" data-got="${safe(k)}" aria-label="Ordered"${gotSet().has(k) ? ' checked' : ''}></td>`;
+function gotCount() { const all = [...document.querySelectorAll('#bom .got')], n = all.filter((c) => c.checked).length; $('bomgot').textContent = all.length ? `${n} of ${all.length} lines ticked` : ''; for (const c of all) c.closest('tr').classList.toggle('done', c.checked); }
+function bomCsv(d) {
+  const rows = [['Ordered', 'Part', 'Description', 'Part number', 'Quantity', 'Price (USD)', 'Where', 'Optional block']], got = gotSet(), q = (v) => /[",\n]/.test(v = String(v ?? '')) ? `"${v.replace(/"/g, '""')}"` : v;
+  for (const g of O.groups(d)) { const c = COST.part(g); rows.push([got.has(gotKey(g)) ? 'yes' : '', g.value, g.about, g.part, g.qty, c ? c.sum.toFixed(2) : '', g.refs.join(' '), O.optional(g)]); }
+  for (const g of O.extras(d)) { const c = COST.extra(g, d.screen); rows.push([got.has('extra|' + g.value) ? 'yes' : '', g.value, g.about, '', g.qty, c ? c.sum.toFixed(2) : '', '', '']); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = `Mac Deck parts ${pick().grid}.csv`; a.click();
+}
 function bom(d) {
-  kinds = O.groups(d); const asia = /^(TS-1088|XTSD|FNR)/, shop = (g) => g.part ? `<a href="${asia.test(g.part) ? 'https://www.lcsc.com/search?q=' : 'https://www.digikey.com/en/products/result?keywords='}${encodeURIComponent(g.part)}" target="_blank" rel="noreferrer noopener">${asia.test(g.part) ? 'LCSC' : 'DigiKey'}</a>` : '';
+  kinds = O.groups(d); const asia = /^(TS-1088|XTSD|MKDV|FNR)/, shop = (g) => g.part ? `<a href="${asia.test(g.part) ? 'https://www.lcsc.com/search?q=' : 'https://www.digikey.com/en/products/result?keywords='}${encodeURIComponent(g.part)}" target="_blank" rel="noreferrer noopener">${asia.test(g.part) ? 'LCSC' : 'DigiKey'}</a>` : '';
   // long lists as from SW1 to SW60
   const refs = (r) => { const s = []; for (const q of r) { const [, a, n] = /^(\D+)(\d+)$/.exec(q), l = s[s.length - 1]; if (l && l.a === a && l.to === n - 1) l.to = +n; else s.push({ a, from: +n, to: +n }); } return s.map((l) => l.to - l.from > 1 ? `${l.a}${l.from} to ${l.a}${l.to}` : l.to > l.from ? `${l.a}${l.from}, ${l.a}${l.to}` : l.a + l.from).join(', '); };
-  $('bom').innerHTML = kinds.map((g, i) => `<tr data-kind="${i}"><td>${art(g.fp)}</td><td><div class="name"><div><b>${safe(g.value)}</b><span>${safe(g.about)}</span>${g.block ? `<span>Optional: ${safe(D.BLOCKS[g.block].title)}</span>` : ''}${number(g)}${like(g.fp)}</div>${see(i, g.value)}</div></td><td>${g.qty}</td><td>${price(COST.part(g))}</td><td>${d.boards.map((b) => [b.title, g.refs.filter((q) => b.parts.some((p) => p.ref === q))]).filter(([, l]) => l.length).map(([n, l]) => `${n}: ${refs(l)}`).join('<br>')}</td><td>${shop(g)}</td></tr>`).join('')
-    + O.extras(d).map((g, i) => `<tr${i ? '' : ' id="lcd"'}${{ 0: ` data-kind="${view ? view.SCREEN : ''}"`, 1: ` data-kind="${view ? view.RIBBON : ''}"` }[i] || ''}><td></td><td><div class="name"><div><b>${safe(g.value)}</b><span>${safe(g.about)}</span></div>${i < 2 ? see(i, g.value) : ''}</div></td><td>${g.qty}</td><td>${price(COST.extra(g, d.screen)) || 'optional'}</td><td></td><td></td></tr>`).join('');
+  $('bom').innerHTML = kinds.map((g, i) => `<tr data-kind="${i}"><td>${art(g.fp)}</td><td><div class="name"><div><b>${safe(g.value)}</b><span>${safe(g.about)}</span>${O.optional(g) ? `<span>${g.needed ? 'Of these, ' + safe(O.optional(g)) + ' (optional)' : 'Optional: ' + safe(O.optional(g))}</span>` : ''}${number(g)}${like(g.fp)}</div>${see(i, g.value)}</div></td><td>${g.qty}</td><td>${price(COST.part(g))}</td><td>${d.boards.map((b) => [b.title, g.refs.filter((q) => b.parts.some((p) => p.ref === q))]).filter(([, l]) => l.length).map(([n, l]) => `${n}: ${refs(l)}`).join('<br>')}</td><td>${shop(g)}</td>${tick(gotKey(g))}</tr>`).join('')
+    + O.extras(d).map((g, i) => `<tr${i ? '' : ' id="lcd"'}${{ 0: ` data-kind="${view ? view.SCREEN : ''}"`, 1: ` data-kind="${view ? view.RIBBON : ''}"` }[i] || ''}><td></td><td><div class="name"><div><b>${safe(g.value)}</b><span>${safe(g.about)}</span></div>${i < 2 ? see(i, g.value) : ''}</div></td><td>${g.qty}</td><td>${price(COST.extra(g, d.screen)) || 'optional'}</td><td></td><td></td>${tick('extra|' + g.value)}</tr>`).join('');
+  gotCount();
   const costs = [...kinds.map(COST.part), ...O.extras(d).map((g) => COST.extra(g, d.screen))].filter(Boolean), sum = costs.reduce((s, c) => s + c.sum, 0), lcd = COST.extra(O.extras(d)[0], d.screen).sum;
   $('total').innerHTML = `<b>About $${sum.toFixed(0)} in US dollars, $${lcd.toFixed(0)} of it for the screen.</b><small>This is a rough estimate. It leaves out shipping, taxes, the two empty boards and the battery. Parts can usually be found much cheaper elsewhere, for example at LCSC or AliExpress, or when you buy more at once. ${costs.some((c) => c.live) ? `The prices with the word today are from Mouser just now, the others are mostly DigiKey's from ${COST.date}.` : `The prices are mostly DigiKey's, as listed by a search engine on ${COST.date}.`} A ~ marks a typical price for that kind of part.</small>`;
 }
 $('bom').addEventListener('mouseover', (e) => { const r = e.target.closest('tr'); if (view) r && r.dataset.kind && +r.dataset.kind !== picked ? view.mark(+r.dataset.kind) : view.mark(picked, true); });
+$('bom').addEventListener('change', (e) => { const c = e.target.closest('.got'); if (!c) return; const set = gotSet(); if (c.checked) set.add(c.dataset.got); else set.delete(c.dataset.got); gotSave(set); gotCount(); });
+$('bomcsv').addEventListener('click', () => now && bomCsv(now));
+$('bomclear').addEventListener('click', () => { gotSave(new Set()); for (const c of document.querySelectorAll('#bom .got')) c.checked = false; gotCount(); });
 $('bom').addEventListener('mouseleave', () => view && view.mark(picked, true));
 $('bom').addEventListener('click', (e) => { const r = e.target.closest('tr'); if (r && e.target.closest('.see')) pickLine(r); });
 /** The buttons follow what the 3D view shows. */
