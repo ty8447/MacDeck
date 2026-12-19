@@ -118,7 +118,7 @@ const ABOVE = 9, BELOW = 7, BELOW_KEYS = 12;
 const BLOCKS = {
   battery: { title: 'Battery', box: 'BATTERY', about: 'Runs the deck without a cable: battery socket, gauge and the power button. The charger stays, because USB power goes through it', refs: ['J3', 'Q1', 'R35', 'U6', 'C11', 'U12', 'C25', 'S1'] },
   clock: { title: 'Clock', box: 'CLOCK', about: 'Keeps the time while the deck is off, so clock and date keys work without a computer', refs: ['U15', 'Y1', 'D8', 'C28'] },
-  storage: { title: 'Picture storage', box: 'STORAGE', about: 'A micro SD card of any size for pictures and animations. Without it, pictures go into the controller\'s own flash: about 24 MB', refs: ['U2', 'R9', 'R10', 'R11', 'R12', 'R13', 'C4', 'C5'] },
+  storage: { title: 'Picture storage', box: 'STORAGE', about: 'Off by default: the controller\'s own flash already holds about 24 MB of pictures, enough for most decks. Tick it for a micro SD card with room for many animated keys', refs: ['U2', 'R9', 'R10', 'R11', 'R12', 'R13', 'C4', 'C5'] },
   sensor: { title: 'Light and hand sensor', box: 'LIGHT + HAND', about: 'Brightness follows the room, and the screen wakes when a hand comes near. Needs a small opening in the front', refs: ['U16', 'C49', 'C50'] },
   climate: { title: 'Temperature and humidity', box: 'TEMP', about: 'For a key, and for Home Assistant', refs: ['U17', 'C51'] },
   buzz: { title: 'Key buzz', box: 'BUZZ', about: 'A click you can feel, from a small vibration motor on two wires', refs: ['U18', 'C52', 'C53', 'J7'] },
